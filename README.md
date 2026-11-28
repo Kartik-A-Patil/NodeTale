@@ -120,4 +120,4 @@ NodeTale/
 
 ## License
 
-[GNU General Public License v3.0](LICENSE)
+[MIT](LICENSE). Third-party packages keep their own licenses.
