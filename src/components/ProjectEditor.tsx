@@ -228,11 +228,14 @@ function ProjectEditor() {
     const timer = setTimeout(() => reactFlowInstance?.fitView({ duration: 300, padding: 0.15 }), 50);
     return () => clearTimeout(timer);
   }, [layoutPreview.ready, layoutPreview.direction, layoutPreview.spacing, reactFlowInstance]);
-  // While previewing, drawn sizes (a resized section) must not reach the stored nodes.
+  // The canvas holds the preview, so nothing it reports may reach the stored
+  // nodes (a node's own setNodes call would send the previewed positions back).
+  // Only first measurements get through.
   const previewReady = layoutPreview.ready;
   const handleNodesChange = useCallback((changes: Parameters<typeof onNodesChange>[0]) => {
-    onNodesChange(previewReady ? changes.filter((c) => c.type !== 'dimensions') : changes);
-  }, [onNodesChange, previewReady]);
+    if (!previewing) onNodesChange(changes);
+    else if (!previewReady) onNodesChange(changes.filter((c) => c.type === 'dimensions'));
+  }, [onNodesChange, previewing, previewReady]);
 
   // A view-only guest in a live session: nothing here can change.
   const readOnly = !!session && !session.canEdit;
@@ -678,7 +681,7 @@ function ProjectEditor() {
           onClearJump={() => setJumpClipboard(null)}
         />
 
-        {panel && <SidePanel panel={panel} project={project} setProject={setProject} diagnostics={diagnostics} onClose={() => setPanel(null)} />}
+        {panel && !previewing && <SidePanel panel={panel} project={project} setProject={setProject} diagnostics={diagnostics} onClose={() => setPanel(null)} />}
 
         {previewing && <LayoutPreviewBar preview={layoutPreview} />}
 
@@ -737,7 +740,7 @@ function ProjectEditor() {
       <CommandPalette
           isOpen={showCommandPalette}
           onClose={() => setShowCommandPalette(false)}
-          actions={editorActions}
+          actions={shortcutActions}
       />
 
       {showAssetSelectorModal && selectedNodeForAsset && (

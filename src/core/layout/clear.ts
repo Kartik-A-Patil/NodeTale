@@ -20,8 +20,8 @@ export function slide(box: Box, obstacles: Box[], side: Side, gap: number): Box 
 
 const travel = (a: Box, b: Box) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
-/** The shortest of the four ways out. */
-export const clearest = (box: Box, obstacles: Box[], gap: number): Box =>
-  (['right', 'down', 'left', 'up'] as const)
+/** The shortest way out, of the sides allowed. */
+export const clearest = (box: Box, obstacles: Box[], gap: number, sides: readonly Side[] = ['right', 'down', 'left', 'up']): Box =>
+  sides
     .map((side) => slide(box, obstacles, side, gap))
     .reduce((best, next) => (travel(next, box) < travel(best, box) ? next : best));

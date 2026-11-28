@@ -23,6 +23,7 @@ export async function run({ base, shots, check }) {
       for (const i of [10, 11]) { nodes[i].parentNode = 'sec'; nodes[i].position = { x: 30, y: 40 }; }
       nodes.push({ id: 'note', type: 'commentNode', position: { x: 40, y: 60 }, data: { label: '', text: '<p>A note</p>' } });
       const edges = Array.from({ length: ${COUNT} - 1 }, (_, i) => ({ id: 'e' + i, source: 'n' + (i < 20 ? i : Math.floor(i / 2)), target: 'n' + (i + 1) }));
+      nodes.push({ id: 'jmp', type: 'jumpNode', position: { x: 200, y: 200 }, data: { label: 'Jump', jumpTargetId: 'n5', jumpTargetLabel: 'Scene 5' } });
       p.boards = [{ id: 'board-1', name: 'Big board', nodes, edges }];
       p.activeBoardId = 'board-1';
       await s.saveProject(p);
@@ -67,6 +68,27 @@ export async function run({ base, shots, check }) {
     await b.shot('layout-preview');
     await sleep(AUTOSAVE_MS);
     check('the preview saves nothing', JSON.stringify(await stored()) === JSON.stringify(before));
+
+    // Nothing else may write the previewed layout: not a node's own buttons,
+    await b.ev(`document.querySelector('[data-action="go-to-target"]').click()`);
+    await sleep(AUTOSAVE_MS);
+    check('a node button during the preview saves nothing', JSON.stringify(await stored()) === JSON.stringify(before));
+    // and editing waits: no side panels, no editing commands.
+    await b.ev(`document.querySelector('button[aria-label^="Variables"]').click()`);
+    await sleep(300);
+    check('side panels stay closed while previewing', await b.ev(`!document.querySelector('[data-side-panel]')`));
+    await b.click(`document.querySelector('button[aria-label="More"]')`);
+    await click('palette');
+    const commands = await b.ev(`[...document.querySelectorAll('[data-command]')].map((x) => x.dataset.command)`);
+    check('the command palette offers no editing while previewing', commands.length > 0 && !commands.some((c) => ['delete', 'undo', 'paste', 'cut'].includes(c)), commands.slice(0, 8).join(' '));
+    await b.ev(`document.querySelector('[role="dialog"][aria-label="Command palette"]').click()`);
+    await sleep(300);
+    // Esc works from the options too.
+    await b.ev(`document.querySelector('[data-layout-preview] input[type="radio"]:checked').focus()`);
+    await b.key('Escape', 'Escape');
+    await sleep(600);
+    check('Escape cancels from a focused option', await b.ev(`!document.querySelector('[data-layout-preview]')`));
+    await tidy();
 
     await click('layout-cancel');
     await sleep(600);

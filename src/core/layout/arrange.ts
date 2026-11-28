@@ -47,13 +47,16 @@ export function distribute(boxes: Box[], axis: 'horizontal' | 'vertical', obstac
   if (boxes.length < 3) return result;
   const h = axis === 'horizontal';
   const sorted = [...boxes].sort((a, b) => (h ? a.x - b.x : a.y - b.y));
-  const start = h ? sorted[0].x : sorted[0].y;
+  // Down the page, a section's title counts as part of it.
+  const lead = (b: Box) => (h ? 0 : b.headroom ?? 0);
+  const length = (b: Box) => (h ? b.width : b.height) + lead(b);
+  const start = h ? sorted[0].x : sorted[0].y - lead(sorted[0]);
   const end = Math.max(...sorted.map((b) => (h ? b.x + b.width : b.y + b.height)));
-  const total = sorted.reduce((sum, b) => sum + (h ? b.width : b.height), 0);
+  const total = sorted.reduce((sum, b) => sum + length(b), 0);
   const gap = Math.max(MIN_GAP, (end - start - total) / (sorted.length - 1));
   let cursor = start;
   for (const b of sorted) {
-    const to = pushClear(h ? { ...b, x: cursor } : { ...b, y: cursor }, obstacles, h ? 'x' : 'y');
+    const to = pushClear(h ? { ...b, x: cursor } : { ...b, y: cursor + lead(b) }, obstacles, h ? 'x' : 'y');
     result.set(b.id, { x: Math.round(to.x), y: Math.round(to.y) });
     cursor = (h ? to.x + to.width : to.y + to.height) + gap;
   }

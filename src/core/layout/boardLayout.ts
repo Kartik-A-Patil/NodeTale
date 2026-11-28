@@ -10,13 +10,22 @@ export const SECTION_PADDING = 40;
 export const SECTION_TITLE = 40;
 export const SECTION_MIN = { width: 400, height: 300 };
 const NOTE_GAP = 16;
+const MAX_PASSES = 5;
+/** Kept around an annotation: with the note gap, room for its 45px arrow. */
+const ARROW_ROOM = 32;
+/** An attached note sits at most this far from its node. It must stay under the
+ *  tightest node spacing, so the node stays its nearest and re-tidying agrees. */
+const NOTE_SNUG = 24;
+/** Inside a frame, things only move away from its top-left corner. */
+const INWARD = ['right', 'down'] as const;
 
 export const isNote = (i: { type: string }) => i.type === 'commentNode' || i.type === 'annotationNode';
 
-/** The room an item takes up: a section's includes its title. */
+/** The room an item takes up: a section's includes its title, an annotation's its arrow. */
 export const footprint = (i: Item): Box => {
-  const title = i.type === 'sectionNode' ? SECTION_TITLE : 0;
-  return { id: i.id, x: i.x, y: i.y - title, width: i.width, height: i.height + title };
+  const side = i.type === 'annotationNode' ? ARROW_ROOM : 0;
+  const top = i.type === 'sectionNode' ? SECTION_TITLE : side;
+  return { id: i.id, x: i.x - side, y: i.y - top, width: i.width + 2 * side, height: i.height + top + side };
 };
 
 const union = (boxes: Box[]) => {
@@ -28,24 +37,42 @@ const union = (boxes: Box[]) => {
 const distance = (a: Box, b: Box) =>
   Math.hypot(Math.max(0, a.x - b.x - b.width, b.x - a.x - a.width), Math.max(0, a.y - b.y - b.height, b.y - a.y - a.height));
 
-/** Each note's nearest neighbour, if one is close enough. */
+/**
+ * Each note's nearest neighbour, if one is close enough. Closest pairs go first,
+ * and an attached note extends its host's reach, so stacked notes stay together.
+ * The map's order is the order they attached in.
+ */
 function attachments(notes: Item[], hosts: Item[]): Map<string, string> {
   const result = new Map<string, string>();
-  for (const note of notes) {
-    let best: { id: string; d: number } | undefined;
-    for (const host of hosts) {
-      const d = distance(footprint(note), footprint(host));
-      if (d <= NOTE_REACH && (!best || d < best.d)) best = { id: host.id, d };
+  const reach = hosts.map((h) => ({ id: h.id, boxes: [footprint(h)] }));
+  const waiting = new Set(notes);
+  while (waiting.size) {
+    let best: { note: Item; host: (typeof reach)[number]; d: number } | undefined;
+    for (const note of waiting) {
+      for (const host of reach) {
+        const d = Math.min(...host.boxes.map((b) => distance(footprint(note), b)));
+        if (d <= NOTE_REACH && (!best || d < best.d)) best = { note, host, d };
+      }
     }
-    if (best) result.set(note.id, best.id);
+    if (!best) break;
+    waiting.delete(best.note);
+    best.host.boxes.push(footprint(best.note));
+    result.set(best.note.id, best.host.id);
   }
   return result;
 }
 
-/** The note kept where it is beside its host, pushed outward only if it covers something. */
+/** The note on the same side of its host (and of notes already there), drawn in
+ *  if it's far off and pushed outward if it covers something. */
 function besideHost(note: Item, host: Box, others: Box[]): Box {
-  const box = footprint(note);
   const obstacles = [host, ...others];
+  let box = footprint(note);
+  const nearest = obstacles.reduce((best, o) => (distance(box, o) < distance(box, best) ? o : best));
+  if (distance(box, nearest) > NOTE_SNUG) {
+    const pull = (at: number, size: number, from: number, span: number) =>
+      Math.min(Math.max(at, from - NOTE_GAP - size), from + span + NOTE_GAP);
+    box = { ...box, x: pull(box.x, box.width, nearest.x, nearest.width), y: pull(box.y, box.height, nearest.y, nearest.height) };
+  }
   if (!obstacles.some((o) => intersects(box, o))) return box;
   const dx = (box.x + box.width / 2 - host.x - host.width / 2) / (box.width + host.width);
   const dy = (box.y + box.height / 2 - host.y - host.height / 2) / (box.height + host.height);
@@ -64,8 +91,9 @@ function arrangeCluster(hosts: Item[], notes: Item[], attached: Map<string, stri
   const clusters = hosts.map((host) => {
     const base = footprint(host);
     const parts = [{ item: host, box: base }];
-    for (const note of notes) {
-      if (attached.get(note.id) !== host.id) continue;
+    for (const [noteId, hostId] of attached) {
+      const note = hostId === host.id ? notes.find((n) => n.id === noteId) : undefined;
+      if (!note) continue;
       parts.push({ item: note, box: besideHost(note, base, parts.slice(1).map((p) => p.box)) });
     }
     return { id: host.id, parts, ...union(parts.map((p) => p.box)) };
@@ -78,8 +106,8 @@ function arrangeCluster(hosts: Item[], notes: Item[], attached: Map<string, stri
     const to = at.get(cluster.id)!;
     const [host, ...rest] = cluster.parts.map(({ item, box }) => {
       const moved = { ...box, x: to.x + box.x - cluster.x, y: to.y + box.y - cluster.y };
-      const title = item.type === 'sectionNode' ? SECTION_TITLE : 0;
-      positions.set(item.id, { x: Math.round(moved.x), y: Math.round(moved.y + title) });
+      const own = footprint(item);
+      positions.set(item.id, { x: Math.round(moved.x + item.x - own.x), y: Math.round(moved.y + item.y - own.y) });
       boxes.push(moved);
       return { item, box: moved };
     });
@@ -121,7 +149,10 @@ export function layoutBoard(input: Item[], links: Link[], opts: BoardOptions): L
     for (const [id, p] of positions) Object.assign(items.get(id)!, p);
   };
   /** Moves `item` to where `box` (its footprint) says. */
-  const settle = (item: Item, box: Box) => Object.assign(item, { x: Math.round(box.x), y: Math.round(box.y + (item.y - footprint(item).y)) });
+  const settle = (item: Item, box: Box) => {
+    const own = footprint(item);
+    Object.assign(item, { x: Math.round(box.x + item.x - own.x), y: Math.round(box.y + item.y - own.y) });
+  };
   const requiredSize = (section: Item) => {
     const inside = childrenOf(section.id).map(footprint);
     return {
@@ -130,7 +161,7 @@ export function layoutBoard(input: Item[], links: Link[], opts: BoardOptions): L
     };
   };
 
-  function tidyLevel(level: string | undefined) {
+  function tidyPass(level: string | undefined) {
     const siblings = childrenOf(level);
     const hosts = siblings.filter((i) => !isNote(i));
     const notes = siblings.filter(isNote);
@@ -150,13 +181,28 @@ export function layoutBoard(input: Item[], links: Link[], opts: BoardOptions): L
       taken.push(...arranged.boxes);
     }
     // Notes that belong to no node stay, unless something is now on them.
-    for (const note of notes.filter((n) => !attached.has(n.id))) {
-      if (level) Object.assign(note, { x: Math.max(note.x, SECTION_PADDING), y: Math.max(note.y, SECTION_PADDING) });
-      const box = clearest(footprint(note), taken, NOTE_GAP);
-      settle(note, box);
+    const loose = notes.filter((n) => !attached.has(n.id));
+    for (const note of loose) {
+      const at = footprint(note);
+      const inside = level ? { ...at, x: Math.max(at.x, SECTION_PADDING), y: Math.max(at.y, SECTION_PADDING) } : at;
+      const box = clearest(inside, taken, NOTE_GAP, level ? INWARD : undefined);
+      // A note that covers nothing stays exactly where it is.
+      if (box !== at) settle(note, box);
       taken.push(box);
     }
   }
+  // Tidying can change which node a note is nearest to, so a level with notes is
+  // repeated until it settles; otherwise the next tidy would move things again.
+  // ponytail: capped, a board that still shifts after this keeps the last pass.
+  function repeatUntilSettled(passes: number, pass: () => void) {
+    const placement = () => [...items.values()].map((i) => `${i.x},${i.y}`).join(';');
+    for (let n = 0, before = ''; n < passes && before !== placement(); n++) {
+      before = placement();
+      pass();
+    }
+  }
+  const tidyLevel = (level: string | undefined) =>
+    repeatUntilSettled(childrenOf(level).some(isNote) ? MAX_PASSES : 1, () => tidyPass(level));
 
   /** Grows the frames around `level`, moving whatever a grown frame would cover. */
   function growFrames(level: string | undefined) {
@@ -170,7 +216,7 @@ export function layoutBoard(input: Item[], links: Link[], opts: BoardOptions): L
       const others = childrenOf(section.parentId).filter((i) => i.id !== section!.id);
       const settled = [frame, ...others.filter((i) => !intersects(footprint(i), frame)).map(footprint)];
       for (const other of others.filter((i) => intersects(footprint(i), frame))) {
-        const box = clearest(footprint(other), settled, NOTE_GAP);
+        const box = clearest(footprint(other), settled, NOTE_GAP, section.parentId ? INWARD : undefined);
         settle(other, box);
         settled.push(box);
       }
@@ -218,8 +264,10 @@ export function layoutBoard(input: Item[], links: Link[], opts: BoardOptions): L
     growFrames(level);
   }
 
-  if (opts.only) tidySelection(opts.only);
-  else {
+  if (opts.only) {
+    const only = opts.only;
+    repeatUntilSettled(input.some(isNote) ? MAX_PASSES : 1, () => tidySelection(only));
+  } else {
     const sections = [...items.values()].filter((i) => i.type === 'sectionNode' && childrenOf(i.id).length > 0)
       .sort((a, b) => depth(b.id) - depth(a.id));
     for (const section of sections) {

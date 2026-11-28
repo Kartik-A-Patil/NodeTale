@@ -52,7 +52,7 @@ const JumpNode = ({ id, data, selected }: NodeProps<JumpNodeData>) => {
         </div>
         {status === 'dead-end' || status === 'unreachable' ? <StatusBadge status={status} /> : null}
         {data.jumpTargetId && !isEditing && (
-          <button type="button" className={nodeIconButton} onClick={() => focusNode(data.jumpTargetId!)} title="Go to the target scene" aria-label="Go to the target scene">
+          <button type="button" data-action="go-to-target" className={nodeIconButton} onClick={() => focusNode(data.jumpTargetId!)} title="Go to the target scene" aria-label="Go to the target scene">
             <LocateFixed size={14} />
           </button>
         )}

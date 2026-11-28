@@ -152,7 +152,7 @@ export const EditorTopBar = memo((props: EditorTopBarProps) => {
               <DropdownMenuItem className={dropdownItem} onSelect={props.onExport}>
                 <Download size={14} /> Export…
               </DropdownMenuItem>
-              <DropdownMenuItem className={dropdownItem} onSelect={props.onPalette}>
+              <DropdownMenuItem data-action="palette" className={dropdownItem} onSelect={props.onPalette}>
                 <Command size={14} /> All commands <ShortcutKbd keys={KEYS.palette} className="ml-auto" />
               </DropdownMenuItem>
               <DropdownMenuItem className={dropdownItem} onSelect={props.onHelp}>

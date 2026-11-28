@@ -46,6 +46,13 @@ export function LayoutPreviewBar({ preview }: { preview: LayoutPreview }) {
 
   return (
     <div role="toolbar" aria-label="Layout preview" data-layout-preview={preview.ready ? 'ready' : 'measuring'}
+      // Editor shortcuts skip inputs, so the options handle Esc and Enter here.
+      onKeyDown={(e) => {
+        if (!(e.target instanceof HTMLInputElement) || (e.key !== 'Escape' && e.key !== 'Enter')) return;
+        e.preventDefault();
+        if (e.key === 'Escape') preview.cancel();
+        else preview.apply();
+      }}
       className={`absolute bottom-4 left-1/2 z-30 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-col items-center gap-1 p-1.5 ${island}`}>
       <p role="status" className="px-2 text-xs text-nt-ink-3">{note || 'Preview: nothing has changed yet.'}</p>
       <div className="flex flex-wrap items-center justify-center gap-0.5">

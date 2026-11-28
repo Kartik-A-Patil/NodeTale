@@ -38,7 +38,7 @@ export function SidePanel({ panel, project, setProject, diagnostics, onClose }: 
   }, []);
 
   return (
-    <aside aria-label={TITLES[panel]}
+    <aside data-side-panel={panel} aria-label={TITLES[panel]}
       className={`absolute bottom-3 left-3 top-[4.25rem] z-20 flex w-80 max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden ${island}`}>
       <header className="flex items-center justify-between border-b border-nt-line py-1.5 pl-4 pr-1.5">
         <h2 className="text-sm font-semibold text-nt-ink">

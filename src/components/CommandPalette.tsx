@@ -82,6 +82,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
                   <div
                     key={action.id}
                     role="option"
+                    data-command={action.id}
                     aria-selected={index === highlighted}
                     onMouseEnter={() => setHighlighted(index)}
                     onClick={() => run(action)}
