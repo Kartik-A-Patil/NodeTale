@@ -275,3 +275,10 @@
 .nt-dialog::backdrop { background: oklch(0.1 0.005 55 / 0.7); }
 .nt-dialog[open] { animation: nt-dialog-in 180ms cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes nt-dialog-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+
+/* Tidy up preview: nodes glide to their new places. */
+@media (prefers-reduced-motion: no-preference) {
+  .nt-layout-preview .react-flow__node {
+    transition: transform 0.25s ease;
+  }
+}

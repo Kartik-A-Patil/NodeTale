@@ -163,17 +163,17 @@ export const BoardDock = memo((p: BoardDockProps) => {
       <DropdownMenu>
         <Hint label="Arrange & align">
           <DropdownMenuTrigger asChild>
-            <button type="button" className={toolButton} disabled={p.locked} aria-label="Arrange and align">
+            <button type="button" data-action="layout-menu" className={toolButton} disabled={p.locked} aria-label="Arrange and align">
               <Wand2 size={16} />
             </button>
           </DropdownMenuTrigger>
         </Hint>
         <DropdownMenuContent side="top" align="center" className={`w-60 ${dropdownPanel}`}>
-            <DropdownMenuItem className={dropdownItem} onSelect={() => p.onArrange('board')}>
+            <DropdownMenuItem data-action="tidy-board" className={dropdownItem} onSelect={() => p.onArrange('board')}>
               <Wand2 size={14} /> Tidy up the whole board
               <ShortcutKbd keys={KEYS.tidyBoard} className="ml-auto" />
             </DropdownMenuItem>
-            <DropdownMenuItem className={dropdownItem} disabled={p.selectionCount < 2} onSelect={() => p.onArrange('selection')}>
+            <DropdownMenuItem data-action="tidy-selection" className={dropdownItem} disabled={p.selectionCount < 2} onSelect={() => p.onArrange('selection')}>
               <Wand2 size={14} /> Tidy up the selection
             </DropdownMenuItem>
             <DropdownMenuSeparator className="bg-nt-line" />

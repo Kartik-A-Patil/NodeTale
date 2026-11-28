@@ -7,6 +7,7 @@ import ReactFlow, {
   ReactFlowProvider,
   BackgroundVariant,
   ReactFlowInstance,
+  Viewport,
   PanOnScrollMode,
   Node,
 } from 'reactflow';
@@ -44,9 +45,11 @@ import { EditorContext } from '../editor/EditorContext';
 import { useNodeStatusStore } from '../editor/nodeStatusStore';
 import { markProjectOpened, useLocalPref } from '../utils/localPrefs';
 import { validateProject } from '../core/validation/Validator';
-import { autoArrange, align, distribute, AlignMode, Box, Positions } from '../core/layout/arrange';
+import { align, distribute, AlignMode, Box, Positions } from '../core/layout/arrange';
 import { NodeTypeKey } from '../core/nodes/nodeRegistry';
 import { SECTION_TITLE } from '../core/layout/boardLayout';
+import { useLayoutPreview } from '../hooks/useLayoutPreview';
+import { LayoutPreviewBar } from './editor/LayoutPreviewBar';
 import { createId } from '../utils/id';
 import { withAttachedAsset } from '../utils/nodeAssets';
 import { CanvasNode, toStoryEdge, toStoryNode } from '../adapters/reactFlow';
@@ -199,15 +202,48 @@ function ProjectEditor() {
   );
 
   const nodeStatus = useNodeStatusStore(nodes, edges, getLiveProject, project.boards);
+  // From the live canvas, not project.boards (which lags until autosave).
+  const startId = nodes.find(isStartNode)?.id ?? null;
+  const canPlay = startId !== null;
+
+  // Tidy up: previewed on the canvas, stored only on Apply.
+  const viewBeforePreview = useRef<Viewport | null>(null);
+  const layoutPreview = useLayoutPreview({
+    nodes, edges: edgesForCanvas, startId, boardKey: `${project.activeBoardId}:${viewMode}`, ctx, execute: executeCommand,
+    screen: () => reactFlowWrapper.current?.getBoundingClientRect() ?? { width: window.innerWidth, height: window.innerHeight },
+    // The preview zooms to show itself; cancelling goes back to where you were.
+    onCancel: () => { if (viewBeforePreview.current) reactFlowInstance?.setViewport(viewBeforePreview.current, { duration: 300 }); },
+  });
+  const previewing = layoutPreview.active;
+  useEffect(() => {
+    if (!previewing) return;
+    viewBeforePreview.current = reactFlowInstance?.getViewport() ?? null;
+    setMenu(null);
+    setShowCommandPalette(false);
+    setFindOpen(false);
+  }, [previewing, setMenu]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Show the whole preview, again after each change of options.
+  useEffect(() => {
+    if (!layoutPreview.ready) return;
+    const timer = setTimeout(() => reactFlowInstance?.fitView({ duration: 300, padding: 0.15 }), 50);
+    return () => clearTimeout(timer);
+  }, [layoutPreview.ready, layoutPreview.direction, layoutPreview.spacing, reactFlowInstance]);
+  // While previewing, drawn sizes (a resized section) must not reach the stored nodes.
+  const previewReady = layoutPreview.ready;
+  const handleNodesChange = useCallback((changes: Parameters<typeof onNodesChange>[0]) => {
+    onNodesChange(previewReady ? changes.filter((c) => c.type !== 'dimensions') : changes);
+  }, [onNodesChange, previewReady]);
+
   // A view-only guest in a live session: nothing here can change.
   const readOnly = !!session && !session.canEdit;
-  const boardLocked = locked || readOnly;
+  const boardLocked = locked || readOnly || previewing;
+  const frozen = readOnly || previewing;
   const editorContext = useMemo(() => {
     const noop = () => {};
-    return readOnly
-      ? { variables: project.variables, assets: project.assets, updateNodeData: noop, updateNode: noop, updateEdge: noop, nodeStatus, readOnly }
-      : { variables: project.variables, assets: project.assets, updateNodeData, updateNode, updateEdge, nodeStatus, readOnly };
-  }, [project.variables, project.assets, updateNodeData, updateNode, updateEdge, nodeStatus, readOnly]);
+    return frozen
+      ? { variables: project.variables, assets: project.assets, updateNodeData: noop, updateNode: noop, updateEdge: noop, nodeStatus, readOnly: true }
+      : { variables: project.variables, assets: project.assets, updateNodeData, updateNode, updateEdge, nodeStatus, readOnly: false };
+  }, [project.variables, project.assets, updateNodeData, updateNode, updateEdge, nodeStatus, frozen]);
 
   const onToolbarPlay = useCallback(() => { setPlayStartNodeId(null); setIsPlaying(true); }, []);
   // The single export: a dialog with the formats, fed the live canvas.
@@ -226,10 +262,6 @@ function ProjectEditor() {
 
   // Snapshot of the live canvas taken when Play starts.
   const playProject = useMemo(() => (isPlaying ? getLiveProject() : null), [isPlaying, getLiveProject]);
-
-  // From the live canvas, not project.boards (which lags until autosave).
-  const startId = nodes.find(isStartNode)?.id ?? null;
-  const canPlay = startId !== null;
 
   // Problems for the active board (the Problems panel and its badge).
   const diagnostics = useMemo(() => validateProject(project, { boardIds: [project.activeBoardId] }), [project]);
@@ -255,8 +287,7 @@ function ProjectEditor() {
     addNode(type, { x: center.x - 125, y: center.y - 60 });
   }, [reactFlowInstance, addNode]);
 
-  // ---------- arrange / align ----------
-  const FLOW_TYPES = useMemo(() => new Set(['elementNode', 'conditionNode', 'jumpNode']), []);
+  // ---------- align ----------
   const boxOf = (n: Node): Box => ({
     id: n.id, x: n.position.x, y: n.position.y,
     width: n.width ?? (typeof n.style?.width === 'number' ? n.style.width : 250),
@@ -280,14 +311,8 @@ function ProjectEditor() {
     const parent = sel[0]?.parentNode;
     return sel.filter((n) => n.parentNode === parent).map(boxOf);
   };
-  const arrange = (scope: 'board' | 'selection') => {
-    const boxes = scope === 'selection' ? selectionBoxes() : nodes.filter((n) => FLOW_TYPES.has(n.type ?? '') && !n.parentNode).map(boxOf);
-    applyPositions(autoArrange(boxes, edges, startId));
-    if (scope === 'board') requestAnimationFrame(() => reactFlowInstance?.fitView({ duration: 300, padding: 0.15 }));
-  };
-  const arrangeRef = useRef(arrange);
-  arrangeRef.current = arrange;
-  const tidyBoard = useCallback(() => arrangeRef.current('board'), []);
+  const startLayout = layoutPreview.start;
+  const tidyBoard = useCallback(() => startLayout('board'), [startLayout]);
   /** What the selection must not cover: the other nodes beside it. */
   const obstaclesFor = (boxes: Box[]) => {
     const ids = new Set(boxes.map((b) => b.id));
@@ -449,12 +474,20 @@ function ProjectEditor() {
     ];
   }, [undo, redo, canUndo, canRedo, selectedNodes, ctx, executeCommand, saveNow, copySelected, cutSelected, pasteClipboard, selectAll, deselectAll, canPlay, onToolbarExport, onToolbarShare, setViewMode, viewMode, boardLocked, locked, minimap, snap, setMinimap, setSnap, tidyBoard, addAtCenter, duplicateNodes, startPlayFromNode, reactFlowInstance]);
 
-  useShortcuts(editorActions);
+  // While previewing, only the preview and looking around work.
+  const shortcutActions = useMemo(() => (previewing
+    ? [
+      { id: 'layout-apply', label: 'Apply the layout', category: 'Edit' as const, keys: KEYS.edit, run: layoutPreview.apply },
+      { id: 'layout-cancel', label: 'Cancel the layout', category: 'Edit' as const, keys: KEYS.deselect, run: layoutPreview.cancel },
+      ...editorActions.filter((a) => ['fit-view', 'zoom-in', 'zoom-out'].includes(a.id)),
+    ]
+    : editorActions), [previewing, editorActions, layoutPreview.apply, layoutPreview.cancel]);
+  useShortcuts(shortcutActions);
 
 
   // Latest arrange/align handlers for the menu without rebuilding it every render.
-  const alignRef = useRef({ alignSelection, distributeSelection, arrange });
-  alignRef.current = { alignSelection, distributeSelection, arrange };
+  const alignRef = useRef({ alignSelection, distributeSelection });
+  alignRef.current = { alignSelection, distributeSelection };
   const boardMenu = useMemo(() => ({
     locked: boardLocked,
     onUnlock: () => setLocked(false),
@@ -463,7 +496,7 @@ function ProjectEditor() {
     selectAll,
     fitView: () => reactFlowInstance?.fitView({ duration: 300, padding: 0.15 }),
     tidyBoard,
-    tidySelection: () => alignRef.current.arrange('selection'),
+    tidySelection: () => startLayout('selection'),
     align: (mode: AlignMode) => alignRef.current.alignSelection(mode),
     distribute: (axis: 'horizontal' | 'vertical') => alignRef.current.distributeSelection(axis),
     minimap,
@@ -473,7 +506,7 @@ function ProjectEditor() {
     duplicate: duplicateNodes,
     addConnected: addConnectedScene,
     focusNode,
-  }), [boardLocked, hasClipboard, pasteClipboard, selectAll, reactFlowInstance, tidyBoard, minimap, setMinimap, snap, setSnap, duplicateNodes, addConnectedScene, focusNode]);
+  }), [boardLocked, hasClipboard, pasteClipboard, selectAll, reactFlowInstance, tidyBoard, minimap, setMinimap, snap, setSnap, duplicateNodes, addConnectedScene, focusNode, startLayout]);
 
   const getMenuOptions = useMenuOptions({
       menu,
@@ -548,9 +581,9 @@ function ProjectEditor() {
           {viewMode === 'flow' ? (
             <ReactFlow
             key={project.activeBoardId}
-            nodes={nodes}
+            nodes={layoutPreview.displayNodes}
             edges={edgesForCanvas}
-            onNodesChange={onNodesChange}
+            onNodesChange={handleNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
             onConnectStart={onConnectStart}
@@ -558,18 +591,23 @@ function ProjectEditor() {
             onReconnect={onReconnect}
             onNodeDragStop={onNodeDragStop}
             onNodeDragStart={onNodeDragStart}
-            onNodeContextMenu={onNodeContextMenu}
-            onEdgeContextMenu={onEdgeContextMenu}
-            onPaneContextMenu={onPaneContextMenu}
+            onNodeContextMenu={previewing ? undefined : onNodeContextMenu}
+            onEdgeContextMenu={previewing ? undefined : onEdgeContextMenu}
+            onPaneContextMenu={previewing ? undefined : onPaneContextMenu}
+            elementsSelectable={!previewing}
+            // Big boards need to zoom out further than the default to be seen whole.
+            minZoom={0.1}
             onPaneClick={onPaneClick}
             onInit={setReactFlowInstance}
             onDragOver={onDragOver}
             onDrop={boardLocked ? undefined : onDrop}
             nodeTypes={nodeTypes}
             fitView={!focusOnMount}
+            // Opening a board still stops at 50%, so nodes stay readable.
+            fitViewOptions={{ minZoom: 0.5 }}
             edgeTypes={edgeTypes}
             proOptions={{ hideAttribution: true }}
-            className="bg-[#0f0f11]"
+            className={`bg-[#0f0f11] ${previewing ? 'nt-layout-preview' : ''}`}
             multiSelectionKeyCode={['Control', 'Meta']}
             selectionOnDrag={!isPanMode}
             panOnDrag={isPanMode ? [0, 1, 2] : [1, 2]}
@@ -579,7 +617,8 @@ function ProjectEditor() {
             elevateNodesOnSelect={false}
             // Culling unmounts nodes as they leave the view, so panning keeps
             // remounting them; only worth it once a board is big enough.
-            onlyRenderVisibleElements={nodes.length > CULL_ABOVE}
+            // A layout preview draws everything, to measure it.
+            onlyRenderVisibleElements={nodes.length > CULL_ABOVE && !previewing}
             snapToGrid={snap}
             snapGrid={[20, 20]}
             nodesDraggable={!boardLocked}
@@ -641,7 +680,9 @@ function ProjectEditor() {
 
         {panel && <SidePanel panel={panel} project={project} setProject={setProject} diagnostics={diagnostics} onClose={() => setPanel(null)} />}
 
-        {viewMode === 'flow' && (
+        {previewing && <LayoutPreviewBar preview={layoutPreview} />}
+
+        {viewMode === 'flow' && !previewing && (
           <BoardDock
             isPanMode={isPanMode}
             onPanMode={setIsPanMode}
@@ -651,7 +692,7 @@ function ProjectEditor() {
             onRedo={redo}
             onAdd={addAtCenter}
             selectionCount={selectedNodes.length}
-            onArrange={arrange}
+            onArrange={layoutPreview.start}
             onAlign={alignSelection}
             onDistribute={distributeSelection}
             findOpen={findOpen}

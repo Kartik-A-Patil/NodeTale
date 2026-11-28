@@ -30,6 +30,12 @@ export function autoEdgeLabel(
   return target?.label || 'Untitled';
 }
 
+/** How wide a connection's label is drawn (about 7px a character, plus padding). */
+export function edgeLabelWidth(text: string): number {
+  const longest = Math.max(...text.split(/\r?\n/).map((l) => l.length), 0);
+  return Math.max(56, Math.min(400, longest * 7 + 28));
+}
+
 /** The author's custom label for an edge, or null when it uses the auto label
  *  (same rule FloatingEdge uses, so Play Mode shows exactly what the canvas shows). */
 export function manualEdgeLabel(edge: { label?: string; data?: Record<string, unknown> }): string | null {

@@ -1,8 +1,8 @@
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback } from 'react';
 import { useStore, getBezierPath, getStraightPath, getSmoothStepPath, EdgeProps, Node, Position, EdgeLabelRenderer, ReactFlowState } from 'reactflow';
 import { Pencil, Sparkles, Lock, Zap, Timer, SlidersHorizontal } from 'lucide-react';
 import { getEdgeParams, HandlePoint, NodeGeometry } from '../../utils/EdgeUtils';
-import { autoEdgeLabel, choiceRulesOf, ChoiceRules, toggleLabelMode } from '../../utils/edgeLabel';
+import { autoEdgeLabel, edgeLabelWidth, choiceRulesOf, ChoiceRules, toggleLabelMode } from '../../utils/edgeLabel';
 import { ChoiceRulesPopover } from './ChoiceRulesPopover';
 import { DEFAULT_BRANCHES } from '../../core/branch';
 import { Branch } from '../../models/story';
@@ -74,15 +74,7 @@ function FloatingEdge({ id, source, target, sourceHandleId, markerEnd, style, se
   const autoText = resolvedFromChain ?? autoEdgeLabel(sourceNode, targetNode, sourceHandleId);
   const labelText = isManual ? (typeof label === 'string' ? label : '') : autoText;
 
-  const measuredWidth = useMemo(() => {
-    const lines = labelText.split(/\r?\n/);
-    const longest = Math.max(...lines.map((l) => l.length), 0);
-    const charPx = 7; // approximate width per character at text-xs
-    const paddingPx = 28; // horizontal padding inside the container, plus room for the toggle icon
-    const minPx = 56;
-    const maxPx = 400; // cap to avoid overly wide labels
-    return Math.max(minPx, Math.min(maxPx, longest * charPx + paddingPx));
-  }, [labelText]);
+  const measuredWidth = edgeLabelWidth(labelText);
 
   if (!sourceNode || !targetNode) {
     return null;
