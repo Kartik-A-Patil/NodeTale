@@ -5,7 +5,7 @@ import {
   Wand2, AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal,
   AlignEndHorizontal, AlignHorizontalSpaceAround, AlignVerticalSpaceAround, Search, Flag, Minus, Plus, Maximize,
   Map as MapIcon, Grid3x3, Lock, Unlock, Info, ChevronDown, Eye, LayoutDashboard, Frame, ScanSearch, Route,
-  Variable as VariableIcon, Waypoints, MoreHorizontal, SquarePlus,
+  Variable as VariableIcon, Waypoints, Minimize2, MoreHorizontal, SquarePlus,
 } from 'lucide-react';
 import { NodeTypeKey } from '../../core/nodes/nodeRegistry';
 import { AlignMode } from '../../core/layout/arrange';
@@ -62,6 +62,9 @@ interface BoardDockProps {
   onWrap: () => void;
   highlight: boolean;
   onHighlight: (on: boolean) => void;
+  /** Titles-only cards when zoomed out. */
+  simplify: boolean;
+  onSimplify: (on: boolean) => void;
   /** False for a view-only guest: their lock isn't theirs to lift. */
   canUnlock: boolean;
   onPortal: () => void;
@@ -279,6 +282,7 @@ function ViewItems(p: BoardDockProps) {
       {toggle('toggle-snap', 'Snap to grid', Grid3x3, p.snap, p.onSnap)}
       {toggle('toggle-lock', 'Lock the board', p.locked ? Lock : Unlock, p.locked, p.onLocked, KEYS.lock, !p.canUnlock)}
       {toggle('toggle-highlight', 'Highlight path', Route, p.highlight, p.onHighlight)}
+      {toggle('toggle-simplify', 'Simplify when zoomed out', Minimize2, p.simplify, p.onSimplify)}
       <DropdownMenuSeparator className="bg-nt-line" />
       <DropdownMenuItem data-action="zoom-selection" className={`${dropdownItem} pl-8`} disabled={!p.selectionCount}
         onSelect={() => fitView({ nodes: getNodes().filter((n) => n.selected), duration: 300, padding: 0.3, maxZoom: 1.5 })}>

@@ -100,6 +100,7 @@ function ProjectEditor() {
   const [findOpen, setFindOpen] = useState(false);
   const [minimap, setMinimap] = useLocalPref('nodetale:board:minimap', false);
   const [snap, setSnap] = useLocalPref('nodetale:board:snap', false);
+  const [simplify, setSimplify] = useLocalPref('nodetale:board:simplifyZoomedOut', false);
   const [locked, setLocked] = useState(false);
   const [highlight, setHighlight] = useState(false);
   const [dockTop, setDockTop] = useState(54);
@@ -808,7 +809,7 @@ function ProjectEditor() {
             deleteKeyCode={boardLocked ? null : undefined}
           >
             <Background color="#52525b" gap={20} size={1} variant={BackgroundVariant.Dots} />
-            <CanvasReadability nodes={canvas.nodes} edges={edgesForCanvas} focusOff={!!path || previewing} />
+            <CanvasReadability nodes={canvas.nodes} edges={edgesForCanvas} focusOff={!!path || previewing} simplify={simplify} />
             {minimap && (
               <MiniMap position="bottom-right" style={{ bottom: dockTop + 8, ...(narrow && { width: 140, height: 100 }) }} pannable zoomable ariaLabel="Board overview"
                 className="!right-3 !m-0 overflow-hidden !rounded-xl !border !border-nt-line !bg-nt-surface"
@@ -897,6 +898,8 @@ function ProjectEditor() {
             onWrap={() => wrapNodes(selectedNodes.map((n) => n.id))}
             highlight={highlight}
             onHighlight={setHighlight}
+            simplify={simplify}
+            onSimplify={setSimplify}
           />
         )}
 

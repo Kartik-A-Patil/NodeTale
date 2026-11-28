@@ -58,6 +58,18 @@ export async function run({ base, shots, check }) {
     const fullSizes = await sizes();
     const stored = await saved();
 
+    // Unless asked for, nothing is hidden however far out you are.
+    for (const z of [0.5, 0.25]) {
+      await zoomTo(z);
+      check(`by default the full cards and labels stay at ${z * 100}%`, (await shown(title('a'))) && (await shown(q('[data-edge-label="e1"]'))) && (await shown(`${node('a')}.querySelector('.nt-prose')`))
+        && !(await shown(`${node('a')}.querySelector('.nt-lod-title')`)));
+    }
+    await zoomTo(1);
+    await click(q('[data-action="view-menu"]'));
+    await click(q('[data-action="toggle-simplify"]'));
+    await b.key('Escape', 'Escape');
+    await sleep(400);
+
     for (const z of [0.5, 0.25]) {
       await zoomTo(z);
       await b.shot(`readability-${z * 100}`);

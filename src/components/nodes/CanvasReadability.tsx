@@ -9,11 +9,16 @@ const selectBusy = (s: ReactFlowState) => !!s.connectionNodeId || s.userSelectio
 
 /** data-zoom-level and --nt-inv on the canvas; CSS does the rest (index.css).
  *  Written straight to the DOM, so zooming re-renders no node. */
-function useZoomDetail() {
+function useZoomDetail(simplify: boolean) {
   const store = useStoreApi();
   const canvas = useStore(selectDom);
   useEffect(() => {
     if (!canvas) return;
+    // Unless asked for, cards stay whole at every zoom.
+    if (!simplify) {
+      canvas.dataset.zoomLevel = 'full';
+      return;
+    }
     let level: ZoomLevel = 'full';
     let scale = 0;
     const apply = () => {
@@ -26,7 +31,7 @@ function useZoomDetail() {
     };
     apply();
     return store.subscribe(apply);
-  }, [canvas, store]);
+  }, [canvas, store, simplify]);
 }
 
 const only = (selector: string, attribute: string, ids: Set<string>, prefix = '') =>
@@ -46,11 +51,13 @@ interface CanvasReadabilityProps {
   edges: Edge[];
   /** Something else is deciding what's bright (Highlight path, a layout preview). */
   focusOff: boolean;
+  /** The author chose titles-only cards when zoomed out. */
+  simplify: boolean;
 }
 
 /** Goes inside <ReactFlow>: detail by zoom, and "follow your focus". */
-export function CanvasReadability({ nodes, edges, focusOff }: CanvasReadabilityProps) {
-  useZoomDetail();
+export function CanvasReadability({ nodes, edges, focusOff, simplify }: CanvasReadabilityProps) {
+  useZoomDetail(simplify);
   const busy = useStore(selectBusy);
   const focus = focusOff || busy ? null : focusSet(nodes, edges);
   return focus && <style data-focus-style>{focusCss(focus)}</style>;
