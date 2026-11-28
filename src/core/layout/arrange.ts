@@ -2,20 +2,9 @@
 // and edges and return new top-left positions; the caller applies them through
 // the (undoable) move command.
 
-export interface Box {
-  id: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+import { Box, Link, Positions } from './types';
 
-export interface Link {
-  source: string;
-  target: string;
-}
-
-export type Positions = Map<string, { x: number; y: number }>;
+export type { Box, Link, Positions };
 
 const GAP_X = 120;
 const GAP_Y = 48;
