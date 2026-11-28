@@ -73,7 +73,8 @@ export async function openBrowser({ shots } = {}) {
       writeFileSync(join(shots, `${name}.png`), Buffer.from(s.result.data, 'base64'));
     },
     close: async () => {
-      await send('Browser.close').catch(() => {});
+      // The browser may exit without answering, so don't wait on it for long.
+      await Promise.race([send('Browser.close'), sleep(3000)]);
       try { proc.kill(); } catch { /* already gone (or a snap that refuses signals) */ }
       try { rmSync(profile, { recursive: true, force: true }); } catch { /* still in use */ }
     },

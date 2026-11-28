@@ -87,9 +87,9 @@ const arrowToward = (note: Box, host: Box): ArrowDirection =>
  * Lays out `hosts` with their attached notes as one box each, which reserves the
  * notes' room. Returns new top-left positions for hosts and attached notes.
  */
-function arrangeCluster(hosts: Item[], notes: Item[], attached: Map<string, string>, links: Link[], opts: BoardOptions) {
+function arrangeCluster(hosts: Item[], notes: Item[], attached: Map<string, string>, links: Link[], opts: BoardOptions, area: (i: Item) => Box = footprint) {
   const clusters = hosts.map((host) => {
-    const base = footprint(host);
+    const base = area(host);
     const parts = [{ item: host, box: base }];
     for (const [noteId, hostId] of attached) {
       const note = hostId === host.id ? notes.find((n) => n.id === noteId) : undefined;
@@ -106,7 +106,7 @@ function arrangeCluster(hosts: Item[], notes: Item[], attached: Map<string, stri
     const to = at.get(cluster.id)!;
     const [host, ...rest] = cluster.parts.map(({ item, box }) => {
       const moved = { ...box, x: to.x + box.x - cluster.x, y: to.y + box.y - cluster.y };
-      const own = footprint(item);
+      const own = isNote(item) ? footprint(item) : area(item);
       positions.set(item.id, { x: Math.round(moved.x + item.x - own.x), y: Math.round(moved.y + item.y - own.y) });
       boxes.push(moved);
       return { item, box: moved };
@@ -223,6 +223,16 @@ export function layoutBoard(input: Item[], links: Link[], opts: BoardOptions): L
     }
   }
 
+  /** An item's footprint, plus anything inside it that sticks out (a section shrunk by hand). */
+  const occupied = (item: Item, seen = new Set<string>()): Box => {
+    const own = footprint(item);
+    seen.add(item.id);
+    const inside = childrenOf(item.id).filter((c) => !seen.has(c.id))
+      .map((c) => occupied(c, seen))
+      .map((b) => ({ ...b, x: b.x + item.x, y: b.y + item.y }));
+    return inside.length ? { id: item.id, ...union([own, ...inside]) } : own;
+  };
+
   function tidySelection(only: Set<string>) {
     const isInside = (i: Item) => {
       const seen = new Set<string>();
@@ -244,9 +254,9 @@ export function layoutBoard(input: Item[], links: Link[], opts: BoardOptions): L
     const notes = siblings.filter(isNote);
     const attached = attachments(notes, siblings.filter((i) => !isNote(i)));
     const chosen = new Set(hosts.map((h) => h.id));
-    const arranged = arrangeCluster(hosts, notes, new Map([...attached].filter(([, host]) => chosen.has(host))), linksAt(level), { ...opts, startId: startAt(level) });
+    const arranged = arrangeCluster(hosts, notes, new Map([...attached].filter(([, host]) => chosen.has(host))), linksAt(level), { ...opts, startId: startAt(level) }, (i) => occupied(i));
 
-    const still = siblings.filter((i) => !arranged.positions.has(i.id)).map(footprint);
+    const still = siblings.filter((i) => !arranged.positions.has(i.id)).map((i) => occupied(i));
     let down = 0;
     for (let again = true; again;) {
       again = false;

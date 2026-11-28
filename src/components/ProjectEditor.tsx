@@ -52,7 +52,7 @@ import { useLayoutPreview } from '../hooks/useLayoutPreview';
 import { LayoutPreviewBar } from './editor/LayoutPreviewBar';
 import { createId } from '../utils/id';
 import { withAttachedAsset } from '../utils/nodeAssets';
-import { CanvasNode, toStoryEdge, toStoryNode } from '../adapters/reactFlow';
+import { CanvasNode, toStoryEdge, toStoryNode, withoutMissingParents } from '../adapters/reactFlow';
 
 // Loaded on demand: play mode isn't needed until the author presses Play, and
 // the story views (with d3) until one is opened.
@@ -424,6 +424,8 @@ function ProjectEditor() {
   }, [pendingFocus, viewMode, reactFlowInstance, nodes, setNodes]);
   React.useEffect(() => () => clearTimeout(focusTimerRef.current), []);
 
+  const canvasNodes = useMemo(() => withoutMissingParents(layoutPreview.displayNodes), [layoutPreview.displayNodes]);
+
   const editorActions: EditorAction[] = useMemo(() => {
     const flow = viewMode === 'flow';
     const single = selectedNodes.length === 1 ? selectedNodes[0] : undefined;
@@ -435,10 +437,10 @@ function ProjectEditor() {
     return [
       { id: 'undo', label: 'Undo', category: 'Edit', keys: KEYS.undo, run: undo, enabled: canUndo },
       { id: 'redo', label: 'Redo', category: 'Edit', keys: [KEYS.redo, KEYS.redoAlt], run: redo, enabled: canRedo },
-      { id: 'delete', label: 'Delete selected', category: 'Edit', keys: KEYS.delete, run: () => executeCommand(deleteElementsCommand(ctx, selectedNodes.map(n => n.id))), enabled: selectedNodes.length > 0 },
+      { id: 'delete', label: 'Delete selected', category: 'Edit', keys: KEYS.delete, run: () => executeCommand(deleteElementsCommand(ctx, selectedNodes.map(n => n.id))), enabled: !boardLocked && selectedNodes.length > 0 },
       { id: 'copy', label: 'Copy', category: 'Edit', keys: KEYS.copy, run: copySelected, enabled: selectedNodes.length > 0 },
-      { id: 'cut', label: 'Cut', category: 'Edit', keys: KEYS.cut, run: cutSelected, enabled: selectedNodes.length > 0 },
-      { id: 'paste', label: 'Paste', category: 'Edit', keys: KEYS.paste, run: pasteClipboard },
+      { id: 'cut', label: 'Cut', category: 'Edit', keys: KEYS.cut, run: cutSelected, enabled: !boardLocked && selectedNodes.length > 0 },
+      { id: 'paste', label: 'Paste', category: 'Edit', keys: KEYS.paste, run: pasteClipboard, enabled: !boardLocked },
       { id: 'duplicate', label: 'Duplicate selected', category: 'Edit', keys: KEYS.duplicate, run: () => duplicateNodes(selectedNodes.map(n => n.id)), enabled: editable && selectedNodes.length > 0 },
       { id: 'select-all', label: 'Select all', category: 'Edit', keys: KEYS.selectAll, run: selectAll },
       { id: 'deselect', label: 'Deselect', category: 'Edit', keys: KEYS.deselect, run: deselectAll },
@@ -584,7 +586,7 @@ function ProjectEditor() {
           {viewMode === 'flow' ? (
             <ReactFlow
             key={project.activeBoardId}
-            nodes={layoutPreview.displayNodes}
+            nodes={canvasNodes}
             edges={edgesForCanvas}
             onNodesChange={handleNodesChange}
             onEdgesChange={onEdgesChange}

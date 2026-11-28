@@ -55,6 +55,15 @@ export const toStoryEdge = (edge: Edge): StoryEdge => ({
   ...(edge.data ? { data: edge.data } : {}),
 });
 
+/** The canvas throws on a node whose section isn't there (damaged data, or a
+ *  live peer's delete arriving first): draw such a node loose. Same list back
+ *  when there's nothing to fix. */
+export const withoutMissingParents = (nodes: CanvasNode[]): CanvasNode[] => {
+  const ids = new Set(nodes.map((n) => n.id));
+  const missing = (n: CanvasNode) => !!n.parentNode && !ids.has(n.parentNode);
+  return nodes.some(missing) ? nodes.map((n) => (missing(n) ? { ...n, parentNode: undefined, extent: undefined } : n)) : nodes;
+};
+
 /** Same nodes saying the same things, wherever they sit. A drag or pan hands
  *  over new node objects every frame but keeps each node's `data`, so work that
  *  depends only on content can skip those frames. */

@@ -119,6 +119,16 @@ export function useMenuOptions({
   const getMenuOptions = useCallback((): ContextMenuOption[] => {
     if (!menu) return [];
 
+    // A locked board (or a view-only guest): nothing that edits.
+    if (board.locked && menu.type !== 'pane') {
+        const node = menu.type === 'node' ? nodes.find((n) => n.id === menu.id) : undefined;
+        const items: ContextMenuOption[] = [{ label: 'Unlock the board', icon: <Unlock size={14} />, onClick: board.onUnlock }];
+        if (node && isElementNode(node)) items.push({ label: 'Play from here', icon: <Play size={14} />, onClick: () => startPlayFromNode(node.id) });
+        const target = node && isJumpNode(node) ? node.data.jumpTargetId : undefined;
+        if (target) items.push({ label: 'Go to the target scene', icon: <LocateFixed size={14} />, onClick: () => board.focusNode(target) });
+        return items;
+    }
+
     if (menu.type === 'node') {
         const colorRow = (ids: string[], current?: string): ContextMenuOption => ({
             type: 'color-grid',

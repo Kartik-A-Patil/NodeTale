@@ -102,3 +102,14 @@ it('grows a section around a tidied selection and pushes what it would cover', (
   fits(items[0], items[2], r);
   expect(boardOverlaps(items, r)).toEqual([]);
 });
+
+it('tidies a selection clear of a node sticking out of its section', () => {
+  const items = [
+    item('s', 400, 0, { type: 'sectionNode', width: 400, height: 200 }),
+    item('out', 40, 106, { parentId: 's' }),
+    item('a', 0, 150), item('b', 20, 170), item('c', 40, 190),
+  ];
+  const links = [link('a', 'b'), link('b', 'c')];
+  const r = layoutBoard(items, links, { ...opts, only: new Set(['a', 'b', 'c']) });
+  expect(boardOverlaps(items, r)).toEqual([]);
+});

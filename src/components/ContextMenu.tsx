@@ -104,6 +104,7 @@ function ColorRow({ option }: { option: Extract<ContextMenuOption, { type: 'colo
 
 const ActionItem = ({ action }: { action: ContextMenuAction }) => (
   <DropdownMenuItem
+    data-danger={action.danger || undefined}
     disabled={action.disabled}
     className={`${itemClass} ${action.danger ? dropdownDanger : ''}`}
     onSelect={(event) => { keepOpen(action.preventClose)(event); action.onClick?.(); }}
@@ -122,6 +123,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, options, onClose }) => 
       <button aria-hidden tabIndex={-1} className="pointer-events-none fixed h-px w-px opacity-0" style={{ left: x, top: y }} />
     </DropdownMenuTrigger>
     <DropdownMenuContent
+      data-context-menu
       align="start"
       side="bottom"
       sideOffset={0}

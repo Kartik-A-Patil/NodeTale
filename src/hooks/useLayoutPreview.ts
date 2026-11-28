@@ -2,11 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Edge } from 'reactflow';
 import { CanvasNode } from '../adapters/reactFlow';
 import { DirectionChoice, smartLayout } from '../core/layout/smartLayout';
-import { storyLinks } from '../core/layout/storyLinks';
-import { Direction, Item, Spacing } from '../core/layout/types';
+import { layoutInput, sizeOf } from '../core/layout/layoutInput';
+import { Direction, Spacing } from '../core/layout/types';
 import { applyLayoutCommand, withLayout } from '../editor/commands/applyLayoutCommand';
 import { Command, CommandContext } from '../editor/commands/types';
-import { autoEdgeLabel, edgeLabelWidth, manualEdgeLabel } from '../utils/edgeLabel';
 
 interface Args {
   nodes: CanvasNode[];
@@ -21,13 +20,6 @@ interface Args {
   /** The author cancelled (not: the board changed under the preview). */
   onCancel?: () => void;
 }
-
-const px = (v: unknown) => (typeof v === 'number' ? v : undefined);
-// A section's size is what it's set to; anything else is as big as it's drawn.
-const sizeOf = (n: CanvasNode) =>
-  n.type === 'sectionNode'
-    ? { width: px(n.style?.width) ?? n.width, height: px(n.style?.height) ?? n.height }
-    : { width: n.width, height: n.height };
 
 /** How many of the selected nodes Tidy leaves out, being in another section. */
 function skippedIn(nodes: CanvasNode[], only: Set<string>): number {
@@ -59,26 +51,13 @@ export function useLayoutPreview({ nodes, edges, startId, boardKey, screen, exec
   // Off-screen nodes may never have been drawn: wait for real sizes, never guess.
   const measuring = active && nodes.some((n) => !sizeOf(n).width || !sizeOf(n).height);
 
+  // As a string, so only a change that can alter the layout recomputes it.
+  const input = active && !measuring ? JSON.stringify(layoutInput(nodes, edges)) : null;
   const result = useMemo(() => {
-    if (!active || measuring) return null;
-    const items: Item[] = nodes.map((n) => ({
-      id: n.id, type: n.type ?? '', parentId: n.parentNode, x: n.position.x, y: n.position.y,
-      ...(sizeOf(n) as { width: number; height: number }),
-    }));
-    const byId = new Map(nodes.map((n) => [n.id, n]));
-    const labelled = edges.map((e) => {
-      const source = byId.get(e.source), target = byId.get(e.target);
-      const resolved: unknown = e.data?.autoResolvedLabel;
-      const text = e.data?.manualLabel
-        ? manualEdgeLabel(e as Parameters<typeof manualEdgeLabel>[0]) ?? ''
-        : typeof resolved === 'string' ? resolved
-        : autoEdgeLabel(source && { type: source.type, branches: (source.data as { branches?: never }).branches }, target?.data as { label?: string }, e.sourceHandle);
-      return { source: e.source, target: e.target, labelWidth: edgeLabelWidth(text) };
-    });
-    return smartLayout(items, storyLinks(nodes, labelled), {
-      direction, spacing, startId, screen: screenRef.current(), only: request!.only ?? undefined,
-    });
-  }, [active, measuring, nodes, edges, direction, spacing, startId, request]);
+    if (!input) return null;
+    const { items, links } = JSON.parse(input) as ReturnType<typeof layoutInput>;
+    return smartLayout(items, links, { direction, spacing, startId, screen: screenRef.current(), only: request!.only ?? undefined });
+  }, [input, direction, spacing, startId, request]);
 
   const displayNodes = useMemo(() => (result ? withLayout(nodes, result) : nodes), [nodes, result]);
   const changed = displayNodes !== nodes;
