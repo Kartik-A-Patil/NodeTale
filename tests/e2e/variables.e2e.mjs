@@ -70,6 +70,11 @@ export async function run({ base, shots, check }) {
         return false;
       }
     };
+    // At desktop width an ordinary name has room to be read.
+    await click('button[aria-label^="Variables"]');
+    const room = await b.ev(`${q(row('gold', '[data-name-input]'))}.clientWidth`);
+    check('a name has room for about eighteen characters', room >= 140, `${room}px`);
+    await click('button[aria-label^="Variables"]');
     // Everything that names variables, as saved.
     const references = () => b.ev(`(async () => { const p = await ${load}; const [one, two] = p.boards; return JSON.stringify([
       p.variables.map((v) => v.name), p.simulationPresets[0].values, one.nodes.map((n) => n.data.content), one.edges[0].data,

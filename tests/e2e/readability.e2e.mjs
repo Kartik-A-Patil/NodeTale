@@ -65,6 +65,15 @@ export async function run({ base, shots, check }) {
       check(`node sizes are the same at ${name}`, (await sizes()) === fullSizes, await sizes());
       const t = await titles();
       check(`titles are at least 12px on screen at ${name}`, t.count === 7 && t.px >= 12 && t.whole, JSON.stringify(t));
+      // Words are never dropped silently: a title with text left over ends in an ellipsis.
+      const silent = await b.ev(`[...document.querySelectorAll('.nt-lod-title')].filter((el) => el.getClientRects().length).filter((el) => {
+        const style = getComputedStyle(el), line = parseFloat(style.lineHeight);
+        const oneLine = style.whiteSpace === 'nowrap' && style.textOverflow === 'ellipsis';
+        const cutDown = el.scrollHeight > el.clientHeight + 2 && !(style.webkitLineClamp === '2' && el.clientHeight >= 2 * line - 2) && !oneLine;
+        const cutAcross = el.scrollWidth > el.clientWidth + 1 && style.textOverflow !== 'ellipsis';
+        return cutDown || cutAcross;
+      }).map((el) => el.textContent).join(' | ')`);
+      check(`shortened titles show an ellipsis at ${name}`, silent === '', silent);
       check(`the card and connection labels are out of sight at ${name}`, !(await shown(title('a'))) && !(await shown(q('[data-edge-label="e1"]'))));
     }
     check('far out is titles only', (await level()) === 'far' && !(await shown(q('.nt-lod-picture'))));

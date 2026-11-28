@@ -10,7 +10,10 @@ export const useWindowWidth = () => useSyncExternalStore(subscribe, () => window
 /** Below this the editor is narrow: panels are bottom sheets, submenus open in place. */
 export const NARROW = 700;
 export const useNarrow = () => useWindowWidth() < NARROW;
-/** The room a side panel takes from the left edge (12px margin + w-80). */
-export const SIDE_PANEL_SPACE = 332;
+/** A side panel's width: roomy on a desktop, less on a medium window so the
+ *  bottom bar still fits beside it. */
+export const sidePanelWidth = (windowWidth: number) => Math.round(Math.min(420, Math.max(320, windowWidth * 0.45)));
+/** The room it takes from the left edge, margin included. */
+export const sidePanelSpace = (windowWidth: number) => sidePanelWidth(windowWidth) + 12;
 /** A bottom sheet's height; the bottom bar sits above it. */
 export const SHEET_HEIGHT = '55%';

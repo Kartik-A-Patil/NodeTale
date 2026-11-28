@@ -7,7 +7,7 @@ import { VariablesList, VariablesEditor } from '../sidebar/VariablesList';
 import { AssetsList } from '../sidebar/AssetsList';
 import { ProblemsList } from '../sidebar/ProblemsList';
 import { PanelHeader } from '../ui/panel';
-import { SHEET_HEIGHT, useNarrow } from '../ui/useWindowWidth';
+import { SHEET_HEIGHT, sidePanelWidth, useNarrow, useWindowWidth } from '../ui/useWindowWidth';
 import { island, toolButton } from './editorStyles';
 import { PanelId } from './EditorTopBar';
 
@@ -31,6 +31,7 @@ const TITLES: Record<PanelId, string> = { boards: 'Boards', variables: 'Variable
 // its fields).
 export function SidePanel({ panel, project, setProject, getLiveProject, onDuplicateBoard, readOnly, diagnostics, variablesEditor, onClose }: SidePanelProps) {
   const narrow = useNarrow();
+  const windowWidth = useWindowWidth();
   // Registered once, reading the latest onClose from a ref. Re-registering on
   // every render (onClose is a new function each time) lost Escape presses: the
   // shortcut handler's state update committed between document listeners, and
@@ -48,8 +49,8 @@ export function SidePanel({ panel, project, setProject, getLiveProject, onDuplic
 
   return (
     <aside data-side-panel={panel} aria-label={TITLES[panel]}
-      style={narrow ? { height: SHEET_HEIGHT } : undefined}
-      className={`absolute bottom-3 left-3 z-20 flex flex-col overflow-hidden ${narrow ? 'right-3' : 'top-[3.875rem] w-80'} ${island}`}>
+      style={narrow ? { height: SHEET_HEIGHT } : { width: sidePanelWidth(windowWidth) }}
+      className={`absolute bottom-3 left-3 z-20 flex flex-col overflow-hidden ${narrow ? 'right-3' : 'top-[3.875rem]'} ${island}`}>
       <PanelHeader title={TITLES[panel]}>
         <button type="button" onClick={onClose} className={toolButton} aria-label={`Close ${TITLES[panel]}`}><X size={16} /></button>
       </PanelHeader>

@@ -354,11 +354,12 @@
   flex: none;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  max-height: round(down, 100cqh, 1.15em);
+  max-height: 2.3em;
   overflow: hidden;
   overflow-wrap: break-word;
   color: oklch(var(--nt-ink));
-  font-size: min(calc(13px * var(--nt-inv, 1)), 72cqh);
+  /* At most 40% of the height, so two whole lines always fit. */
+  font-size: min(calc(13px * var(--nt-inv, 1)), 40cqh);
   font-weight: 650;
   line-height: 1.15;
 }
@@ -373,13 +374,14 @@
   font-size: 11px;
   zoom: var(--nt-inv, 1);
 }
-/* Boxes with room for one line only: cut it with an ellipsis. */
+/* Boxes with room for one line only: one line, cut with an ellipsis. (A line
+   clamp in a box too short for its lines drops words without saying so.) */
 @container (max-height: 80px) {
   .nt-lod-status { display: none; }
-  .nt-lod-title { -webkit-line-clamp: 1; word-break: break-all; }
+  .nt-lod-title { display: block; max-height: none; white-space: nowrap; text-overflow: ellipsis; font-size: min(calc(13px * var(--nt-inv, 1)), 72cqh); }
 }
-@container (max-height: 118px) {
-  .react-flow[data-zoom-level="far"] .nt-lod-title { -webkit-line-clamp: 1; word-break: break-all; }
+@container (max-height: 170px) {
+  .react-flow[data-zoom-level="far"] .nt-lod-title { display: block; max-height: none; white-space: nowrap; text-overflow: ellipsis; font-size: min(calc(13px * var(--nt-inv, 1)), 72cqh); }
 }
 /* Far out: titles and lines only. */
 .react-flow[data-zoom-level="far"] :is(.nt-lod-picture, .nt-lod-status) { display: none; }

@@ -14,7 +14,7 @@ import { Spacing } from '../../core/layout/types';
 import { htmlToText } from '../../utils/html';
 import { dropdownItem, dropdownLabel, dropdownPanel, island, menuItem, toolButton, toolButtonActive } from './editorStyles';
 import { MenuSub } from '../ui/menu';
-import { SHEET_HEIGHT, SIDE_PANEL_SPACE, useNarrow, useWindowWidth } from '../ui/useWindowWidth';
+import { SHEET_HEIGHT, sidePanelSpace, useNarrow, useWindowWidth } from '../ui/useWindowWidth';
 import {
   DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
   DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -360,7 +360,7 @@ export const BoardDock = memo((p: BoardDockProps) => {
   const windowWidth = useWindowWidth();
   const narrow = useNarrow();
   const sheet = p.panelOpen && narrow;
-  const left = p.panelOpen && !narrow ? SIDE_PANEL_SPACE : 0;
+  const left = p.panelOpen && !narrow ? sidePanelSpace(windowWidth) : 0;
   const room = windowWidth - left - 16;
   const size: Size = room >= FULL_ROOM ? 'full' : room >= COMPACT_ROOM ? 'compact' : 'tiny';
   const tiny = size === 'tiny';
