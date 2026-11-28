@@ -6,6 +6,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { Board } from '../../models/story';
+import { folderGroups } from '../../core/boards/boardOps';
 import { VIEW_MODES, ViewMode } from '../views/viewModes';
 import { formatRelativeTime } from '../../utils/localPrefs';
 import { dropdownItem, dropdownPanel, island, toolButton, toolButtonActive } from './editorStyles';
@@ -91,8 +92,8 @@ export const EditorTopBar = memo((props: EditorTopBarProps) => {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className={`min-w-52 ${dropdownPanel}`}>
             <DropdownMenuRadioGroup value={activeBoardId} onValueChange={props.onSwitchBoard}>
-              {boards.map((b) => (
-                <DropdownMenuRadioItem key={b.id} value={b.id} className={dropdownItem}>
+              {folderGroups(boards).flatMap((g) => g.boards).map((b) => (
+                <DropdownMenuRadioItem key={b.id} value={b.id} data-board={b.id} className={dropdownItem}>
                   <span className="truncate">{b.name}</span>
                   <span className="ml-auto pl-4 text-xs text-nt-ink-3">{b.nodes.length}</span>
                 </DropdownMenuRadioItem>

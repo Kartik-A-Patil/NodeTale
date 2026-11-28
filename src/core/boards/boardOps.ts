@@ -156,8 +156,8 @@ export const fileBoard = (project: Project, boardId: string, folder: string): Pr
 });
 
 /** Unfiled boards first, then each folder where its first board sits. */
-export function folderGroups(project: Project): { folder: string | undefined; boards: Board[] }[] {
+export function folderGroups(all: Board[]): { folder: string | undefined; boards: Board[] }[] {
   const groups = new Map<string | undefined, Board[]>([[undefined, []]]);
-  for (const b of project.boards) groups.set(b.folder, [...(groups.get(b.folder) ?? []), b]);
+  for (const b of all) groups.set(b.folder, [...(groups.get(b.folder) ?? []), b]);
   return [...groups].filter(([, boards]) => boards.length).map(([folder, boards]) => ({ folder, boards }));
 }

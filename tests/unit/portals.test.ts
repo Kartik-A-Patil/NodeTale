@@ -1,11 +1,11 @@
 // Portals are ordinary connections whose target may be on another board.
 import { it, expect } from 'vitest';
-import { convertJumps } from '../../src/core/boards/convertJumps';
+import { convertJumps, resolveJump } from '../../src/core/boards/convertJumps';
 import { portalChips, isChipEdge, sameBoardPortals } from '../../src/core/boards/portals';
 import { boardMap, duplicateBoard, fileBoard, folderGroups, incomingLinks, placeBoard, transferNodes } from '../../src/core/boards/boardOps';
 import { StoryRuntime } from '../../src/core/runtime/StoryRuntime';
 import { buildStoryGraph } from '../../src/core/graph/storyGraph';
-import { validateProject } from '../../src/core/validation/Validator';
+import { linkProblems, validateProject } from '../../src/core/validation/Validator';
 import { Project, VariableType } from '../../src/models/story';
 
 const n = (id: string, type = 'elementNode', data: object = {}, x = 0, y = 0): any =>
@@ -187,7 +187,7 @@ it('reorders boards and files them in folders', () => {
   const filed = fileBoard(p, b, '  Act 1  ');
   expect(filed.boards[1].folder).toBe('Act 1');
   expect('folder' in fileBoard(filed, b, '').boards[1]).toBe(false);
-  expect(folderGroups(fileBoard(filed, c, 'Act 1')).map((g) => [g.folder, g.boards.map((x) => x.id)])).toEqual([[undefined, [a]], ['Act 1', [b, c]]]);
+  expect(folderGroups(fileBoard(filed, c, 'Act 1').boards).map((g) => [g.folder, g.boards.map((x) => x.id)])).toEqual([[undefined, [a]], ['Act 1', [b, c]]]);
 });
 
 it('loads a play save made before the jumps were converted', () => {
@@ -220,4 +220,29 @@ it('stays quick on a big board full of converted jumps', () => {
   const started = performance.now();
   for (let i = 0; i < 5; i++) sameBoardPortals(nodes, edges);
   expect((performance.now() - started) / 5).toBeLessThan(30);
+});
+
+it('shows a jump that led back to its own scene as a portal, not an invisible line', () => {
+  const p = story();
+  p.boards[0].nodes.push(jump('again', 'Start'));
+  p.boards[0].edges.push(e('11', 'Start', 'again'));
+  expect(convertJumps(p).project.boards[0].edges.find((x) => x.id === '11')!.data).toMatchObject({ portal: true });
+});
+
+it('lists link problems from every board, and jumps that only loop among themselves', () => {
+  const p = story();
+  p.boards[1].nodes.push(jump('loop-a', 'loop-b'), jump('loop-b', 'loop-a'));
+  p.boards[1].edges.push(e('12', 'cellar', 'nowhere'));
+  const found = linkProblems(convertJumps(p).project).map((d) => `${d.code}:${d.nodeId}:${d.boardId}`).sort();
+  expect(found).toEqual(['broken-portal:cellar:two', 'looping-portal:loop-a:two', 'looping-portal:loop-b:two', 'unfinished-portal:j-dead:one']);
+});
+
+it('finishes an unfinished portal at once, reconnecting what led into it', () => {
+  const p = convertJumps(story()).project;
+  const done = resolveJump(p, 'j-dead', 'vault')!;
+  expect(done.edges.map((x) => [x.id, x.target])).toEqual([['8', 'vault']]);
+  expect(resolveJump(p, 'j-dead', 'Start')!.edges[0].data).toMatchObject({ portal: 'auto' });
+  // Nothing leads in: it stays a card with a target.
+  p.boards[0].edges = p.boards[0].edges.filter((x) => x.id !== '8');
+  expect(resolveJump(p, 'j-dead', 'vault')).toBeNull();
 });

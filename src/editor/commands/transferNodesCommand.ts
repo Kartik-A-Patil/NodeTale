@@ -38,9 +38,10 @@ export function transferNodesCommand(ctx: CommandContext, setProject: (update: (
       ctx.setEdges((all) => [...all, ...edges.filter((e) => !all.some((x) => x.id === e.id))]);
       setProject((p) => ({
         ...p,
-        boards: isNew
-          ? p.boards.filter((b) => b.id !== arriving.id)
-          : p.boards.map((b) => (b.id === arriving.id ? { ...b, nodes: b.nodes.filter((n) => !nodeIds.has(n.id)), edges: b.edges.filter((e) => !edgeIds.has(e.id)) } : b)),
+        // A board made for this goes again, unless something else has been put on it since.
+        boards: p.boards
+          .map((b) => (b.id === arriving.id ? { ...b, nodes: b.nodes.filter((n) => !nodeIds.has(n.id)), edges: b.edges.filter((e) => !edgeIds.has(e.id)) } : b))
+          .filter((b) => !(isNew && b.id === arriving.id && !b.nodes.length)),
       }));
     },
   };

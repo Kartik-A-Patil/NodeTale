@@ -1,7 +1,7 @@
 // Jump nodes become portals: every connection into a jump goes straight to
 // where the jump led. A connection to another board needs no marker; one on the
 // same board is marked so the canvas can choose a line or a portal chip.
-import { isJumpNode, isStartNode, Project, StoryNode } from '../../models/story';
+import { isJumpNode, isStartNode, Project, StoryEdge, StoryNode } from '../../models/story';
 
 export interface Conversion {
   /** The same object when there was nothing to convert. */
@@ -10,6 +10,11 @@ export interface Conversion {
   /** Jumps kept because they lead nowhere yet. */
   unfinished: number;
 }
+
+/** A connection sent straight to a new target. On the same board the canvas
+ *  chooses a line or chips; back to its own start only chips can be seen. */
+const redirect = (edge: StoryEdge, target: string, sameBoard: boolean): StoryEdge =>
+  ({ ...edge, target, targetHandle: undefined, ...(sameBoard ? { data: { ...edge.data, portal: target === edge.source ? true : 'auto' } } : {}) });
 
 export function convertJumps(project: Project): Conversion {
   const nodes = new Map<string, { node: StoryNode; boardId: string }>();
@@ -61,10 +66,25 @@ export function convertJumps(project: Project): Conversion {
           .map((e) => {
             const to = gone.get(e.target);
             if (!to) return e;
-            const sameBoard = nodes.get(to)!.boardId === board.id;
-            return { ...e, target: to, targetHandle: undefined, ...(sameBoard ? { data: { ...e.data, portal: 'auto' } } : {}) };
+            return redirect(e, to, nodes.get(to)!.boardId === board.id);
           }),
       })),
     },
   };
+}
+
+/**
+ * An unfinished jump just got a target: the connections into it, so they can go
+ * straight there now. Null if the jump has to stay (nothing leads in from its
+ * board, or something on another board does).
+ */
+export function resolveJump(project: Project, jumpId: string, targetId: string): { edges: StoryEdge[] } | null {
+  const home = project.boards.find((b) => b.nodes.some((n) => n.id === jumpId));
+  if (!home || jumpId === targetId) return null;
+  if (project.boards.some((b) => b !== home && b.edges.some((e) => e.target === jumpId))) return null;
+  const incoming = home.edges.filter((e) => e.target === jumpId);
+  const target = project.boards.flatMap((b) => b.nodes).find((n) => n.id === targetId);
+  if (!incoming.length || !target || isJumpNode(target)) return null;
+  const local = home.nodes.some((n) => n.id === targetId);
+  return { edges: incoming.map((e) => redirect(e, targetId, local)) };
 }

@@ -20,6 +20,8 @@ export type ContextMenuAction = {
   type?: 'action';
   label: string;
   onClick?: () => void;
+  /** A hook for tests. */
+  dataAction?: string;
   danger?: boolean;
   icon?: React.ReactNode;
   color?: string;
@@ -105,6 +107,7 @@ function ColorRow({ option }: { option: Extract<ContextMenuOption, { type: 'colo
 const ActionItem = ({ action }: { action: ContextMenuAction }) => (
   <DropdownMenuItem
     data-danger={action.danger || undefined}
+    data-action={action.dataAction}
     disabled={action.disabled}
     className={`${itemClass} ${action.danger ? dropdownDanger : ''}`}
     onSelect={(event) => { keepOpen(action.preventClose)(event); action.onClick?.(); }}

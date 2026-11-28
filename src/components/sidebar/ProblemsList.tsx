@@ -1,5 +1,5 @@
 import React from 'react';
-import { useReactFlow } from 'reactflow';
+import { usePortalContext } from '../../editor/portalStore';
 import { AlertCircle, AlertTriangle } from 'lucide-react';
 import { Diagnostic } from '../../core/validation/types';
 
@@ -11,18 +11,14 @@ interface ProblemsListProps {
 }
 
 export const ProblemsList: React.FC<ProblemsListProps> = ({ diagnostics }) => {
-  const { setNodes, fitView } = useReactFlow();
-
-  const focusNode = (nodeId?: string) => {
-    if (!nodeId) return;
-    setNodes((nds) => nds.map((n) => ({ ...n, selected: n.id === nodeId })));
-    fitView({ nodes: [{ id: nodeId }], duration: 450, padding: 0.6, maxZoom: 1.4 });
-  };
+  const portals = usePortalContext();
+  // The editor's own "go there", which switches boards when needed.
+  const focusNode = (nodeId?: string) => { if (nodeId) portals?.actions.go(nodeId); };
 
   if (diagnostics.length === 0) {
     return (
       <div className="px-3 py-8 text-center text-zinc-600 text-xs">
-        No problems found on this board.
+        No problems found.
       </div>
     );
   }
@@ -33,10 +29,13 @@ export const ProblemsList: React.FC<ProblemsListProps> = ({ diagnostics }) => {
         Problems ({diagnostics.length})
       </div>
       {diagnostics.map((d, i) => (
-        <div
+        <button
+          type="button"
           key={`${d.code}-${d.nodeId}-${i}`}
+          data-problem={d.code}
+          data-node={d.nodeId}
           onClick={() => focusNode(d.nodeId)}
-          className="group flex items-start gap-2 px-3 py-2 rounded-md cursor-pointer text-xs text-zinc-400 hover:bg-zinc-800/30 hover:text-zinc-300 transition-all"
+          className="group flex w-full items-start gap-2 px-3 py-2 rounded-md cursor-pointer text-left text-xs text-zinc-400 hover:bg-zinc-800/30 hover:text-zinc-300 transition-all"
         >
           {d.severity === 'error' ? (
             <AlertCircle size={14} className="text-red-500 shrink-0 mt-0.5" />
@@ -44,7 +43,7 @@ export const ProblemsList: React.FC<ProblemsListProps> = ({ diagnostics }) => {
             <AlertTriangle size={14} className="text-amber-500 shrink-0 mt-0.5" />
           )}
           <span className="leading-snug">{d.message}</span>
-        </div>
+        </button>
       ))}
     </div>
   );

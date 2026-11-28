@@ -45,7 +45,7 @@ import { CommandPalette } from './CommandPalette';
 import { EditorContext } from '../editor/EditorContext';
 import { useNodeStatusStore } from '../editor/nodeStatusStore';
 import { markProjectOpened, useLocalPref } from '../utils/localPrefs';
-import { validateProject } from '../core/validation/Validator';
+import { linkProblems, validateProject } from '../core/validation/Validator';
 import { align, distribute, AlignMode, Box, Positions } from '../core/layout/arrange';
 import { nodeRegistry, NodeTypeKey } from '../core/nodes/nodeRegistry';
 import { SECTION_TITLE } from '../core/layout/boardLayout';
@@ -61,6 +61,9 @@ import { chipsHeight, PortalContext } from '../editor/portalStore';
 import { LinkRequest, LinkSceneDialog } from './modals/LinkSceneDialog';
 import { duplicateBoard, transferNodes } from '../core/boards/boardOps';
 import { transferNodesCommand } from '../editor/commands/transferNodesCommand';
+import { resolveJump } from '../core/boards/convertJumps';
+import { resolveJumpCommand } from '../editor/commands/resolveJumpCommand';
+import { alreadyLinked } from '../editor/commands/connectEdgeCommand';
 import { createId } from '../utils/id';
 import { withAttachedAsset } from '../utils/nodeAssets';
 import { CanvasNode, toStoryEdge, toStoryNode, withoutMissingParents } from '../adapters/reactFlow';
@@ -97,7 +100,9 @@ function ProjectEditor() {
   const [snap, setSnap] = useLocalPref('nodetale:board:snap', false);
   const [locked, setLocked] = useState(false);
   const [highlight, setHighlight] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [dockHeight, setDockHeight] = useState(40);
+  /** A short message under Play. `kind` is what it's about (also for tests). */
+  const [notice, setNotice] = useState<{ kind: string; text: string } | null>(null);
 
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const [reactFlowInstance, setReactFlowInstance] = useState<ReactFlowInstance | null>(null);
@@ -155,7 +160,7 @@ function ProjectEditor() {
   // Portals: connections shown as chips (always, when they cross boards).
   const portals = usePortals(project, nodes, edgesForCanvas);
   const [linking, setLinking] = useState<LinkRequest | null>(null);
-  useEffect(() => { if (upgraded) setNotice(upgraded); }, [upgraded]);
+  useEffect(() => { if (upgraded) setNotice({ kind: 'converted', text: upgraded }); }, [upgraded]);
 
   // Editing together: keep this board in step with everyone in the session.
   const session = useLiveSessionFor(projectId);
@@ -300,7 +305,12 @@ function ProjectEditor() {
   const playProject = useMemo(() => (isPlaying ? getLiveProject() : null), [isPlaying, getLiveProject]);
 
   // Problems for the active board (the Problems panel and its badge).
-  const diagnostics = useMemo(() => validateProject(project, { boardIds: [project.activeBoardId] }), [project]);
+  // Links cross boards, so their problems are listed wherever they are.
+  const diagnostics = useMemo(() => [
+    ...validateProject(project, { boardIds: [project.activeBoardId] }),
+    ...linkProblems(project).filter((d) => d.boardId !== project.activeBoardId)
+      .map((d) => ({ ...d, message: `${project.boards.find((b) => b.id === d.boardId)?.name}: ${d.message}` })),
+  ], [project]);
 
   // The command palette's "Validate Project" action opens the Problems panel.
   React.useEffect(() => {
@@ -360,7 +370,7 @@ function ProjectEditor() {
       undo: () => { command.undo(); publishBoard(target.id, arriving.nodes, arriving.edges, true); },
     });
     const count = moved.ids.length === 1 ? '1 node' : `${moved.ids.length} nodes`;
-    setNotice(`${copy ? 'Copied' : 'Moved'} ${count} to “${target.name}”. Undo reverses it.`);
+    setNotice({ kind: 'transferred', text: `${copy ? 'Copied' : 'Moved'} ${count} to “${target.name}”. Undo reverses it.` });
   }, [ctx, executeCommand, getLiveProject, setProject, publishBoard]);
 
   /** Add a node in the middle of what's on screen. */
@@ -520,15 +530,18 @@ function ProjectEditor() {
       data: nodeRegistry.sectionNode.create({ label: 'New section' }),
     } as CanvasNode;
     executeCommand(wrapSectionCommand(ctx, section, wrap.positions));
-    setNotice(wrap.skipped ? `${wrap.skipped} selected in other sections were left out.` : null);
+    setNotice(wrap.skipped ? { kind: 'wrap-skipped', text: `${wrap.skipped} selected in other sections were left out.` } : null);
   }, [ctx, executeCommand]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const highlighted = highlight && !previewing && selectedNodes.length === 1 ? selectedNodes[0].id : null;
+  // Positions don't change who leads where: don't retrace on every drag frame.
+  const linkNodes = useNodeContent(nodes);
+  const path = useMemo(() => (highlighted ? tracePath(storyLinks(linkNodes, edgesForCanvas), highlighted) : null), [highlighted, linkNodes, edgesForCanvas]);
   const canvas = useMemo(() => {
     const drawn = withoutMissingParents(layoutPreview.displayNodes);
-    if (!highlighted) return { nodes: drawn, edges: portals.lines };
-    return withPathHighlight(drawn, portals.lines, highlighted, tracePath(storyLinks(drawn, edgesForCanvas), highlighted));
-  }, [layoutPreview.displayNodes, edgesForCanvas, portals.lines, highlighted]);
+    if (!highlighted || !path) return { nodes: drawn, edges: portals.lines };
+    return withPathHighlight(drawn, portals.lines, highlighted, path);
+  }, [layoutPreview.displayNodes, portals.lines, highlighted, path]);
 
   const editorActions: EditorAction[] = useMemo(() => {
     const flow = viewMode === 'flow';
@@ -662,11 +675,41 @@ function ProjectEditor() {
     }
   }, [boardLocked]);
 
+  /** The bar's Portal button: explains itself when nothing suitable is selected. */
+  const startPortal = () => {
+    const [only] = selectedNodes;
+    if (selectedNodes.length === 1 && LINKS_OUT.has(only.type ?? '')) setLinking({ source: only.id, mode: 'connect' });
+    else setNotice({ kind: 'portal-help', text: 'To make a portal, select one scene, branch or Set values node, then choose Portal. You can also drag a connection onto empty canvas.' });
+  };
+
+  // Deleting what other boards link to leaves those links leading nowhere: say so.
+  const arrivals = useRef({ board: '', links: new Map<string, number>() });
+  useEffect(() => {
+    const board = project.activeBoardId;
+    const links = new Map([...portals.chips].map(([id, chips]) => [id, chips.filter((c) => !c.out && !c.sameBoard).length] as const).filter(([, n]) => n));
+    const previous = arrivals.current;
+    arrivals.current = { board, links };
+    if (previous.board !== board) return;
+    const here = new Set(nodes.map((n) => n.id));
+    // Moved to another board is not deleted.
+    const elsewhere = () => new Set(getLiveProject().boards.flatMap((b) => (b.id === board ? [] : b.nodes.map((n) => n.id))));
+    const gone = [...previous.links].filter(([id]) => !here.has(id));
+    if (!gone.length) return;
+    const moved = elsewhere();
+    const broken = gone.reduce((sum, [id, n]) => sum + (moved.has(id) ? 0 : n), 0);
+    if (broken) setNotice({ kind: 'broke-links', text: `${broken === 1 ? '1 link from another board now leads' : `${broken} links from other boards now lead`} nowhere. Undo restores ${broken === 1 ? 'it' : 'them'}.` });
+  }, [portals.chips]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const pickLink = (targetId: string, sourceHandle: string | null) => {
     if (!linking) return;
     if (linking.mode === 'jump') {
       const target = getLiveProject().boards.flatMap((b) => b.nodes).find((n) => n.id === targetId);
-      updateNodeData(linking.source, { jumpTargetId: targetId, jumpTargetLabel: target?.data.label || 'Untitled scene' });
+      // With only this board leading in, it becomes a portal straight away.
+      const resolved = resolveJump(getLiveProject(), linking.source, targetId);
+      if (resolved) executeCommand(resolveJumpCommand(ctx, linking.source, resolved.edges));
+      else updateNodeData(linking.source, { jumpTargetId: targetId, jumpTargetLabel: target?.data.label || 'Untitled scene' });
+    } else if (alreadyLinked(ctx.getNodes(), ctx.getEdges(), linking.source, targetId, sourceHandle)) {
+      setNotice({ kind: 'already-linked', text: 'Those two are already connected.' });
     } else onConnect({ source: linking.source, target: targetId, sourceHandle, targetHandle: null });
     setLinking(null);
   };
@@ -763,8 +806,8 @@ function ProjectEditor() {
           >
             <Background color="#52525b" gap={20} size={1} variant={BackgroundVariant.Dots} />
             {minimap && (
-              <MiniMap position="bottom-right" pannable zoomable ariaLabel="Board overview"
-                className="!bottom-16 !right-3 !m-0 overflow-hidden !rounded-xl !border !border-nt-line !bg-nt-surface"
+              <MiniMap position="bottom-right" style={{ bottom: dockHeight + 24 }} pannable zoomable ariaLabel="Board overview"
+                className="!right-3 !m-0 overflow-hidden !rounded-xl !border !border-nt-line !bg-nt-surface"
                 maskColor="oklch(0.1 0.005 55 / 0.6)" nodeColor="oklch(0.6 0.01 55)" nodeBorderRadius={4} />
             )}
           </ReactFlow>
@@ -838,6 +881,9 @@ function ProjectEditor() {
             snap={snap}
             onSnap={setSnap}
             locked={boardLocked}
+            canUnlock={!readOnly}
+            onPortal={startPortal}
+            minimapOffset={setDockHeight}
             onLocked={setLocked}
             direction={layoutPreview.direction}
             onDirection={layoutPreview.setDirection}
@@ -866,8 +912,8 @@ function ProjectEditor() {
       <div className="absolute right-3 top-[3.75rem] z-30 flex flex-col items-end gap-2">
         {projectId && <SharePanel projectId={projectId} session={session} onInvite={onToolbarShare} onFocusNode={focusNode} />}
         {notice && (
-          <div className="flex w-64 items-start gap-2 rounded-xl border border-nt-line bg-nt-surface/95 py-2 pl-3 pr-1.5 text-xs text-nt-ink-2 shadow-lg" role="status">
-            <span className="flex-1 leading-relaxed">{notice}</span>
+          <div data-notice={notice.kind} className="flex w-64 items-start gap-2 rounded-xl border border-nt-line bg-nt-surface/95 py-2 pl-3 pr-1.5 text-xs text-nt-ink-2 shadow-lg" role="status">
+            <span className="flex-1 leading-relaxed">{notice.text}</span>
             <button type="button" onClick={() => setNotice(null)} className="rounded px-2 py-0.5 text-nt-ink-3 hover:bg-nt-raised hover:text-nt-ink">Dismiss</button>
           </div>
         )}

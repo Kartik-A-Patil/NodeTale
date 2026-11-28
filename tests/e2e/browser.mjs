@@ -2,8 +2,8 @@
 // the end-to-end tests need, no dependencies. Set CHROME_PATH to use a
 // particular browser; otherwise common install locations are tried.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -15,6 +15,15 @@ const CANDIDATES = [
 ].filter(Boolean);
 export const chromePath = () => CANDIDATES.find((p) => existsSync(p));
 
+const isSnap = (path) => {
+  try {
+    // Ubuntu's chromium-browser is a script that starts the snap.
+    return realpathSync(path).includes('/snap') || readFileSync(path).subarray(0, 600).includes('/snap/bin/chromium');
+  } catch {
+    return false;
+  }
+};
+
 let nextPort = 9400 + Math.floor(Math.random() * 400);
 
 /** A fresh browser profile with one page, driven through the DevTools protocol. */
@@ -22,7 +31,10 @@ export async function openBrowser({ shots } = {}) {
   const path = chromePath();
   if (!path) throw new Error('No Chrome or Chromium found. Set CHROME_PATH.');
   const port = nextPort++;
-  const profile = mkdtempSync(join(tmpdir(), 'nodetale-e2e-'));
+  // Snap Chromium has a private /tmp: a profile there can't be deleted from here
+  // and piles up until the quota is full. Its view of the home folder is real.
+  const root = isSnap(path) ? homedir() : tmpdir();
+  const profile = mkdtempSync(join(root, 'nodetale-e2e-'));
   const proc = spawn(path, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--window-size=1300,850',
     '--no-first-run', '--disable-features=WebRtcHideLocalIpsWithMdns', 'about:blank'], { stdio: 'ignore' });
   let target;
@@ -76,7 +88,9 @@ export async function openBrowser({ shots } = {}) {
       // The browser may exit without answering, so don't wait on it for long.
       await Promise.race([send('Browser.close'), sleep(3000)]);
       try { proc.kill(); } catch { /* already gone (or a snap that refuses signals) */ }
-      try { rmSync(profile, { recursive: true, force: true }); } catch { /* still in use */ }
+      // The browser writes a little more as it exits: let it finish first.
+      await sleep(1000);
+      try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* still in use */ }
     },
   };
   await send('Page.enable');

@@ -1,11 +1,11 @@
-import { Fragment, memo, useMemo, useState } from 'react';
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useReactFlow, useStore } from 'reactflow';
 import {
   MousePointer2, Hand, Undo2, Redo2, PlusCircle, GitFork, MessageSquare, LayoutTemplate,
   Wand2, AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal,
   AlignEndHorizontal, AlignHorizontalSpaceAround, AlignVerticalSpaceAround, Search, Flag, Minus, Plus, Maximize,
   Map as MapIcon, Grid3x3, Lock, Unlock, Info, ChevronDown, Eye, LayoutDashboard, Frame, ScanSearch, Route,
-  Variable as VariableIcon,
+  Variable as VariableIcon, Waypoints,
 } from 'lucide-react';
 import { NodeTypeKey } from '../../core/nodes/nodeRegistry';
 import { AlignMode } from '../../core/layout/arrange';
@@ -59,6 +59,11 @@ interface BoardDockProps {
   onWrap: () => void;
   highlight: boolean;
   onHighlight: (on: boolean) => void;
+  /** False for a view-only guest: their lock isn't theirs to lift. */
+  canUnlock: boolean;
+  onPortal: () => void;
+  /** The bar's height, so the minimap can sit above it however it wraps. */
+  minimapOffset: (barHeight: number) => void;
 }
 
 type AddItem = { type: NodeTypeKey; label: string; icon: typeof PlusCircle; payload: string; keys: ShortcutKeys };
@@ -246,8 +251,8 @@ function LayoutMenu(p: BoardDockProps) {
 
 function ViewMenu(p: BoardDockProps) {
   const { fitView, getNodes } = useReactFlow();
-  const toggle = (action: string, label: string, Icon: typeof MapIcon, on: boolean, set: (on: boolean) => void, keys?: ShortcutKeys) => (
-    <DropdownMenuCheckboxItem data-action={action} className={`gap-2 ${dropdownItem}`} checked={on} onCheckedChange={set}>
+  const toggle = (action: string, label: string, Icon: typeof MapIcon, on: boolean, set: (on: boolean) => void, keys?: ShortcutKeys, disabled?: boolean) => (
+    <DropdownMenuCheckboxItem data-action={action} className={`gap-2 ${dropdownItem}`} checked={on} onCheckedChange={set} disabled={disabled}>
       <Icon size={14} aria-hidden /> {label}
       {keys && <ShortcutKbd keys={keys} className="ml-auto" />}
     </DropdownMenuCheckboxItem>
@@ -265,7 +270,7 @@ function ViewMenu(p: BoardDockProps) {
       <DropdownMenuContent side="top" align="end" className={`w-64 ${dropdownPanel}`}>
         {toggle('toggle-minimap', 'Minimap', MapIcon, p.minimap, p.onMinimap, KEYS.minimap)}
         {toggle('toggle-snap', 'Snap to grid', Grid3x3, p.snap, p.onSnap)}
-        {toggle('toggle-lock', 'Lock the board', p.locked ? Lock : Unlock, p.locked, p.onLocked, KEYS.lock)}
+        {toggle('toggle-lock', 'Lock the board', p.locked ? Lock : Unlock, p.locked, p.onLocked, KEYS.lock, !p.canUnlock)}
         {toggle('toggle-highlight', 'Highlight path', Route, p.highlight, p.onHighlight)}
         <DropdownMenuSeparator className="bg-nt-line" />
         <DropdownMenuItem data-action="zoom-selection" className={`pl-8 ${dropdownItem}`} disabled={!p.selectionCount}
@@ -285,9 +290,18 @@ function ViewMenu(p: BoardDockProps) {
 export const BoardDock = memo((p: BoardDockProps) => {
   const { zoomIn, zoomOut, fitView, zoomTo } = useReactFlow();
   const zoomPercent = useStore((s) => Math.round(s.transform[2] * 100));
+  const bar = useRef<HTMLDivElement>(null);
+  const report = p.minimapOffset;
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => report(el.offsetHeight));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [report]);
 
   return (
-    <div className="pointer-events-none absolute bottom-4 left-1/2 z-30 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2">
+    <div ref={bar} className="pointer-events-none absolute bottom-4 left-1/2 z-30 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2">
       <Group name="Edit">
         <Hint label="Select" keys={KEYS.toolSelect}>
           <button type="button" className={`${toolButton} ${!p.isPanMode ? toolButtonActive : ''}`} aria-pressed={!p.isPanMode} onClick={() => p.onPanMode(false)} aria-label="Select tool">
@@ -318,6 +332,11 @@ export const BoardDock = memo((p: BoardDockProps) => {
           </Hint>
         ))}
         <AddMenu disabled={p.locked} onAdd={p.onAdd} />
+        <Hint label="Link the selected node to a scene on any board" keys={KEYS.linkTo}>
+          <button type="button" data-action="add-portal" className={menuButton} disabled={p.locked} onClick={p.onPortal} aria-label="Portal">
+            <Waypoints size={16} /> Portal
+          </button>
+        </Hint>
         {divider}
         <LayoutMenu {...p} />
         <Popover open={p.findOpen} onOpenChange={p.onFindOpen}>

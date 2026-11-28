@@ -34,6 +34,7 @@ function ruleDuplicateNodeIds(project: Project): Diagnostic[] {
 function ruleBrokenLinks(project: Project, all: Project): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
   const ids = new Set(all.boards.flatMap((b) => b.nodes.map((n) => n.id)));
+  const jumps = new Map(all.boards.flatMap((b) => b.nodes.filter(isJumpNode).map((n) => [n.id, n.data.jumpTargetId] as const)));
   for (const board of project.boards) {
     const labels = new Map(board.nodes.map((n) => [n.id, n.data.label]));
     for (const edge of board.edges) {
@@ -46,7 +47,17 @@ function ruleBrokenLinks(project: Project, all: Project): Diagnostic[] {
     for (const node of board.nodes) {
       if (!isJumpNode(node)) continue;
       const target = node.data.jumpTargetId;
-      if (target && ids.has(target)) continue;
+      if (target && ids.has(target)) {
+        // Jumps that only ever lead to each other never reach a scene.
+        const seen = new Set<string>();
+        let next: string | undefined = node.id;
+        while (next && jumps.has(next) && !seen.has(next)) {
+          seen.add(next);
+          next = jumps.get(next);
+        }
+        if (next === node.id) diagnostics.push({ severity: 'error', code: 'looping-portal', boardId: board.id, nodeId: node.id, message: `Jump "${node.data.label}" only loops back to itself through other jumps.` });
+        continue;
+      }
       diagnostics.push(target
         ? { severity: 'error', code: 'broken-jump-target', boardId: board.id, nodeId: node.id, message: `Jump node "${node.data.label}" targets a node that no longer exists.` }
         : { severity: 'warning', code: 'unfinished-portal', boardId: board.id, nodeId: node.id, message: `Unfinished portal "${node.data.label}": choose where it leads.` });
@@ -196,6 +207,9 @@ function ruleUnknownVariables(project: Project): Diagnostic[] {
 
   return diagnostics;
 }
+
+/** Broken, unfinished and looping links on every board. Cheap: no scripts are read. */
+export const linkProblems = (project: Project): Diagnostic[] => ruleBrokenLinks(project, project);
 
 export function validateProject(project: Project, options?: { boardIds?: string[] }): Diagnostic[] {
   // Rules report on the chosen boards only (the Problems panel shows the open

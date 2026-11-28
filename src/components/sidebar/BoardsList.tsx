@@ -36,7 +36,7 @@ export const BoardsList: React.FC<BoardsListProps> = ({ project, setProject, get
   const [editing, setEditing] = useState<{ id: string; field: 'name' | 'folder' } | null>(null);
   const [deleting, setDeleting] = useState<Board | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
-  const groups = folderGroups(project);
+  const groups = folderGroups(project.boards);
   const folders = groups.flatMap((g) => (g.folder ? [g.folder] : []));
 
   // After the menu has closed: while open it holds focus, and the field would lose it and close.

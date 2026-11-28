@@ -70,6 +70,17 @@ export async function run({ base, shots, check }) {
     await click(q('button[aria-label="Undo"]'));
     await sleep(600);
     check('undo removes the link', await b.ev(`!${node('s')}.querySelector('[data-portal="out"]')`));
+    // Dragging a connection from a scene onto empty canvas offers every board.
+    await click(q('button[aria-label="Fit the board"]'));
+    const from = await b.center(`${node('s')}.querySelector('[data-handleid="source-bottom"]')`);
+    await b.mouse('mouseMoved', from.x, from.y);
+    await b.mouse('mousePressed', from.x, from.y, 1);
+    for (let i = 1; i <= 12; i++) { await b.mouse('mouseMoved', from.x, from.y + i * 18, 1); await sleep(20); }
+    await b.mouse('mouseReleased', from.x, from.y + 216);
+    await sleep(600);
+    check('dropping a connection on empty canvas offers scenes to link', await b.ev('!!document.querySelector("[data-link-search]")'), await b.ev('document.elementFromPoint(' + from.x + ',' + (from.y + 216) + ').className.toString()'));
+    await b.ev('[...document.querySelectorAll("dialog[open] button")].find((x) => !x.dataset.linkTarget)?.click()');
+    await sleep(400);
     check('no page errors', b.errors.length === 0, b.errors.join(' | '));
   } finally {
     await b.close();

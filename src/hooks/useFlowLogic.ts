@@ -13,7 +13,7 @@ import { useCommandHistory } from '../editor/history/useCommandHistory';
 import { CommandContext } from '../editor/commands/types';
 import { addElementsCommand } from '../editor/commands/addElementsCommand';
 import { deleteNodeCommand } from '../editor/commands/deleteNodeCommand';
-import { connectEdgeCommand } from '../editor/commands/connectEdgeCommand';
+import { alreadyLinked, connectEdgeCommand } from '../editor/commands/connectEdgeCommand';
 import { reconnectEdgeCommand } from '../editor/commands/reconnectEdgeCommand';
 import { deleteEdgeCommand } from '../editor/commands/deleteEdgeCommand';
 import { updateNodeCommand } from '../editor/commands/updateNodeCommand';
@@ -180,12 +180,7 @@ export function useFlowLogic(projectIdOrName?: string) {
     if (params.source === params.target) return;
 
     const edges = edgesRef.current;
-    const isDuplicate = edges.some(edge =>
-      (edge.source === params.source && edge.target === params.target) ||
-      (edge.source === params.target && edge.target === params.source)
-    );
-
-    if (isDuplicate) return;
+    if (alreadyLinked(nodesRef.current, edges, params.source, params.target, params.sourceHandle ?? null)) return;
 
     const sourceNode = nodesRef.current.find(n => n.id === params.source);
     let existingBranchEdge: Edge | undefined;

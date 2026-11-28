@@ -37,7 +37,7 @@ export default function BoardMap({ project, onFocusNode, onOpenBoard }: Props) {
 
   const { cards, frames, width, height } = useMemo(() => {
     // The canvas layout engine does the arranging: folders are its sections.
-    const folders = folderGroups(project).flatMap((g) => (g.folder ? [g.folder] : []));
+    const folders = folderGroups(project.boards).flatMap((g) => (g.folder ? [g.folder] : []));
     const items: Item[] = [
       ...folders.map((f) => ({ id: `folder:${f}`, type: 'sectionNode', x: 0, y: 0, width: 400, height: 300 })),
       ...project.boards.map((b) => ({ id: b.id, type: 'elementNode', x: 0, y: 0, ...CARD, parentId: b.folder ? `folder:${b.folder}` : undefined })),

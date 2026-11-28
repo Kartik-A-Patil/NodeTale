@@ -7,7 +7,7 @@ import {
   Variable as VariableIcon,
 } from 'lucide-react';
 import { ContextMenuAction, ContextMenuOption } from '../components/ContextMenu';
-import { Asset, isAnnotationNode, isConditionNode, isElementNode, isJumpNode } from '../models/story';
+import { Asset, isAnnotationNode, isConditionNode, isElementNode, isJumpNode, isSetNode } from '../models/story';
 import { DEFAULT_BRANCHES, withNewCase } from '../core/branch';
 import { createId } from '../utils/id';
 import { KEYS } from '../editor/shortcuts/keymap';
@@ -229,6 +229,20 @@ export function useMenuOptions({
             ];
         }
 
+        const linkItem = { label: 'Link to a scene…', icon: <CornerDownRight size={16} />, shortcut: KEYS.linkTo, onClick: () => board.linkTo(id) };
+
+        if (isSetNode(node)) {
+            return [
+                header('Set values'),
+                ...quick([duplicate]),
+                { ...linkItem, dataAction: 'menu-link' },
+                colorRow([id], node.data.color),
+                divider,
+                ...boardItems([id]),
+                remove('node'),
+            ];
+        }
+
         if (isConditionNode(node)) {
             return [
                 header('Branch'),
@@ -237,6 +251,7 @@ export function useMenuOptions({
                       onClick: () => updateNodeData(id, { branches: withNewCase(node.data.branches || DEFAULT_BRANCHES, createId('branch')) }) },
                     duplicate,
                 ]),
+                { ...linkItem, dataAction: 'menu-link' },
                 colorRow([id], node.data.color),
                 divider,
                 ...boardItems([id]),
