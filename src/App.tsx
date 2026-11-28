@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { BrowserRouter, HashRouter, Routes, Route } from 'react-router-dom';
 import { runStorageMigration } from './services/storage';
 import { shortenProjectIds } from './services/storageService';
+import { useMotionLevel } from './motion/useMotionLevel';
 
 // Plain paths on the web (/k3x9q2ab7d). The desktop app loads from file://,
 // where only the hash works; nobody sees its address bar anyway.
@@ -21,6 +22,7 @@ const NotFound = React.lazy(() => import('./components/NotFound'));
 
 export default function App() {
   const [isMigrating, setIsMigrating] = useState(true);
+  useMotionLevel();
 
   React.useEffect(() => {
     runStorageMigration()

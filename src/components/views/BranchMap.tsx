@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { assemble } from '../../motion/screens';
 import { hierarchy, tree, HierarchyPointNode } from 'd3-hierarchy';
 import { linkHorizontal } from 'd3-shape';
 import { StoryGraph } from '../../core/graph/storyGraph';
@@ -69,6 +70,13 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
   const contentRef = useRef<SVGGElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
   const { fit, zoomBy } = useZoomPan(svgRef, contentRef);
+  // Assembles once, when first shown; later edits don't replay it.
+  const assembled = useRef(false);
+  useEffect(() => {
+    if (assembled.current || !contentRef.current?.childElementCount) return;
+    assembled.current = true;
+    return assemble(contentRef.current);
+  });
   // Start (tree root) sits at (0, 0) in layout coords; anchor there when the map is too big to fit readably.
   const fitReadable = useCallback(() => fit({ minScale: 0.8, anchor: [-BOX_W / 2, 0] }), [fit]);
   const { tooltip, show, hide } = useTooltip(frameRef);

@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Play, Lock, Check } from "lucide-react";
 import type { StoryOption } from "../../core/runtime/StoryRuntime";
+import { leadFromChoice } from "../../motion/screens";
 
 interface StoryNodeProps {
   label: string;
@@ -15,12 +16,16 @@ interface StoryNodeProps {
 }
 
 // Paragraphs fade in one after another; the choices wait until the text is in.
-const STEP_MS = 280;
-const FADE_MS = 450;
-const MAX_STAGGER = 10; // long scenes don't make the player wait forever
+// Quick enough that a typical scene is readable in well under a second.
+const STEP_MS = 90;
+const FADE_MS = 320;
+const MAX_STAGGER = 8; // long scenes don't make the player wait forever
 
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const noMotion = () => {
+  if (typeof window === "undefined") return false;
+  const level = document.documentElement.dataset.motion;
+  return level ? level === "off" : !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+};
 
 const isTyping = (e: KeyboardEvent) =>
   e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
@@ -28,7 +33,7 @@ const isTyping = (e: KeyboardEvent) =>
 // One scene. Mounted fresh per scene (keyed by node id), so the reveal restarts.
 export const StoryNode: React.FC<StoryNodeProps> = ({ label, content, options, onOptionClick, hasVisual, paused = false, endings }) => {
   const textRef = useRef<HTMLDivElement>(null);
-  const [revealed, setRevealed] = useState(prefersReducedMotion);
+  const [revealed, setRevealed] = useState(noMotion);
 
   useLayoutEffect(() => {
     if (revealed || !textRef.current) return;
@@ -83,7 +88,7 @@ export const StoryNode: React.FC<StoryNodeProps> = ({ label, content, options, o
     >
       <div className="max-w-xl w-full m-auto flex flex-col gap-8 animate-in fade-in duration-500">
         <div className="space-y-6">
-          <h1 className="text-3xl md:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-amber-200 font-serif tracking-tight">
+          <h1 className="nt-scene-title text-3xl md:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-amber-200 font-serif tracking-tight">
             {label}
           </h1>
           <div
@@ -123,7 +128,8 @@ export const StoryNode: React.FC<StoryNodeProps> = ({ label, content, options, o
             ) : (
               <button
                 key={opt.edgeId}
-                onClick={() => onOptionClick(opt.edgeId)}
+                onClick={(e) => { leadFromChoice(e.currentTarget); onOptionClick(opt.edgeId); }}
+                data-choice
                 tabIndex={revealed ? 0 : -1}
                 className="group relative px-6 py-4 bg-zinc-900/50 border border-zinc-800 hover:border-orange-500/50 hover:bg-zinc-800/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-400 text-left rounded-lg transition-all duration-300 text-lg overflow-hidden"
               >

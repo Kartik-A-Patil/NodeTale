@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { travel } from '../motion/travel';
 import { shortId, createId } from '../utils/id';
 import { useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
@@ -78,7 +79,11 @@ export default function Dashboard() {
 
   // ---------- actions ----------
 
-  const open = useCallback((id: string) => navigate(`/${id}`), [navigate]);
+  // The story's card grows into the editor.
+  const open = useCallback((id: string) => travel('open', () => navigate(`/${id}`), {
+    ready: () => !!document.querySelector('[data-story-canvas] .react-flow__node'),
+    morph: () => document.querySelector<HTMLElement>('[data-story-canvas]') ?? document.querySelector<HTMLElement>(`[data-story-card="${id}"]`),
+  }), [navigate]);
 
   const createBlank = async (name: string, coverImage: string | null): Promise<string | null> => {
     if (await checkProjectNameExists(name)) return 'You already have a story with that name.';

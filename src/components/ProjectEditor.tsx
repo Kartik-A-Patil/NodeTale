@@ -66,6 +66,11 @@ import { transferNodesCommand } from '../editor/commands/transferNodesCommand';
 import { resolveJump } from '../core/boards/convertJumps';
 import { resolveJumpCommand } from '../editor/commands/resolveJumpCommand';
 import { alreadyLinked } from '../editor/commands/connectEdgeCommand';
+import { CanvasMotion, requestFlash } from '../motion/CanvasMotion';
+import { useGlide } from '../motion/useGlide';
+import { fadeToView, throughPortal, travel } from '../motion/travel';
+import { useMotionLevel } from '../motion/useMotionLevel';
+import { useExit } from '../motion/useExit';
 import { createId } from '../utils/id';
 import { withAttachedAsset } from '../utils/nodeAssets';
 import { CanvasNode, toStoryEdge, toStoryNode, withoutMissingParents } from '../adapters/reactFlow';
@@ -146,8 +151,8 @@ function ProjectEditor() {
     duplicateNodes,
     addConnectedScene,
     upgraded,
-    undo,
-    redo,
+    undo: undoOnly,
+    redo: redoOnly,
     canUndo,
     canRedo,
     onNodeDragStart,
@@ -160,6 +165,12 @@ function ProjectEditor() {
   // on, not that logic node's own name — see resolvedEdgeLabels. Only these
   // wrapped edges (not the real `edges`) go to the canvas and the edge menu.
   const edgesForCanvas = useResolvedEdgeLabels(nodes, edges, project);
+
+  // Counted so the canvas can point out what an undo or redo changed.
+  const [historyStep, setHistoryStep] = useState(0);
+  const undo = useCallback(() => { setHistoryStep((n) => n + 1); undoOnly(); }, [undoOnly]);
+  const redo = useCallback(() => { setHistoryStep((n) => n + 1); redoOnly(); }, [redoOnly]);
+  const [motion, setMotion] = useMotionLevel();
 
   // Portals: connections shown as chips (always, when they cross boards).
   const portals = usePortals(project, nodes, edgesForCanvas);
@@ -496,7 +507,17 @@ function ProjectEditor() {
     setViewMode('flow');
   }, [getLiveProject, setProject, setViewMode]);
 
-  focusRef.current = focusNode;
+  // Going to a node on another board (a portal, a problem, a use) is a journey.
+  focusRef.current = (nodeId: string) => {
+    const live = getLiveProject();
+    const board = live.boards.find((b) => b.nodes.some((n) => n.id === nodeId));
+    if (!board || board.id === live.activeBoardId) return focusNode(nodeId);
+    throughPortal(
+      () => focusNode(nodeId),
+      () => !!document.querySelector(`.react-flow__node[data-id="${CSS.escape(nodeId)}"]`),
+      () => setTimeout(() => requestFlash([nodeId]), 150),
+    );
+  };
 
   React.useEffect(() => {
     const id = pendingFocus;
@@ -541,11 +562,13 @@ function ProjectEditor() {
   // Positions don't change who leads where: don't retrace on every drag frame.
   const linkNodes = useNodeContent(nodes);
   const path = useMemo(() => (highlighted ? tracePath(storyLinks(linkNodes, edgesForCanvas), highlighted) : null), [highlighted, linkNodes, edgesForCanvas]);
+  // Tidy up: nodes flow to their places instead of jumping.
+  const flowing = useGlide(layoutPreview.displayNodes, previewing, motion);
   const canvas = useMemo(() => {
-    const drawn = withoutMissingParents(layoutPreview.displayNodes);
+    const drawn = withoutMissingParents(flowing);
     if (!highlighted || !path) return { nodes: drawn, edges: portals.lines };
     return withPathHighlight(drawn, portals.lines, highlighted, path);
-  }, [layoutPreview.displayNodes, portals.lines, highlighted, path]);
+  }, [flowing, portals.lines, highlighted, path]);
 
   const editorActions: EditorAction[] = useMemo(() => {
     const flow = viewMode === 'flow';
@@ -741,6 +764,8 @@ function ProjectEditor() {
     sizeRefreshDone.current = false;
   }, [project.activeBoardId, project.id]);
 
+  const leaving = useExit(panel, motion === 'off' ? 0 : 150);
+
   if (isInitializing) {
     return (
       <div className="flex h-screen w-screen items-center justify-center bg-[#121212] text-zinc-400 flex-col gap-4">
@@ -759,7 +784,7 @@ function ProjectEditor() {
     {/* Canvas-first: the board fills the window; everything else floats over it.
         overflow-clip (not hidden) so focusing off-screen items can't scroll the page. */}
     <div className={`relative h-screen w-screen overflow-clip bg-[#0f0f11] text-zinc-100 ${isConnecting ? 'is-connecting' : ''}`}>
-        <div className="absolute inset-0" ref={reactFlowWrapper}>
+        <div className="absolute inset-0" ref={reactFlowWrapper} data-story-canvas>
           {viewMode === 'flow' ? (
             <ReactFlow
             key={project.activeBoardId}
@@ -809,6 +834,7 @@ function ProjectEditor() {
             deleteKeyCode={boardLocked ? null : undefined}
           >
             <Background color="#52525b" gap={20} size={1} variant={BackgroundVariant.Dots} />
+            <CanvasMotion level={motion} nodes={canvas.nodes} edges={portals.lines} historyStep={historyStep} paused={previewing} />
             <CanvasReadability nodes={canvas.nodes} edges={edgesForCanvas} focusOff={!!path || previewing} simplify={simplify} />
             {minimap && (
               <MiniMap position="bottom-right" style={{ bottom: dockTop + 8, ...(narrow && { width: 140, height: 100 }) }} pannable zoomable ariaLabel="Board overview"
@@ -845,10 +871,14 @@ function ProjectEditor() {
           panel={panel}
           problemCount={diagnostics.length}
           canPlay={canPlay}
-          onBack={() => navigate('/')}
+          // The editor folds back into the story's card.
+          onBack={() => travel('close', () => navigate('/'), {
+            ready: () => !!document.querySelector(`[data-story-card="${project.id}"]`),
+            morph: () => document.querySelector<HTMLElement>(`[data-story-card="${project.id}"]`) ?? reactFlowWrapper.current,
+          })}
           onSwitchBoard={switchBoard}
           onAddBoard={readOnly ? () => {} : addBoard}
-          onViewMode={setViewMode}
+          onViewMode={(mode) => fadeToView(() => setViewMode(mode))}
           onPanel={setPanel}
           onExport={onToolbarExport}
           onShare={onToolbarShare}
@@ -859,7 +889,7 @@ function ProjectEditor() {
           onPlay={onToolbarPlay}
         />
 
-        {panel && !previewing && <SidePanel variablesEditor={{ nodes: nodeContent, edges, ctx, executeCommand, getLiveProject, publishBoard, readOnly }} getLiveProject={getLiveProject} onDuplicateBoard={duplicate} readOnly={readOnly} panel={panel} project={project} setProject={setProject} diagnostics={diagnostics} onClose={() => setPanel(null)} />}
+        {leaving.shown && !previewing && <SidePanel closing={leaving.closing} variablesEditor={{ nodes: nodeContent, edges, ctx, executeCommand, getLiveProject, publishBoard, readOnly }} getLiveProject={getLiveProject} onDuplicateBoard={duplicate} readOnly={readOnly} panel={leaving.shown} project={project} setProject={setProject} diagnostics={diagnostics} onClose={() => setPanel(null)} />}
 
         {previewing && <LayoutPreviewBar preview={layoutPreview} minimapOffset={setDockTop} />}
 
@@ -869,6 +899,8 @@ function ProjectEditor() {
             onPanMode={setIsPanMode}
             canUndo={canUndo}
             canRedo={canRedo}
+            motion={motion}
+            onMotion={setMotion}
             onUndo={undo}
             onRedo={redo}
             onAdd={addAtCenter}

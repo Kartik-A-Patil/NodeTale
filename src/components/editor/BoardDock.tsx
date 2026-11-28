@@ -5,7 +5,7 @@ import {
   Wand2, AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal,
   AlignEndHorizontal, AlignHorizontalSpaceAround, AlignVerticalSpaceAround, Search, Flag, Minus, Plus, Maximize,
   Map as MapIcon, Grid3x3, Lock, Unlock, Info, ChevronDown, Eye, LayoutDashboard, Frame, ScanSearch, Route,
-  Variable as VariableIcon, Waypoints, Minimize2, MoreHorizontal, SquarePlus,
+  Variable as VariableIcon, Waypoints, Minimize2, Sparkles, MoreHorizontal, SquarePlus,
 } from 'lucide-react';
 import { NodeTypeKey } from '../../core/nodes/nodeRegistry';
 import { AlignMode } from '../../core/layout/arrange';
@@ -25,6 +25,8 @@ import { KEYS } from '../../editor/shortcuts/keymap';
 import type { ShortcutKeys } from '../../editor/shortcuts/types';
 import { Hint } from './Hint';
 import { useBarTop } from './useBarTop';
+import { useBarMagnify } from '../../motion/useBarMagnify';
+import { MotionLevel } from '../../core/motion/motion';
 
 export interface FindableNode {
   id: string;
@@ -62,6 +64,8 @@ interface BoardDockProps {
   onWrap: () => void;
   highlight: boolean;
   onHighlight: (on: boolean) => void;
+  motion: MotionLevel;
+  onMotion: (level: MotionLevel) => void;
   /** Titles-only cards when zoomed out. */
   simplify: boolean;
   onSimplify: (on: boolean) => void;
@@ -103,6 +107,8 @@ const dragNode = (item: AddItem) => (e: React.DragEvent) => {
   e.dataTransfer.setData('application/reactflow/payload', JSON.stringify({ label: item.payload }));
   e.dataTransfer.effectAllowed = 'move';
 };
+
+const MOTION: [MotionLevel, string, string][] = [['full', 'Full', 'threads'], ['calm', 'Calm', 'fades'], ['off', 'Off', 'none']];
 
 const ALIGN: [AlignMode, string, typeof AlignStartVertical][] = [
   ['left', 'Left edges', AlignStartVertical], ['center', 'Centres (vertical line)', AlignCenterVertical], ['right', 'Right edges', AlignEndVertical],
@@ -283,6 +289,15 @@ function ViewItems(p: BoardDockProps) {
       {toggle('toggle-lock', 'Lock the board', p.locked ? Lock : Unlock, p.locked, p.onLocked, KEYS.lock, !p.canUnlock)}
       {toggle('toggle-highlight', 'Highlight path', Route, p.highlight, p.onHighlight)}
       {toggle('toggle-simplify', 'Simplify when zoomed out', Minimize2, p.simplify, p.onSimplify)}
+      <MenuSub label="Motion" icon={<Sparkles size={14} />} className="w-52" dataAction="motion-menu">
+        <DropdownMenuRadioGroup value={p.motion} onValueChange={(v) => p.onMotion(v as MotionLevel)}>
+          {MOTION.map(([id, label, hint]) => (
+            <DropdownMenuRadioItem key={id} value={id} data-motion-choice={id} className={dropdownItem}>
+              {label}<span className="ml-auto pl-3 text-xs text-nt-ink-3">{hint}</span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </MenuSub>
       <DropdownMenuSeparator className="bg-nt-line" />
       <DropdownMenuItem data-action="zoom-selection" className={`${dropdownItem} pl-8`} disabled={!p.selectionCount}
         onSelect={() => fitView({ nodes: getNodes().filter((n) => n.selected), duration: 300, padding: 0.3, maxZoom: 1.5 })}>
@@ -369,6 +384,7 @@ export const BoardDock = memo((p: BoardDockProps) => {
   const size: Size = room >= FULL_ROOM ? 'full' : room >= COMPACT_ROOM ? 'compact' : 'tiny';
   const tiny = size === 'tiny';
   const bar = useBarTop(p.minimapOffset, sheet);
+  useBarMagnify(bar);
 
   const find = (
     <Popover open={p.findOpen} onOpenChange={p.onFindOpen}>

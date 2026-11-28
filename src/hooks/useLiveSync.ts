@@ -7,6 +7,7 @@ import { liveSession, LiveSession, Op } from '../services/liveSession';
 import { compactProject } from '../services/storageService';
 import { fileOf } from '../services/liveShare';
 import { editingNode } from '../editor/editingNode';
+import { requestFlash } from '../motion/CanvasMotion';
 
 // Keeps the editor and a live session in step. Changes are found by
 // comparing state, not by hooking every editing command: whatever changed a
@@ -347,6 +348,9 @@ export function useLiveSync({ session, ready, nodes, edges, setNodes, setEdges, 
           into.get(board)!.push({ id, value: op.value as never });
         }
         nodeOps.forEach((list, board) => applyNodes(board, list));
+        // Someone else's change: point it out on the board you're looking at.
+        const theirs = nodeOps.get(latest.current.activeBoard)?.filter((o) => o.value).map((o) => o.id);
+        if (theirs?.length) requestFlash(theirs);
         edgeOps.forEach((list, board) => applyEdges(board, list));
       },
     });

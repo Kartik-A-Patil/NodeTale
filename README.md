@@ -120,4 +120,4 @@ NodeTale/
 
 ## License
 
-[MIT](LICENSE). Third-party packages keep their own licenses.
+[MIT](LICENSE). Third-party packages keep their own licenses. In particular, animation uses [GSAP](https://gsap.com), which is not MIT: it comes under GSAP's own [standard license](https://gsap.com/community/standard-license/).

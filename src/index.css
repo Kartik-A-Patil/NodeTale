@@ -50,8 +50,8 @@
 
 /* Play Mode: a scene's paragraphs fade in one after another (StoryNode sets --i). */
 .nt-reveal:not(.is-revealed) > * {
-  animation: nt-reveal-in 450ms ease-out both;
-  animation-delay: calc(var(--i, 0) * 280ms);
+  animation: nt-reveal-in 320ms ease-out both;
+  animation-delay: calc(var(--i, 0) * 90ms);
 }
 @keyframes nt-reveal-in {
   from { opacity: 0; transform: translateY(6px); }
@@ -59,7 +59,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  /* Unless the author chose Full motion for this app. */
+  :root:not([data-motion="full"]) *, :root:not([data-motion="full"]) *::before, :root:not([data-motion="full"]) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -277,11 +278,7 @@
 @keyframes nt-dialog-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
 
 /* Tidy up preview: nodes glide to their new places. */
-@media (prefers-reduced-motion: no-preference) {
-  .nt-layout-preview .react-flow__node {
-    transition: transform 0.25s ease;
-  }
-}
+
 
 /* Highlight path: what leads here is dashed, what follows is solid and heavier,
    so the two don't rely on colour. Everything else fades but stays readable. */
@@ -418,3 +415,81 @@
   transform-origin: left bottom;
 }
 /* ========== end of canvas readability ========== */
+
+/* ---- Motion ("story threads"). <html data-motion> is full, calm or off.
+   Things grow out of what opened them. Only opacity, scale and translate move,
+   so nothing here fights the transforms that place menus and nodes. ---- */
+@keyframes nt-grow-in { from { opacity: 0; scale: 0.9; } }
+@keyframes nt-grow-out { to { opacity: 0; scale: 0.94; } }
+@keyframes nt-fade-in { from { opacity: 0; } }
+@keyframes nt-fade-out { to { opacity: 0; } }
+@keyframes nt-panel-in { from { opacity: 0; translate: -18px 0; } }
+@keyframes nt-panel-out { to { opacity: 0; translate: -14px 0; } }
+@keyframes nt-sheet-in { from { opacity: 0; translate: 0 22px; } }
+@keyframes nt-sheet-out { to { opacity: 0; translate: 0 18px; } }
+
+/* Menus and popovers grow from the button that opened them, and go back. */
+[data-radix-popper-content-wrapper] > * { transform-origin: var(--radix-popper-transform-origin); }
+[data-motion="full"] [data-radix-popper-content-wrapper] > :is([data-state="open"], [data-state="delayed-open"]) { animation: nt-grow-in 170ms cubic-bezier(0.2, 1.15, 0.35, 1) backwards; }
+[data-motion="full"] [data-radix-popper-content-wrapper] > [data-state="closed"] { animation: nt-grow-out 110ms ease-in forwards; }
+[data-motion="calm"] [data-radix-popper-content-wrapper] > :is([data-state="open"], [data-state="delayed-open"]) { animation: nt-fade-in 110ms ease-out backwards; }
+[data-motion="calm"] [data-radix-popper-content-wrapper] > [data-state="closed"] { animation: nt-fade-out 90ms ease-in forwards; }
+
+[data-motion="full"] [data-side-panel] { animation: nt-panel-in 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+[data-motion="full"] [data-side-panel][data-sheet] { animation-name: nt-sheet-in; }
+[data-motion="full"] [data-side-panel][data-closing] { animation: nt-panel-out 150ms ease-in forwards; }
+[data-motion="full"] [data-side-panel][data-sheet][data-closing] { animation-name: nt-sheet-out; }
+[data-motion="calm"] [data-side-panel] { animation: nt-fade-in 120ms ease-out backwards; }
+[data-motion="calm"] [data-side-panel][data-closing] { animation: nt-fade-out 120ms ease-in forwards; }
+
+/* Dialogs settle in (above) and out. */
+[data-motion="calm"] .nt-dialog[open] { animation: nt-fade-in 120ms ease-out; }
+[data-motion="off"] .nt-dialog[open] { animation: none; }
+:is([data-motion="full"], [data-motion="calm"]) .nt-dialog {
+  transition: opacity 130ms ease-in, translate 130ms ease-in, display 130ms allow-discrete, overlay 130ms allow-discrete;
+}
+:is([data-motion="full"], [data-motion="calm"]) .nt-dialog:not([open]) { opacity: 0; }
+[data-motion="full"] .nt-dialog:not([open]) { translate: 0 5px; }
+
+/* Canvas effects (src/motion/animate.ts). */
+.nt-flash {
+  position: absolute;
+  inset: -4px;
+  z-index: 50;
+  border: 2px solid oklch(var(--nt-accent));
+  border-radius: 12px;
+  box-shadow: 0 0 14px oklch(var(--nt-accent) / 0.55);
+  pointer-events: none;
+}
+.nt-pulse {
+  fill: none;
+  stroke: oklch(var(--nt-accent));
+  stroke-width: 3.5px;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+/* The bar swells toward the pointer: contents only, so buttons stay put. */
+[data-motion="full"] [data-dock-group] button:not(:disabled) > * { scale: var(--nt-mag, 1); transition: scale 90ms ease-out; }
+[data-motion="full"] [data-dock-group] button:focus-visible > * { scale: 1.06; }
+
+/* Opening and closing a story (src/motion/travel.ts). */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 240ms; }
+::view-transition-group(nt-story) { animation-duration: 480ms; animation-timing-function: cubic-bezier(0.65, 0, 0.2, 1); }
+::view-transition-old(nt-story), ::view-transition-new(nt-story) { height: 100%; width: 100%; object-fit: cover; }
+html[data-motion="calm"]::view-transition-old(root), html[data-motion="calm"]::view-transition-new(root) { animation-duration: 130ms; }
+/* Play: the scene's title is uncovered left to right, with a thread under it.
+   The text itself is never held back by this. */
+@keyframes nt-title-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes nt-thread-under { from { scale: 0 1; } to { scale: 1 1; } }
+[data-motion="full"] .nt-scene-title { position: relative; animation: nt-title-in 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+[data-motion="calm"] .nt-scene-title { animation: nt-fade-in 140ms ease-out backwards; }
+.nt-lead { background: oklch(0.22 0.02 50 / 0.95); }
+
+/* The board map's cards arrive in order. */
+[data-motion="full"] [data-map-board] { animation: nt-grow-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+[data-motion="full"] [data-map-board]:nth-of-type(2) { animation-delay: 60ms; }
+[data-motion="full"] [data-map-board]:nth-of-type(3) { animation-delay: 120ms; }
+[data-motion="full"] [data-map-board]:nth-of-type(n + 4) { animation-delay: 180ms; }
+/* Portal tags grow out of their node. */
+[data-motion="full"] [data-portal] { animation: nt-grow-in 240ms cubic-bezier(0.2, 1.15, 0.35, 1) backwards; }

@@ -22,6 +22,8 @@ interface SidePanelProps {
   diagnostics: Diagnostic[];
   variablesEditor: VariablesEditor;
   onClose: () => void;
+  /** On its way out: still drawn, no longer usable. */
+  closing?: boolean;
 }
 
 const TITLES: Record<PanelId, string> = { boards: 'Boards', variables: 'Variables', assets: 'Assets', problems: 'Problems' };
@@ -29,7 +31,7 @@ const TITLES: Record<PanelId, string> = { boards: 'Boards', variables: 'Variable
 // One floating panel for the story's lists: down the canvas's left side, or a
 // bottom sheet in a narrow window. Escape closes it (unless focus is in one of
 // its fields).
-export function SidePanel({ panel, project, setProject, getLiveProject, onDuplicateBoard, readOnly, diagnostics, variablesEditor, onClose }: SidePanelProps) {
+export function SidePanel({ panel, project, setProject, getLiveProject, onDuplicateBoard, readOnly, diagnostics, variablesEditor, onClose, closing }: SidePanelProps) {
   const narrow = useNarrow();
   const windowWidth = useWindowWidth();
   // Registered once, reading the latest onClose from a ref. Re-registering on
@@ -48,7 +50,7 @@ export function SidePanel({ panel, project, setProject, getLiveProject, onDuplic
   }, []);
 
   return (
-    <aside data-side-panel={panel} aria-label={TITLES[panel]}
+    <aside data-side-panel={panel} data-sheet={narrow || undefined} data-closing={closing || undefined} inert={closing || undefined} aria-label={TITLES[panel]}
       style={narrow ? { height: SHEET_HEIGHT } : { width: sidePanelWidth(windowWidth) }}
       className={`absolute bottom-3 left-3 z-20 flex flex-col overflow-hidden ${narrow ? 'right-3' : 'top-[3.875rem]'} ${island}`}>
       <PanelHeader title={TITLES[panel]}>
