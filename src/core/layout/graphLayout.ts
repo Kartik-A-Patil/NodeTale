@@ -76,10 +76,9 @@ export function layoutGraph(boxes: Box[], links: Link[], opts: { direction: Dire
   const lr = opts.direction === 'LR';
   const gap = SPACING[opts.spacing];
   const byId = new Map(boxes.map((b) => [b.id, b]));
-  // Current order across the flow settles ties, so tidying twice changes nothing.
-  const ids = [...boxes]
-    .sort((a, b) => (lr ? a.y - b.y || a.x - b.x : a.x - b.x || a.y - b.y) || a.id.localeCompare(b.id))
-    .map((b) => b.id);
+  // The caller's order settles ties. It must not come from positions: tidying
+  // changes those, and a second tidy would then shuffle equal choices.
+  const ids = boxes.map((b) => b.id);
   const rank = new Map(ids.map((id, i) => [id, i]));
   const inside = links
     .filter((l) => l.source !== l.target && byId.has(l.source) && byId.has(l.target))
