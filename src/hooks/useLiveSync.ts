@@ -42,7 +42,7 @@ const metaOf = (p: Project) => ({
   folders: p.folders,
   coverImage: p.coverImage,
   simulationPresets: p.simulationPresets,
-  boards: p.boards.map((b) => ({ id: b.id, name: b.name })),
+  boards: p.boards.map((b) => ({ id: b.id, name: b.name, folder: b.folder })),
 });
 type Meta = ReturnType<typeof metaOf>;
 
@@ -174,6 +174,11 @@ export function useLiveSync({ session, ready, nodes, edges, setNodes, setEdges, 
     if (!timer.current) timer.current = setTimeout(() => flush(), FLUSH_MS);
   }, [flush]);
 
+  // Changes to a board that isn't open aren't found by comparing, so whoever
+  // makes them says so. Sent after the settings, which announce new boards.
+  const outbox = useRef<Op[]>([]);
+  const publish = useCallback((ops: Op[]) => { if (session) outbox.current.push(...ops); }, [session]);
+
   // What everyone has, before anything is sent: the story as it is now.
   useEffect(() => {
     if (!session || !ready) return;
@@ -199,7 +204,11 @@ export function useLiveSync({ session, ready, nodes, edges, setNodes, setEdges, 
   useEffect(() => {
     if (!session || !ready) return;
     if (known.current.get('meta') !== JSON.stringify(metaOf(project))) mark('meta');
-  }, [session, ready, project, mark]);
+    if (outbox.current.length) {
+      flush();
+      session.sendOps(outbox.current.splice(0));
+    }
+  }, [session, ready, project, mark, flush]);
 
   // ---- receiving ----
 
@@ -277,7 +286,7 @@ export function useLiveSync({ session, ready, nodes, edges, setNodes, setEdges, 
         const urls = new Map(p.assets.map((a) => [a.id, a.url]));
         const boards = meta.boards.map((b) => {
           const mine = p.boards.find((x) => x.id === b.id);
-          return mine ? { ...mine, name: b.name } : { id: b.id, name: b.name, nodes: [], edges: [] };
+          return mine ? { ...mine, name: b.name, folder: b.folder } : { id: b.id, name: b.name, folder: b.folder, nodes: [], edges: [] };
         });
         const next: Project = {
           ...p,
@@ -345,4 +354,6 @@ export function useLiveSync({ session, ready, nodes, edges, setNodes, setEdges, 
   }, [session, ready, setNodes, setEdges, setProject]);
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
+  return { publish };
 }

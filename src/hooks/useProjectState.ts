@@ -66,6 +66,9 @@ const projectMetaHash = (project: Project): string =>
     folders: project.folders,
     coverImage: project.coverImage,
     simulationPresets: project.simulationPresets,
+    // Board names, order and folders, and nodes arriving on a board that isn't
+    // open (the open one is hashed from the canvas).
+    boards: project.boards.map((b) => [b.id, b.name, b.folder, b.id === project.activeBoardId ? 0 : `${b.nodes.length}:${b.edges.length}`]),
   }));
 
 const computeDirtyHash = (nodes: Node[], edges: Edge[], project: Project): string =>

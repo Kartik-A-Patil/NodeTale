@@ -41,6 +41,8 @@ export interface BoardMenuActions {
     toggleSnap: () => void;
     duplicate: (ids: string[]) => void;
     linkTo: (id: string) => void;
+    otherBoards: { id: string; name: string }[];
+    transfer: (ids: string[], toBoardId: string | null, copy: boolean) => void;
     wrap: (ids: string[]) => void;
     addConnected: (id: string) => void;
     /** Select and centre a node, switching board if needed. */
@@ -127,6 +129,17 @@ export function useMenuOptions({
         return items;
     }
 
+    /** "Move to board" and "Copy to board", each listing the other boards. */
+    const boardItems = (ids: string[]): ContextMenuOption[] => ([false, true] as const).map((copy) => ({
+        label: copy ? 'Copy to board' : 'Move to board',
+        type: 'submenu' as const,
+        icon: <Layout size={14} />,
+        submenu: [
+            ...board.otherBoards.map((b) => ({ label: b.name, onClick: () => board.transfer(ids, b.id, copy) })),
+            { label: 'A new board', icon: <PlusCircle size={14} />, onClick: () => board.transfer(ids, null, copy) },
+        ],
+    }));
+
     if (menu.type === 'node') {
         const colorRow = (ids: string[], current?: string): ContextMenuOption => ({
             type: 'color-grid',
@@ -148,6 +161,7 @@ export function useMenuOptions({
                 divider,
                 { label: 'Duplicate', icon: <CopyPlus size={14} />, shortcut: KEYS.duplicate, onClick: () => board.duplicate(ids) },
                 { label: 'Group into a section', icon: <Layout size={14} />, onClick: () => board.wrap(ids) },
+                ...boardItems(ids),
                 divider,
                 { type: 'label', label: 'Arrange' },
                 { label: 'Tidy up the selection', icon: <Wand2 size={14} />, onClick: board.tidySelection },
@@ -210,6 +224,7 @@ export function useMenuOptions({
                 ] },
                 colorRow([id], node.data.color),
                 divider,
+                ...boardItems([id]),
                 remove('annotation'),
             ];
         }
@@ -224,6 +239,7 @@ export function useMenuOptions({
                 ]),
                 colorRow([id], node.data.color),
                 divider,
+                ...boardItems([id]),
                 remove('branch'),
             ];
         }
@@ -238,6 +254,7 @@ export function useMenuOptions({
                 ]),
                 colorRow([id], node.data.color),
                 divider,
+                ...boardItems([id]),
                 remove('jump'),
             ];
         }
@@ -278,6 +295,7 @@ export function useMenuOptions({
                 divider,
                 { label: nodeAssets.length ? `Assets (${nodeAssets.length})` : 'Assets', type: 'submenu', icon: <ImageIcon size={14} />, submenu: assetItems },
                 divider,
+                ...boardItems([id]),
                 remove('scene'),
             ];
         }
@@ -289,6 +307,7 @@ export function useMenuOptions({
             ...quick([duplicate]),
             colorRow([id], node.data.color),
             divider,
+            ...boardItems([id]),
             remove('comment'),
         ];
     }

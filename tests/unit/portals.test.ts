@@ -2,7 +2,7 @@
 import { it, expect } from 'vitest';
 import { convertJumps } from '../../src/core/boards/convertJumps';
 import { portalChips, isChipEdge } from '../../src/core/boards/portals';
-import { boardMap, duplicateBoard, incomingLinks, transferNodes } from '../../src/core/boards/boardOps';
+import { boardMap, duplicateBoard, fileBoard, folderGroups, incomingLinks, placeBoard, transferNodes } from '../../src/core/boards/boardOps';
 import { StoryRuntime } from '../../src/core/runtime/StoryRuntime';
 import { buildStoryGraph } from '../../src/core/graph/storyGraph';
 import { validateProject } from '../../src/core/validation/Validator';
@@ -177,4 +177,15 @@ it('converts a whole chain whatever order its jumps are stored in', () => {
   p.boards[0].edges.push(e('10', 'Start', 'k1'));
   const ids = convertJumps(p).project.boards[0].nodes.map((x) => x.id);
   expect(ids.filter((x) => x.startsWith('k'))).toEqual([]);
+});
+
+it('reorders boards and files them in folders', () => {
+  const p = duplicateBoard(story(), 'two', (k) => `${k}-z`);
+  const [a, b, c] = p.boards.map((x) => x.id);
+  expect(placeBoard(p, c, a).boards.map((x) => x.id)).toEqual([c, a, b]);
+  expect(placeBoard(p, a, null).boards.map((x) => x.id)).toEqual([b, c, a]);
+  const filed = fileBoard(p, b, '  Act 1  ');
+  expect(filed.boards[1].folder).toBe('Act 1');
+  expect('folder' in fileBoard(filed, b, '').boards[1]).toBe(false);
+  expect(folderGroups(fileBoard(filed, c, 'Act 1')).map((g) => [g.folder, g.boards.map((x) => x.id)])).toEqual([[undefined, [a]], ['Act 1', [b, c]]]);
 });

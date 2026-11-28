@@ -134,3 +134,30 @@ export function boardMap(project: Project): { links: { from: string; to: string;
 export const incomingLinks = (project: Project, boardId: string): BoardLink[] =>
   boardMap(project).links.filter((l) => l.to === boardId).flatMap((l) => l.items)
     .sort((a, b) => a.sourceId.localeCompare(b.sourceId));
+
+/** Move a board before another, or to the end. */
+export function placeBoard(project: Project, boardId: string, beforeId: string | null): Project {
+  const board = project.boards.find((b) => b.id === boardId);
+  if (!board || boardId === beforeId) return project;
+  const rest = project.boards.filter((b) => b !== board);
+  const at = beforeId ? rest.findIndex((b) => b.id === beforeId) : -1;
+  return { ...project, boards: at < 0 ? [...rest, board] : [...rest.slice(0, at), board, ...rest.slice(at)] };
+}
+
+/** Put a board in a folder; an empty name takes it out. */
+export const fileBoard = (project: Project, boardId: string, folder: string): Project => ({
+  ...project,
+  boards: project.boards.map((b) => {
+    if (b.id !== boardId) return b;
+    const { folder: _old, ...rest } = b;
+    const name = folder.trim().slice(0, 60);
+    return name ? { ...rest, folder: name } : rest;
+  }),
+});
+
+/** Unfiled boards first, then each folder where its first board sits. */
+export function folderGroups(project: Project): { folder: string | undefined; boards: Board[] }[] {
+  const groups = new Map<string | undefined, Board[]>([[undefined, []]]);
+  for (const b of project.boards) groups.set(b.folder, [...(groups.get(b.folder) ?? []), b]);
+  return [...groups].filter(([, boards]) => boards.length).map(([folder, boards]) => ({ folder, boards }));
+}

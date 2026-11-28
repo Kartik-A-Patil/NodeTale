@@ -13,6 +13,8 @@ interface SidePanelProps {
   panel: PanelId;
   project: Project;
   setProject: React.Dispatch<React.SetStateAction<Project>>;
+  getLiveProject: () => Project;
+  onDuplicateBoard: (boardId: string) => void;
   diagnostics: Diagnostic[];
   onClose: () => void;
 }
@@ -21,7 +23,7 @@ const TITLES: Record<PanelId, string> = { boards: 'Boards', variables: 'Variable
 
 // One floating panel over the canvas's left side for the story's lists.
 // Escape closes it (unless focus is in one of its fields).
-export function SidePanel({ panel, project, setProject, diagnostics, onClose }: SidePanelProps) {
+export function SidePanel({ panel, project, setProject, getLiveProject, onDuplicateBoard, diagnostics, onClose }: SidePanelProps) {
   // Registered once, reading the latest onClose from a ref. Re-registering on
   // every render (onClose is a new function each time) lost Escape presses: the
   // shortcut handler's state update committed between document listeners, and
@@ -48,7 +50,7 @@ export function SidePanel({ panel, project, setProject, diagnostics, onClose }: 
         <button type="button" onClick={onClose} className={toolButton} aria-label={`Close ${TITLES[panel]}`}><X size={16} /></button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {panel === 'boards' && <BoardsList project={project} setProject={setProject} />}
+        {panel === 'boards' && <BoardsList project={project} setProject={setProject} getLiveProject={getLiveProject} onDuplicate={onDuplicateBoard} />}
         {panel === 'variables' && <VariablesList project={project} setProject={setProject} />}
         {panel === 'assets' && <AssetsList project={project} setProject={setProject} />}
         {panel === 'problems' && <ProblemsList diagnostics={diagnostics} />}

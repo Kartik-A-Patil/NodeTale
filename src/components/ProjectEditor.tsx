@@ -39,7 +39,7 @@ import { nodeTypes as initialNodeTypes, edgeTypes as initialEdgeTypes } from './
 import { EditorAction, ShortcutKeys } from '../editor/shortcuts/types';
 import { KEYS } from '../editor/shortcuts/keymap';
 import { requestNodeEdit } from './nodes/nodeChrome';
-import { Board, Project, isStartNode } from '../models/story';
+import { Board, Project, StoryEdge, StoryNode, isStartNode } from '../models/story';
 import { useShortcuts } from '../editor/shortcuts/useShortcuts';
 import { CommandPalette } from './CommandPalette';
 import { EditorContext } from '../editor/EditorContext';
@@ -59,6 +59,8 @@ import { withPathHighlight } from './pathHighlight';
 import { usePortals } from '../hooks/usePortals';
 import { chipsHeight, PortalContext } from '../editor/portalStore';
 import { LinkRequest, LinkSceneDialog } from './modals/LinkSceneDialog';
+import { duplicateBoard, transferNodes } from '../core/boards/boardOps';
+import { transferNodesCommand } from '../editor/commands/transferNodesCommand';
 import { createId } from '../utils/id';
 import { withAttachedAsset } from '../utils/nodeAssets';
 import { CanvasNode, toStoryEdge, toStoryNode, withoutMissingParents } from '../adapters/reactFlow';
@@ -157,7 +159,7 @@ function ProjectEditor() {
 
   // Editing together: keep this board in step with everyone in the session.
   const session = useLiveSessionFor(projectId);
-  useLiveSync({ session, ready: !isInitializing, nodes, edges, setNodes, setEdges, project, setProject, getLiveProject });
+  const { publish } = useLiveSync({ session, ready: !isInitializing, nodes, edges, setNodes, setEdges, project, setProject, getLiveProject });
   // Why a session ended, shown until dismissed.
   const [sessionEnded, setSessionEnded] = useState<string | null>(null);
   const lastSession = useRef(session);
@@ -312,6 +314,54 @@ function ProjectEditor() {
     const board: Board = { id: createId('board'), name: 'New board', nodes: [], edges: [] };
     setProject((p) => ({ ...p, boards: [...p.boards, board], activeBoardId: board.id }));
   }, [setProject]);
+
+  const openBoard = useCallback((id: string) => {
+    switchBoard(id);
+    setViewModeState('flow');
+  }, [switchBoard]);
+
+  /** Everyone else gets the contents of a board changed from outside it. */
+  const publishBoard = useCallback((boardId: string, nodes: StoryNode[], edges: StoryEdge[], removed = false) => {
+    publish([
+      ...nodes.map((n) => ({ key: `node:${boardId}:${n.id}`, value: removed ? null : n })),
+      ...edges.map((e) => ({ key: `edge:${boardId}:${e.id}`, value: removed ? null : e })),
+    ]);
+  }, [publish]);
+
+  const duplicate = useCallback((boardId: string) => {
+    const next = duplicateBoard(getLiveProject(), boardId, createId);
+    const copy = next.boards[next.boards.findIndex((b) => b.id === boardId) + 1];
+    // Inserted into the stored boards: the open one is saved by autosave.
+    setProject((p) => {
+      const at = p.boards.findIndex((b) => b.id === boardId) + 1;
+      return { ...p, boards: [...p.boards.slice(0, at), copy, ...p.boards.slice(at)] };
+    });
+    publishBoard(copy.id, copy.nodes, copy.edges);
+  }, [getLiveProject, setProject, publishBoard]);
+
+  /** Move or copy nodes from the open board to another one (a new one if `toId` is null). */
+  const transfer = useCallback((ids: string[], toId: string | null, copy: boolean) => {
+    const live = getLiveProject();
+    const target: Board = live.boards.find((b) => b.id === toId) ?? { id: createId('board'), name: 'New board', nodes: [], edges: [] };
+    const isNew = !live.boards.some((b) => b.id === target.id);
+    const from = live.boards.find((b) => b.id === live.activeBoardId)!;
+    const moved = transferNodes(isNew ? { ...live, boards: [...live.boards, target] } : live, from.id, new Set(ids), target.id, { copy, newId: createId });
+    if (!moved.ids.length) return;
+    const after = moved.project.boards.find((b) => b.id === target.id)!;
+    const had = new Set([...target.nodes, ...target.edges].map((x) => x.id));
+    const arriving = { ...after, nodes: after.nodes.filter((n) => !had.has(n.id)), edges: after.edges.filter((e) => !had.has(e.id)) };
+    const leaving = copy ? new Set<string>() : new Set(moved.ids);
+    const command = transferNodesCommand(ctx, setProject, {
+      arriving, isNew, leavingNodes: leaving,
+      leavingEdges: new Set(from.edges.filter((e) => leaving.has(e.source)).map((e) => e.id)),
+    });
+    executeCommand({
+      execute: () => { command.execute(); publishBoard(target.id, arriving.nodes, arriving.edges); },
+      undo: () => { command.undo(); publishBoard(target.id, arriving.nodes, arriving.edges, true); },
+    });
+    const count = moved.ids.length === 1 ? '1 node' : `${moved.ids.length} nodes`;
+    setNotice(`${copy ? 'Copied' : 'Moved'} ${count} to “${target.name}”. Undo reverses it.`);
+  }, [ctx, executeCommand, getLiveProject, setProject, publishBoard]);
 
   /** Add a node in the middle of what's on screen. */
   const addAtCenter = useCallback((type: NodeTypeKey) => {
@@ -526,12 +576,17 @@ function ProjectEditor() {
       { id: 'zoom-out', label: 'Zoom out', category: 'View', keys: KEYS.zoomOut, run: () => reactFlowInstance?.zoomOut({ duration: 200 }), enabled: flow },
       { id: 'toggle-minimap', label: minimap ? 'Hide minimap' : 'Show minimap', category: 'View', keys: KEYS.minimap, run: () => setMinimap(!minimap), enabled: flow },
       { id: 'toggle-snap', label: snap ? 'Turn off snap to grid' : 'Snap to grid', category: 'View', run: () => setSnap(!snap) },
+      // Moving between boards, for the keyboard (the right-click menu has it too).
+      ...(editable && selectedNodes.length ? project.boards.filter((b) => b.id !== project.activeBoardId).flatMap((b) => [
+        { id: `move-to-${b.id}`, label: `Move the selection to “${b.name}”`, category: 'Edit' as const, run: () => transfer(selectedNodes.map((n) => n.id), b.id, false) },
+        { id: `copy-to-${b.id}`, label: `Copy the selection to “${b.name}”`, category: 'Edit' as const, run: () => transfer(selectedNodes.map((n) => n.id), b.id, true) },
+      ]) : []),
       panelAction('boards', 'Boards', KEYS.panelBoards),
       panelAction('variables', 'Variables', KEYS.panelVariables),
       panelAction('assets', 'Assets', KEYS.panelAssets),
       panelAction('problems', 'Problems', KEYS.panelProblems),
     ];
-  }, [undo, redo, canUndo, canRedo, selectedNodes, ctx, executeCommand, saveNow, copySelected, cutSelected, pasteClipboard, selectAll, deselectAll, canPlay, onToolbarExport, onToolbarShare, setViewMode, viewMode, boardLocked, locked, minimap, snap, setMinimap, setSnap, tidyBoard, addAtCenter, duplicateNodes, startPlayFromNode, reactFlowInstance]);
+  }, [undo, redo, canUndo, canRedo, selectedNodes, ctx, executeCommand, saveNow, copySelected, cutSelected, pasteClipboard, selectAll, deselectAll, canPlay, onToolbarExport, onToolbarShare, setViewMode, viewMode, boardLocked, locked, minimap, snap, setMinimap, setSnap, tidyBoard, addAtCenter, duplicateNodes, startPlayFromNode, reactFlowInstance, project.boards, project.activeBoardId, transfer]);
 
   // While previewing, only the preview and looking around work.
   const shortcutActions = useMemo(() => (previewing
@@ -564,10 +619,12 @@ function ProjectEditor() {
     toggleSnap: () => setSnap(!snap),
     duplicate: duplicateNodes,
     wrap: wrapNodes,
+    otherBoards: project.boards.filter((b) => b.id !== project.activeBoardId).map((b) => ({ id: b.id, name: b.name })),
+    transfer,
     linkTo: (id: string) => setLinking({ source: id, mode: 'connect' }),
     addConnected: addConnectedScene,
     focusNode,
-  }), [boardLocked, hasClipboard, pasteClipboard, selectAll, reactFlowInstance, tidyBoard, minimap, setMinimap, snap, setSnap, duplicateNodes, addConnectedScene, focusNode, startLayout, wrapNodes]);
+  }), [boardLocked, hasClipboard, pasteClipboard, selectAll, reactFlowInstance, tidyBoard, minimap, setMinimap, snap, setSnap, duplicateNodes, addConnectedScene, focusNode, startLayout, wrapNodes, transfer, project.boards, project.activeBoardId]);
 
   const getMenuOptions = useMenuOptions({
       menu,
@@ -715,7 +772,7 @@ function ProjectEditor() {
             <div className="absolute inset-0 pt-16">
               <div className="relative h-full">
                 <React.Suspense fallback={null}>
-                  <StoryViews mode={viewMode} project={viewProject!} onFocusNode={focusNode} onUpdateProject={setProject} />
+                  <StoryViews mode={viewMode} project={viewProject!} onFocusNode={focusNode} onOpenBoard={openBoard} onUpdateProject={setProject} />
                 </React.Suspense>
               </div>
             </div>
@@ -754,7 +811,7 @@ function ProjectEditor() {
           onPlay={onToolbarPlay}
         />
 
-        {panel && !previewing && <SidePanel panel={panel} project={project} setProject={setProject} diagnostics={diagnostics} onClose={() => setPanel(null)} />}
+        {panel && !previewing && <SidePanel getLiveProject={getLiveProject} onDuplicateBoard={duplicate} panel={panel} project={project} setProject={setProject} diagnostics={diagnostics} onClose={() => setPanel(null)} />}
 
         {previewing && <LayoutPreviewBar preview={layoutPreview} />}
 
