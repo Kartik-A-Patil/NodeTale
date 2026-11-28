@@ -4,6 +4,8 @@ export interface Box {
   y: number;
   width: number;
   height: number;
+  /** Extra room kept above, e.g. for a section's title. */
+  headroom?: number;
 }
 
 export type Positions = Map<string, { x: number; y: number }>;

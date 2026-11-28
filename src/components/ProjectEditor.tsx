@@ -46,6 +46,7 @@ import { markProjectOpened, useLocalPref } from '../utils/localPrefs';
 import { validateProject } from '../core/validation/Validator';
 import { autoArrange, align, distribute, AlignMode, Box, Positions } from '../core/layout/arrange';
 import { NodeTypeKey } from '../core/nodes/nodeRegistry';
+import { SECTION_TITLE } from '../core/layout/boardLayout';
 import { createId } from '../utils/id';
 import { withAttachedAsset } from '../utils/nodeAssets';
 import { CanvasNode, toStoryEdge, toStoryNode } from '../adapters/reactFlow';
@@ -260,6 +261,7 @@ function ProjectEditor() {
     id: n.id, x: n.position.x, y: n.position.y,
     width: n.width ?? (typeof n.style?.width === 'number' ? n.style.width : 250),
     height: n.height ?? (typeof n.style?.height === 'number' ? n.style.height : 150),
+    headroom: n.type === 'sectionNode' ? SECTION_TITLE : 0,
   });
   const applyPositions = useCallback((positions: Positions) => {
     const moves: NodeMove[] = [];
@@ -286,8 +288,20 @@ function ProjectEditor() {
   const arrangeRef = useRef(arrange);
   arrangeRef.current = arrange;
   const tidyBoard = useCallback(() => arrangeRef.current('board'), []);
-  const alignSelection = (mode: AlignMode) => applyPositions(align(selectionBoxes(), mode));
-  const distributeSelection = (axis: 'horizontal' | 'vertical') => applyPositions(distribute(selectionBoxes(), axis));
+  /** What the selection must not cover: the other nodes beside it. */
+  const obstaclesFor = (boxes: Box[]) => {
+    const ids = new Set(boxes.map((b) => b.id));
+    const parent = nodes.find((n) => ids.has(n.id))?.parentNode;
+    return nodes.filter((n) => !ids.has(n.id) && n.parentNode === parent).map(boxOf);
+  };
+  const alignSelection = (mode: AlignMode) => {
+    const boxes = selectionBoxes();
+    applyPositions(align(boxes, mode, obstaclesFor(boxes)));
+  };
+  const distributeSelection = (axis: 'horizontal' | 'vertical') => {
+    const boxes = selectionBoxes();
+    applyPositions(distribute(boxes, axis, obstaclesFor(boxes)));
+  };
 
   // From content only, so a drag doesn't hand BoardDock a new list each frame.
   const nodeContent = useNodeContent(nodes);

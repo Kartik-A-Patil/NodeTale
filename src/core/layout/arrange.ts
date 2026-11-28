@@ -2,6 +2,7 @@
 // and edges and return new top-left positions; the caller applies them through
 // the (undoable) move command.
 
+import { slide } from './clear';
 import { Box, Link, Positions } from './types';
 
 export type { Box, Link, Positions };
@@ -104,36 +105,53 @@ export function autoArrange(boxes: Box[], links: Link[], startId?: string | null
 
 export type AlignMode = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';
 
-export function align(boxes: Box[], mode: AlignMode): Positions {
+export const MIN_GAP = 24;
+
+const room = (b: Box): Box => ({ ...b, y: b.y - (b.headroom ?? 0), height: b.height + (b.headroom ?? 0) });
+
+/** Moves `box` forward along `axis` until it covers none of `obstacles`. */
+const pushClear = (box: Box, obstacles: Box[], axis: 'x' | 'y'): Box => {
+  const clear = slide(room(box), obstacles.map(room), axis === 'x' ? 'right' : 'down', MIN_GAP);
+  return { ...box, x: clear.x, y: clear.y + (box.headroom ?? 0) };
+};
+
+/** Lines the boxes up, then separates any that would collide, keeping their order. */
+export function align(boxes: Box[], mode: AlignMode, obstacles: Box[] = []): Positions {
   const result: Positions = new Map();
   if (boxes.length < 2) return result;
   const left = Math.min(...boxes.map((b) => b.x));
   const right = Math.max(...boxes.map((b) => b.x + b.width));
   const top = Math.min(...boxes.map((b) => b.y));
   const bottom = Math.max(...boxes.map((b) => b.y + b.height));
-  for (const b of boxes) {
+  const column = mode === 'left' || mode === 'center' || mode === 'right';
+  const axis = column ? 'y' : 'x';
+  const other = column ? 'x' : 'y';
+  const placed: Box[] = [...obstacles];
+  for (const b of [...boxes].sort((p, q) => p[axis] - q[axis] || p[other] - q[other])) {
     const x = mode === 'left' ? left : mode === 'right' ? right - b.width : mode === 'center' ? (left + right) / 2 - b.width / 2 : b.x;
     const y = mode === 'top' ? top : mode === 'bottom' ? bottom - b.height : mode === 'middle' ? (top + bottom) / 2 - b.height / 2 : b.y;
-    result.set(b.id, { x: Math.round(x), y: Math.round(y) });
+    const to = pushClear({ ...b, x: Math.round(x), y: Math.round(y) }, placed, axis);
+    placed.push(to);
+    result.set(b.id, { x: Math.round(to.x), y: Math.round(to.y) });
   }
   return result;
 }
 
-/** Equal gaps between neighbours along one axis; the outermost two stay put. */
-export function distribute(boxes: Box[], axis: 'horizontal' | 'vertical'): Positions {
+/** Equal gaps along one axis. The outermost two stay put unless there isn't room. */
+export function distribute(boxes: Box[], axis: 'horizontal' | 'vertical', obstacles: Box[] = []): Positions {
   const result: Positions = new Map();
   if (boxes.length < 3) return result;
   const h = axis === 'horizontal';
   const sorted = [...boxes].sort((a, b) => (h ? a.x - b.x : a.y - b.y));
   const start = h ? sorted[0].x : sorted[0].y;
-  const last = sorted[sorted.length - 1];
-  const end = h ? last.x + last.width : last.y + last.height;
+  const end = Math.max(...sorted.map((b) => (h ? b.x + b.width : b.y + b.height)));
   const total = sorted.reduce((sum, b) => sum + (h ? b.width : b.height), 0);
-  const gap = (end - start - total) / (sorted.length - 1);
+  const gap = Math.max(MIN_GAP, (end - start - total) / (sorted.length - 1));
   let cursor = start;
   for (const b of sorted) {
-    result.set(b.id, h ? { x: Math.round(cursor), y: b.y } : { x: b.x, y: Math.round(cursor) });
-    cursor += (h ? b.width : b.height) + gap;
+    const to = pushClear(h ? { ...b, x: cursor } : { ...b, y: cursor }, obstacles, h ? 'x' : 'y');
+    result.set(b.id, { x: Math.round(to.x), y: Math.round(to.y) });
+    cursor = (h ? to.x + to.width : to.y + to.height) + gap;
   }
   return result;
 }
