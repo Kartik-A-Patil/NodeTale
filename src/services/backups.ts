@@ -35,11 +35,24 @@ export async function backUp(project: Project, label: string): Promise<Project> 
  * Turn a story's jumps into portals. The story as it was is saved as its own
  * copy first; if that fails, nothing is converted. Null when there's nothing to do.
  */
-export async function upgradeToPortals(project: Project) {
+export function upgradeToPortals(project: Project) {
+  // A second load of the same story (React runs effects twice in development)
+  // joins the conversion already under way instead of making another backup.
+  const running = upgrading.get(project.id);
+  if (running) return running;
+  const upgrade = convert(project).finally(() => upgrading.delete(project.id));
+  upgrading.set(project.id, upgrade);
+  return upgrade;
+}
+
+const upgrading = new Map<string, ReturnType<typeof convert>>();
+
+async function convert(project: Project) {
+  if (project.keepJumps) return null;
   const conversion = convertJumps(project);
   if (!conversion.converted) return null;
   const backupName = `${project.name} (before portals, ${when()})`;
-  await saveProject({ ...project, id: shortId(), name: backupName, modifiedAt: Date.now() });
+  await saveProject({ ...project, id: shortId(), name: backupName, modifiedAt: Date.now(), keepJumps: true });
   await saveProject(conversion.project);
   return { ...conversion, backupName };
 }

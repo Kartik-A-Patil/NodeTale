@@ -93,6 +93,18 @@ export async function run({ base, shots, check }) {
     await click(q('button[aria-label="Undo"]'));
     p = await saved();
     check('one undo moves it back', summary(p) === summary(before), `${summary(p)} / ${summary(before)}`);
+    // Deleting the board you're on sticks, with no other edit after it.
+    await sleep(1200);
+    await b.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'b', code: 'KeyB', windowsVirtualKeyCode: 66, modifiers: 1 });
+    await b.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'b', code: 'KeyB', windowsVirtualKeyCode: 66, modifiers: 1 });
+    await sleep(AUTOSAVE_MS);
+    await click(q('[data-board-row="three"] button'));
+    await sleep(AUTOSAVE_MS);
+    await boardAction('three', 'board-delete');
+    await click(q('[data-action="confirm-delete-board"]'));
+    p = await saved();
+    check('deleting the open board is saved', !p.boards.some((x) => x.id === 'three'), summary(p));
+
     check('no page errors', b.errors.length === 0, b.errors.join(' | '));
   } finally {
     await b.close();

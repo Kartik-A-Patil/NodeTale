@@ -799,7 +799,7 @@ function ProjectEditor() {
           canPlay={canPlay}
           onBack={() => navigate('/')}
           onSwitchBoard={switchBoard}
-          onAddBoard={addBoard}
+          onAddBoard={readOnly ? () => {} : addBoard}
           onViewMode={setViewMode}
           onPanel={setPanel}
           onExport={onToolbarExport}
@@ -811,7 +811,7 @@ function ProjectEditor() {
           onPlay={onToolbarPlay}
         />
 
-        {panel && !previewing && <SidePanel getLiveProject={getLiveProject} onDuplicateBoard={duplicate} panel={panel} project={project} setProject={setProject} diagnostics={diagnostics} onClose={() => setPanel(null)} />}
+        {panel && !previewing && <SidePanel getLiveProject={getLiveProject} onDuplicateBoard={duplicate} readOnly={readOnly} panel={panel} project={project} setProject={setProject} diagnostics={diagnostics} onClose={() => setPanel(null)} />}
 
         {previewing && <LayoutPreviewBar preview={layoutPreview} />}
 

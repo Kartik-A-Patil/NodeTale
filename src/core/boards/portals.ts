@@ -23,6 +23,8 @@ const FAR = 900;
 
 /** Does the straight line from a to b pass through r? */
 function crosses(a: { x: number; y: number }, b: { x: number; y: number }, r: Rect): boolean {
+  // Most rectangles are nowhere near: rule them out cheaply.
+  if (r.x > Math.max(a.x, b.x) || r.x + r.width < Math.min(a.x, b.x) || r.y > Math.max(a.y, b.y) || r.y + r.height < Math.min(a.y, b.y)) return false;
   let from = 0, to = 1;
   for (const [start, delta, min, max] of [[a.x, b.x - a.x, r.x, r.x + r.width], [a.y, b.y - a.y, r.y, r.y + r.height]]) {
     if (!delta) {
@@ -45,7 +47,9 @@ export function isChipEdge(portal: unknown, source: Rect, target: Rect, others: 
   if (portal !== 'auto') return portal === true;
   const a = { x: source.x + source.width / 2, y: source.y + source.height / 2 };
   const b = { x: target.x + target.width / 2, y: target.y + target.height / 2 };
-  return Math.hypot(b.x - a.x, b.y - a.y) > FAR || target.x + target.width < source.x || others.some((r) => crosses(a, b, r));
+  return Math.hypot(b.x - a.x, b.y - a.y) > FAR || target.x + target.width < source.x
+    // `others` may be the whole board: the two ends don't count.
+    || others.some((r) => r !== source && r !== target && crosses(a, b, r));
 }
 
 const titleOf = (node: StoryNode) => node.data.label || 'Untitled';
@@ -86,4 +90,39 @@ export function portalChips(project: Project, boardId: string, shown: Set<string
     }
   }
   return chips;
+}
+
+interface PlacedNode {
+  id: string;
+  type?: string;
+  parentNode?: string;
+  position: { x: number; y: number };
+  width?: number | null;
+  height?: number | null;
+}
+
+const OPEN_SPACE = new Set(['sectionNode', 'commentNode', 'annotationNode']);
+
+/** One board's connections that are drawn as chips although both ends are on it.
+ *  Runs on every drag frame, so rectangles are built once for all of them. */
+export function sameBoardPortals(nodes: PlacedNode[], edges: { id: string; source: string; target: string; data?: { portal?: unknown } }[]): string[] {
+  const marked = edges.filter((e) => e.data?.portal);
+  if (!marked.length) return [];
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const rects = new Map<string, Rect>();
+  const solid: Rect[] = [];
+  for (const n of nodes) {
+    let { x, y } = n.position;
+    for (let p = n.parentNode ? byId.get(n.parentNode) : undefined, hops = 0; p && hops < nodes.length; p = p.parentNode ? byId.get(p.parentNode) : undefined, hops++) {
+      x += p.position.x;
+      y += p.position.y;
+    }
+    const rect = { x, y, width: n.width ?? 250, height: n.height ?? 150 };
+    rects.set(n.id, rect);
+    if (!OPEN_SPACE.has(n.type ?? '')) solid.push(rect);
+  }
+  return marked.filter((e) => {
+    const source = rects.get(e.source), target = rects.get(e.target);
+    return !!source && !!target && isChipEdge(e.data!.portal, source, target, solid);
+  }).map((e) => e.id);
 }

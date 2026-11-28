@@ -213,6 +213,8 @@ export interface Project {
   folders: Folder[];
   coverImage?: string;
   modifiedAt?: number;
+  /** A copy kept from before portals: its jumps stay as they were. */
+  keepJumps?: boolean;
   simulationPresets?: SimulationPreset[];
 }
 

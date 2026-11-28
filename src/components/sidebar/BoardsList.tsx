@@ -13,6 +13,7 @@ interface BoardsListProps {
   /** The story including the open board's unsaved edits. */
   getLiveProject: () => Project;
   onDuplicate: (boardId: string) => void;
+  readOnly?: boolean;
 }
 
 const input = 'w-full rounded-md border border-nt-line-strong bg-nt-bg px-2 py-1 text-xs text-nt-ink outline-none focus-visible:border-nt-focus';
@@ -31,7 +32,7 @@ function Inline({ label, initial, list, onDone }: { label: string; initial: stri
   );
 }
 
-export const BoardsList: React.FC<BoardsListProps> = ({ project, setProject, getLiveProject, onDuplicate }) => {
+export const BoardsList: React.FC<BoardsListProps> = ({ project, setProject, getLiveProject, onDuplicate, readOnly = false }) => {
   const [editing, setEditing] = useState<{ id: string; field: 'name' | 'folder' } | null>(null);
   const [deleting, setDeleting] = useState<Board | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -72,7 +73,7 @@ export const BoardsList: React.FC<BoardsListProps> = ({ project, setProject, get
   const row = (board: Board, group: Board[], index: number) => {
     const active = project.activeBoardId === board.id;
     return (
-      <li key={board.id} data-board-row={board.id} draggable={!editing}
+      <li key={board.id} data-board-row={board.id} draggable={!editing && !readOnly}
         onDragStart={() => setDragging(board.id)} onDragEnd={() => setDragging(null)}
         onDragOver={(e) => { if (dragging) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); drop(board); }}
         className={`group flex items-center gap-1 rounded-md pr-1 text-sm ${active ? 'bg-nt-raised text-nt-ink' : 'text-nt-ink-2 hover:bg-nt-raised/60'}`}>
@@ -82,13 +83,13 @@ export const BoardsList: React.FC<BoardsListProps> = ({ project, setProject, get
               initial={editing.field === 'name' ? board.name : board.folder ?? ''} onDone={(v) => finish(board, v)} />
           </div>
         ) : (
-          <button type="button" onClick={() => setProject((p) => ({ ...p, activeBoardId: board.id }))} onDoubleClick={() => setEditing({ id: board.id, field: 'name' })}
+          <button type="button" onClick={() => setProject((p) => ({ ...p, activeBoardId: board.id }))} onDoubleClick={() => { if (!readOnly) setEditing({ id: board.id, field: 'name' }); }}
             aria-current={active || undefined} className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus">
             <Layout size={14} className={active ? 'shrink-0 text-nt-accent' : 'shrink-0 text-nt-ink-3'} aria-hidden />
             <span className="truncate">{board.name}</span>
           </button>
         )}
-        <DropdownMenu>
+        {!readOnly && <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" data-action="board-menu" className={toolButton} aria-label={`Options for ${board.name}`}><MoreHorizontal size={14} /></button>
           </DropdownMenuTrigger>
@@ -102,14 +103,14 @@ export const BoardsList: React.FC<BoardsListProps> = ({ project, setProject, get
             <DropdownMenuSeparator className="bg-nt-line" />
             <DropdownMenuItem data-action="board-delete" className={dropdownDanger} disabled={project.boards.length <= 1} onSelect={() => setDeleting(board)}><Trash2 size={14} /> Delete…</DropdownMenuItem>
           </DropdownMenuContent>
-        </DropdownMenu>
+        </DropdownMenu>}
       </li>
     );
   };
 
   return (
     <div className="space-y-1 px-2 py-2">
-      <button type="button" onClick={addBoard} className={`${toolButton} w-full justify-start px-2.5 text-sm`}><Plus size={14} /> New board</button>
+      {!readOnly && <button type="button" data-action="new-board" onClick={addBoard} className={`${toolButton} w-full justify-start px-2.5 text-sm`}><Plus size={14} /> New board</button>}
       <datalist id="nt-folders">{folders.map((f) => <option key={f} value={f} />)}</datalist>
       {groups.map((g) => (
         <section key={g.folder ?? ''} data-board-folder={g.folder}>

@@ -161,7 +161,11 @@ export function useProjectState(
 
         setProject(prev => {
             const boardIndex = prev.boards.findIndex(b => b.id === oldBoardId);
-            if (boardIndex === -1) return prev;
+            // The board being left was deleted: nothing to carry over, but the deletion must be saved.
+            if (boardIndex === -1) {
+              saveProject(prev);
+              return prev;
+            }
 
             const newBoards = [...prev.boards];
             newBoards[boardIndex] = {

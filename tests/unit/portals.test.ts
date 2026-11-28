@@ -1,7 +1,7 @@
 // Portals are ordinary connections whose target may be on another board.
 import { it, expect } from 'vitest';
 import { convertJumps } from '../../src/core/boards/convertJumps';
-import { portalChips, isChipEdge } from '../../src/core/boards/portals';
+import { portalChips, isChipEdge, sameBoardPortals } from '../../src/core/boards/portals';
 import { boardMap, duplicateBoard, fileBoard, folderGroups, incomingLinks, placeBoard, transferNodes } from '../../src/core/boards/boardOps';
 import { StoryRuntime } from '../../src/core/runtime/StoryRuntime';
 import { buildStoryGraph } from '../../src/core/graph/storyGraph';
@@ -188,4 +188,36 @@ it('reorders boards and files them in folders', () => {
   expect(filed.boards[1].folder).toBe('Act 1');
   expect('folder' in fileBoard(filed, b, '').boards[1]).toBe(false);
   expect(folderGroups(fileBoard(filed, c, 'Act 1')).map((g) => [g.folder, g.boards.map((x) => x.id)])).toEqual([[undefined, [a]], ['Act 1', [b, c]]]);
+});
+
+it('loads a play save made before the jumps were converted', () => {
+  const before = new StoryRuntime(story());
+  const pick = (r: StoryRuntime, edge: string) => expect(r.choose(edge)).not.toBe(false);
+  pick(before, '1'); // at hall: its choices lead into jumps
+  const atHall = JSON.parse(JSON.stringify(before.snapshot()));
+  pick(before, '2'); // through a jump, to the cellar: history now holds jumps
+  const atCellar = JSON.parse(JSON.stringify(before.snapshot()));
+  const converted = convertJumps(story()).project;
+
+  const resumed = new StoryRuntime(converted);
+  expect(resumed.restore(atHall)).toBe(true);
+  pick(resumed, '2');
+  expect(resumed.getState().currentNode?.id).toBe('cellar');
+
+  const later = new StoryRuntime(converted);
+  expect(later.restore(atCellar)).toBe(true);
+  expect(later.getState().currentNode?.id).toBe('cellar');
+  later.back();
+  expect(later.getState().currentNode?.id).toBe('hall');
+  pick(later, '2');
+  expect(later.getState().currentNode?.id).toBe('cellar');
+});
+
+it('stays quick on a big board full of converted jumps', () => {
+  const nodes = Array.from({ length: 1500 }, (_, i) => ({ id: `n${i}`, type: 'elementNode', position: { x: (i % 40) * 370, y: Math.floor(i / 40) * 200 }, width: 250, height: 150, data: {} }));
+  const edges = Array.from({ length: 300 }, (_, i) => ({ id: `e${i}`, source: `n${i * 3}`, target: `n${i * 3 + 1}`, data: { portal: 'auto' } }));
+  sameBoardPortals(nodes, edges);
+  const started = performance.now();
+  for (let i = 0; i < 5; i++) sameBoardPortals(nodes, edges);
+  expect((performance.now() - started) / 5).toBeLessThan(30);
 });

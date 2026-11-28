@@ -129,6 +129,10 @@ export async function run({ base, shots, check }) {
     await sleep(300);
     check('the panel collapses to a chip', await host.ev(has('[data-action="expand"]')));
 
+    for (const type of ['keyDown', 'keyUp']) await vi.send('Input.dispatchKeyEvent', { type, key: 'b', code: 'KeyB', windowsVirtualKeyCode: 66, modifiers: 1 });
+    await vi.until(has('[data-board-row]'));
+    check('a view-only guest can’t change boards', await vi.ev(`!document.querySelector('[data-action="board-menu"], [data-action="new-board"], [data-board-row][draggable="true"]')`));
+
     check('no page errors', people.every((b) => b.errors.length === 0), people.flatMap((b) => b.errors).join(' | '));
   } finally {
     await Promise.all(people.map((b) => b.close()));

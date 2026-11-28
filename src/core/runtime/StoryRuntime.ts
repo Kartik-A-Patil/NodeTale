@@ -282,15 +282,21 @@ export class StoryRuntime {
   /** Resume a saved playthrough. False (and nothing changes) if the story no
    *  longer has a scene the save depends on. */
   restore(s: PlaySnapshot): boolean {
-    const ids = [s.nodeId, ...s.history.map((h) => h.nodeId)];
+    // Steps the story passed straight through may be gone (jumps became
+    // portals); nothing ever returns to them.
+    const history = s.history.filter((h) => this.sim.node(h.nodeId) || h.choice || h.choices.length);
+    const ids = [s.nodeId, ...history.map((h) => h.nodeId)];
     if (!ids.every((id) => this.sim.node(id))) return false;
+    // Saved choices that lead to a node since removed are worked out again.
+    const current = (nodeId: string, values: Values, choices: Transition[]) =>
+      choices.every((c) => this.sim.node(c.target)) ? choices : this.sim.choices(nodeId, values);
     this.currentNodeId = s.nodeId;
     this.values = s.values;
-    this.history = s.history;
-    this.choices = s.choices;
+    this.history = history.map((h) => ({ ...h, choices: current(h.nodeId, h.values, h.choices) }));
+    this.choices = current(s.nodeId, s.values, s.choices);
     this.taken = new Set(s.taken);
     this.changes = [];
-    this.awaiting = s.choices.length === 0 && this.questionsAt(s.nodeId).length ? s.nodeId : null;
+    this.awaiting = this.choices.length === 0 && this.questionsAt(s.nodeId).length ? s.nodeId : null;
     if (s.startId && this.sim.node(s.startId)) this.initialStartNodeId = s.startId;
     return true;
   }
