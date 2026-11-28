@@ -40,6 +40,7 @@ export interface BoardMenuActions {
     snap: boolean;
     toggleSnap: () => void;
     duplicate: (ids: string[]) => void;
+    wrap: (ids: string[]) => void;
     addConnected: (id: string) => void;
     /** Select and centre a node, switching board if needed. */
     focusNode: (id: string) => void;
@@ -149,25 +150,7 @@ export function useMenuOptions({
                 colorRow(ids),
                 divider,
                 { label: 'Duplicate', icon: <CopyPlus size={14} />, shortcut: KEYS.duplicate, onClick: () => board.duplicate(ids) },
-                {
-                    label: 'Group into a section',
-                    icon: <Layout size={14} />,
-                    onClick: () => {
-                        if (!reactFlowInstance) return;
-                        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-                        selectedNodes.forEach(node => {
-                            minX = Math.min(minX, node.position.x);
-                            minY = Math.min(minY, node.position.y);
-                            maxX = Math.max(maxX, node.position.x + (node.width || 250));
-                            maxY = Math.max(maxY, node.position.y + (node.height || 150));
-                        });
-                        const padding = 40;
-                        addNode('sectionNode', { x: minX - padding, y: minY - padding }, {
-                            label: 'New section',
-                            style: { width: maxX - minX + 2 * padding, height: maxY - minY + 2 * padding }
-                        });
-                    }
-                },
+                { label: 'Group into a section', icon: <Layout size={14} />, onClick: () => board.wrap(ids) },
                 divider,
                 { type: 'label', label: 'Arrange' },
                 { label: 'Tidy up the selection', icon: <Wand2 size={14} />, onClick: board.tidySelection },

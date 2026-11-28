@@ -56,7 +56,8 @@ export async function run({ base, shots, check }) {
     await click(`${node('s')}.querySelector('.nt-node')`);
     await sleep(AUTOSAVE_MS);
     const before = await stored();
-    await click(`document.querySelector('button[aria-label="Lock the board"]')`);
+    await click(`document.querySelector('[data-action="view-menu"]')`);
+    await click(`document.querySelector('[data-action="toggle-lock"]')`);
     await click(`document.querySelector('button[aria-label="More"]')`);
     await click(`document.querySelector('[data-action="palette"]')`);
     const commands = await b.ev(`[...document.querySelectorAll('[data-command]')].map((x) => x.dataset.command)`);

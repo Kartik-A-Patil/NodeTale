@@ -1,17 +1,22 @@
-import { memo, useMemo, useState } from 'react';
+import { Fragment, memo, useMemo, useState } from 'react';
 import { useReactFlow, useStore } from 'reactflow';
 import {
   MousePointer2, Hand, Undo2, Redo2, PlusCircle, GitFork, ArrowRightCircle, MessageSquare, LayoutTemplate,
   Wand2, AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal,
   AlignEndHorizontal, AlignHorizontalSpaceAround, AlignVerticalSpaceAround, Search, Flag, Minus, Plus, Maximize,
-  Map as MapIcon, Grid3x3, Lock, Unlock,
+  Map as MapIcon, Grid3x3, Lock, Unlock, Info, ChevronDown, Eye, LayoutDashboard, Frame, ScanSearch, Route,
   Variable as VariableIcon,
 } from 'lucide-react';
 import { NodeTypeKey } from '../../core/nodes/nodeRegistry';
 import { AlignMode } from '../../core/layout/arrange';
+import { DirectionChoice } from '../../core/layout/smartLayout';
+import { Spacing } from '../../core/layout/types';
 import { htmlToText } from '../../utils/html';
 import { dropdownItem, dropdownLabel, dropdownPanel, island, menuItem, toolButton, toolButtonActive } from './editorStyles';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import {
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
+  DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { ShortcutKbd } from '../ui/kbd';
 import { KEYS } from '../../editor/shortcuts/keymap';
@@ -47,16 +52,46 @@ interface BoardDockProps {
   onSnap: (on: boolean) => void;
   locked: boolean;
   onLocked: (on: boolean) => void;
+  direction: DirectionChoice;
+  onDirection: (direction: DirectionChoice) => void;
+  spacing: Spacing;
+  onSpacing: (spacing: Spacing) => void;
+  onWrap: () => void;
+  highlight: boolean;
+  onHighlight: (on: boolean) => void;
 }
 
-const ADD: { type: NodeTypeKey; label: string; icon: typeof PlusCircle; payload: string; keys: ShortcutKeys }[] = [
+type AddItem = { type: NodeTypeKey; label: string; icon: typeof PlusCircle; payload: string; keys: ShortcutKeys };
+
+/** One click away. */
+const PINNED: AddItem[] = [
   { type: 'elementNode', label: 'Scene', icon: PlusCircle, payload: 'New scene', keys: KEYS.addScene },
   { type: 'conditionNode', label: 'Branch', icon: GitFork, payload: 'Logic Check', keys: KEYS.addBranch },
-  { type: 'jumpNode', label: 'Jump', icon: ArrowRightCircle, payload: 'Jump', keys: KEYS.addJump },
-  { type: 'setNode', label: 'Set values', icon: VariableIcon, payload: 'Set values', keys: KEYS.addValues },
-  { type: 'commentNode', label: 'Comment', icon: MessageSquare, payload: '', keys: KEYS.addComment },
-  { type: 'sectionNode', label: 'Section', icon: LayoutTemplate, payload: 'New Section', keys: KEYS.addSection },
 ];
+const ADD_GROUPS: [string, AddItem[]][] = [
+  ['Story', [
+    { type: 'jumpNode', label: 'Jump', icon: ArrowRightCircle, payload: 'Jump', keys: KEYS.addJump },
+    { type: 'setNode', label: 'Set values', icon: VariableIcon, payload: 'Set values', keys: KEYS.addValues },
+  ]],
+  ['Organize', [
+    { type: 'sectionNode', label: 'Section', icon: LayoutTemplate, payload: 'New Section', keys: KEYS.addSection },
+    { type: 'commentNode', label: 'Comment', icon: MessageSquare, payload: '', keys: KEYS.addComment },
+    { type: 'annotationNode', label: 'Annotation', icon: Info, payload: 'Annotation', keys: KEYS.addAnnotation },
+  ]],
+];
+
+const dragNode = (item: AddItem) => (e: React.DragEvent) => {
+  e.dataTransfer.setData('application/reactflow/type', item.type);
+  e.dataTransfer.setData('application/reactflow/payload', JSON.stringify({ label: item.payload }));
+  e.dataTransfer.effectAllowed = 'move';
+};
+
+const ALIGN: [AlignMode, string, typeof AlignStartVertical][] = [
+  ['left', 'Left edges', AlignStartVertical], ['center', 'Centres (vertical line)', AlignCenterVertical], ['right', 'Right edges', AlignEndVertical],
+  ['top', 'Top edges', AlignStartHorizontal], ['middle', 'Middles (horizontal line)', AlignCenterHorizontal], ['bottom', 'Bottom edges', AlignEndHorizontal],
+];
+const DIRECTIONS: [DirectionChoice, string][] = [['auto', 'Auto'], ['LR', 'Left to right'], ['TB', 'Top to bottom']];
+const SPACINGS: [Spacing, string][] = [['compact', 'Compact'], ['normal', 'Normal'], ['roomy', 'Roomy']];
 
 const divider = <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-nt-line" />;
 
@@ -112,129 +147,212 @@ function FindPopover({ findable, onFocusNode, onClose, startId }: { findable: Fi
   );
 }
 
-// Board editing tools, floating at the bottom of the canvas (Flow view only).
+const menuButton = `${toolButton} px-2 text-xs`;
+const subTrigger = `gap-2 ${dropdownItem} data-[state=open]:bg-nt-raised`;
+
+function Group({ name, children }: { name: string; children: React.ReactNode }) {
+  return <div role="toolbar" aria-label={name} data-dock-group={name} className={`pointer-events-auto flex items-center gap-0.5 p-1 ${island}`}>{children}</div>;
+}
+
+function AddMenu({ disabled, onAdd }: { disabled: boolean; onAdd: (type: NodeTypeKey) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    // Not modal: a modal menu would stop items being dragged onto the board.
+    <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
+      <Hint label="Add something else">
+        <DropdownMenuTrigger asChild>
+          <button type="button" data-action="add-menu" className={menuButton} disabled={disabled} aria-label="Add">
+            <Plus size={16} /> Add <ChevronDown size={12} aria-hidden />
+          </button>
+        </DropdownMenuTrigger>
+      </Hint>
+      <DropdownMenuContent side="top" align="center" className={`w-56 ${dropdownPanel}`}>
+        {ADD_GROUPS.map(([group, items], i) => (
+          <Fragment key={group}>
+            {i > 0 && <DropdownMenuSeparator className="bg-nt-line" />}
+            <DropdownMenuLabel className={dropdownLabel}>{group}</DropdownMenuLabel>
+            {items.map((item) => (
+              <DropdownMenuItem key={item.type} data-add={item.type} className={dropdownItem} draggable
+                onDragStart={dragNode(item)} onDragEnd={() => setOpen(false)} onSelect={() => onAdd(item.type)}>
+                <item.icon size={14} /> {item.label}
+                <ShortcutKbd keys={item.keys} className="ml-auto" />
+              </DropdownMenuItem>
+            ))}
+          </Fragment>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function LayoutMenu(p: BoardDockProps) {
+  const few = (n: number) => p.selectionCount < n;
+  return (
+    <DropdownMenu>
+      <Hint label="Tidy, align and group">
+        <DropdownMenuTrigger asChild>
+          <button type="button" data-action="layout-menu" className={menuButton} disabled={p.locked} aria-label="Layout">
+            <LayoutDashboard size={16} /> Layout <ChevronDown size={12} aria-hidden />
+          </button>
+        </DropdownMenuTrigger>
+      </Hint>
+      <DropdownMenuContent side="top" align="center" className={`w-64 ${dropdownPanel}`}>
+        <DropdownMenuItem data-action="tidy-board" className={dropdownItem} onSelect={() => p.onArrange('board')}>
+          <Wand2 size={14} /> Tidy up the whole board
+          <ShortcutKbd keys={KEYS.tidyBoard} className="ml-auto" />
+        </DropdownMenuItem>
+        <DropdownMenuItem data-action="tidy-selection" className={dropdownItem} disabled={few(2)} onSelect={() => p.onArrange('selection')}>
+          <Wand2 size={14} /> Tidy up the selection
+        </DropdownMenuItem>
+        <DropdownMenuItem data-action="wrap-section" className={dropdownItem} disabled={few(1)} onSelect={p.onWrap}>
+          <Frame size={14} /> Wrap in a section
+        </DropdownMenuItem>
+        <DropdownMenuSeparator className="bg-nt-line" />
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger className={subTrigger} disabled={few(2)}><AlignStartVertical size={14} /> Align</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className={`w-60 ${dropdownPanel}`}>
+            {ALIGN.map(([mode, label, Icon]) => (
+              <DropdownMenuItem key={mode} className={dropdownItem} onSelect={() => p.onAlign(mode)}><Icon size={14} /> {label}</DropdownMenuItem>
+            ))}
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger className={subTrigger} disabled={few(3)}><AlignHorizontalSpaceAround size={14} /> Space evenly</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className={`w-44 ${dropdownPanel}`}>
+            <DropdownMenuItem className={dropdownItem} onSelect={() => p.onDistribute('horizontal')}><AlignHorizontalSpaceAround size={14} /> Across</DropdownMenuItem>
+            <DropdownMenuItem className={dropdownItem} onSelect={() => p.onDistribute('vertical')}><AlignVerticalSpaceAround size={14} /> Down</DropdownMenuItem>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSeparator className="bg-nt-line" />
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger data-action="layout-spacing" className={subTrigger}>Spacing</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className={`w-44 ${dropdownPanel}`}>
+            <DropdownMenuRadioGroup value={p.spacing} onValueChange={(v) => p.onSpacing(v as Spacing)}>
+              {SPACINGS.map(([id, label]) => <DropdownMenuRadioItem key={id} value={id} data-spacing={id} className={dropdownItem}>{label}</DropdownMenuRadioItem>)}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger className={subTrigger}>Direction</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent className={`w-44 ${dropdownPanel}`}>
+            <DropdownMenuRadioGroup value={p.direction} onValueChange={(v) => p.onDirection(v as DirectionChoice)}>
+              {DIRECTIONS.map(([id, label]) => <DropdownMenuRadioItem key={id} value={id} className={dropdownItem}>{label}</DropdownMenuRadioItem>)}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function ViewMenu(p: BoardDockProps) {
+  const { fitView, getNodes } = useReactFlow();
+  const toggle = (action: string, label: string, Icon: typeof MapIcon, on: boolean, set: (on: boolean) => void, keys?: ShortcutKeys) => (
+    <DropdownMenuCheckboxItem data-action={action} className={`gap-2 ${dropdownItem}`} checked={on} onCheckedChange={set}>
+      <Icon size={14} aria-hidden /> {label}
+      {keys && <ShortcutKbd keys={keys} className="ml-auto" />}
+    </DropdownMenuCheckboxItem>
+  );
+  return (
+    <DropdownMenu>
+      <Hint label="View options">
+        <DropdownMenuTrigger asChild>
+          <button type="button" data-action="view-menu" data-locked={p.locked || undefined} className={`${menuButton} ${p.locked ? 'bg-nt-accent/15 text-nt-accent' : ''}`}
+            aria-label={p.locked ? 'View options (board locked)' : 'View options'}>
+            {p.locked ? <Lock size={16} /> : <Eye size={16} />} View <ChevronDown size={12} aria-hidden />
+          </button>
+        </DropdownMenuTrigger>
+      </Hint>
+      <DropdownMenuContent side="top" align="end" className={`w-64 ${dropdownPanel}`}>
+        {toggle('toggle-minimap', 'Minimap', MapIcon, p.minimap, p.onMinimap, KEYS.minimap)}
+        {toggle('toggle-snap', 'Snap to grid', Grid3x3, p.snap, p.onSnap)}
+        {toggle('toggle-lock', 'Lock the board', p.locked ? Lock : Unlock, p.locked, p.onLocked, KEYS.lock)}
+        {toggle('toggle-highlight', 'Highlight path', Route, p.highlight, p.onHighlight)}
+        <DropdownMenuSeparator className="bg-nt-line" />
+        <DropdownMenuItem data-action="zoom-selection" className={`pl-8 ${dropdownItem}`} disabled={!p.selectionCount}
+          onSelect={() => fitView({ nodes: getNodes().filter((n) => n.selected), duration: 300, padding: 0.3, maxZoom: 1.5 })}>
+          <ScanSearch size={14} /> Zoom to selection
+        </DropdownMenuItem>
+        <DropdownMenuItem data-action="go-to-start" className={`pl-8 ${dropdownItem}`} disabled={!p.startId} onSelect={() => p.startId && p.onFocusNode(p.startId)}>
+          <Flag size={14} /> Go to Start
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+// Board tools in three groups at the bottom of the canvas (Flow view only).
+// On narrow windows the groups wrap onto more rows.
 export const BoardDock = memo((p: BoardDockProps) => {
   const { zoomIn, zoomOut, fitView, zoomTo } = useReactFlow();
   const zoomPercent = useStore((s) => Math.round(s.transform[2] * 100));
-  const alignItem = (mode: AlignMode, label: string, Icon: typeof AlignStartVertical) => (
-    <DropdownMenuItem className={dropdownItem} disabled={p.selectionCount < 2} onSelect={() => p.onAlign(mode)}>
-      <Icon size={14} /> {label}
-    </DropdownMenuItem>
-  );
 
   return (
-    <div role="toolbar" aria-label="Board tools"
-      className={`absolute bottom-4 left-1/2 z-30 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-visible p-1 ${island}`}>
-      <Hint label="Select" keys={KEYS.toolSelect}>
-        <button type="button" className={`${toolButton} ${!p.isPanMode ? toolButtonActive : ''}`} aria-pressed={!p.isPanMode} onClick={() => p.onPanMode(false)} aria-label="Select tool">
-          <MousePointer2 size={16} />
-        </button>
-      </Hint>
-      <Hint label="Pan" keys={KEYS.toolPan}>
-        <button type="button" className={`${toolButton} ${p.isPanMode ? toolButtonActive : ''}`} aria-pressed={p.isPanMode} onClick={() => p.onPanMode(true)} aria-label="Pan tool">
-          <Hand size={16} />
-        </button>
-      </Hint>
-      {divider}
-      <Hint label="Undo" keys={KEYS.undo}>
-        <button type="button" className={toolButton} onClick={p.onUndo} disabled={!p.canUndo} aria-label="Undo"><Undo2 size={16} /></button>
-      </Hint>
-      <Hint label="Redo" keys={KEYS.redo}>
-        <button type="button" className={toolButton} onClick={p.onRedo} disabled={!p.canRedo} aria-label="Redo"><Redo2 size={16} /></button>
-      </Hint>
-      {divider}
-      {ADD.map((a) => (
-        <Hint key={a.type} label={`Add a ${a.label.toLowerCase()} (or drag it onto the board)`} keys={a.keys}>
-        <button type="button" className={`${toolButton} cursor-grab active:cursor-grabbing`} disabled={p.locked}
-          aria-label={`Add ${a.label}`}
-          draggable
-          onDragStart={(e) => {
-            e.dataTransfer.setData('application/reactflow/type', a.type);
-            e.dataTransfer.setData('application/reactflow/payload', JSON.stringify({ label: a.payload }));
-            e.dataTransfer.effectAllowed = 'move';
-          }}
-          onClick={() => p.onAdd(a.type)}>
-          <a.icon size={16} />
-        </button>
+    <div className="pointer-events-none absolute bottom-4 left-1/2 z-30 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2">
+      <Group name="Edit">
+        <Hint label="Select" keys={KEYS.toolSelect}>
+          <button type="button" className={`${toolButton} ${!p.isPanMode ? toolButtonActive : ''}`} aria-pressed={!p.isPanMode} onClick={() => p.onPanMode(false)} aria-label="Select tool">
+            <MousePointer2 size={16} />
+          </button>
         </Hint>
-      ))}
-      {divider}
+        <Hint label="Pan" keys={KEYS.toolPan}>
+          <button type="button" className={`${toolButton} ${p.isPanMode ? toolButtonActive : ''}`} aria-pressed={p.isPanMode} onClick={() => p.onPanMode(true)} aria-label="Pan tool">
+            <Hand size={16} />
+          </button>
+        </Hint>
+        {divider}
+        <Hint label="Undo" keys={KEYS.undo}>
+          <button type="button" className={toolButton} onClick={p.onUndo} disabled={!p.canUndo} aria-label="Undo"><Undo2 size={16} /></button>
+        </Hint>
+        <Hint label="Redo" keys={KEYS.redo}>
+          <button type="button" className={toolButton} onClick={p.onRedo} disabled={!p.canRedo} aria-label="Redo"><Redo2 size={16} /></button>
+        </Hint>
+      </Group>
 
-      <DropdownMenu>
-        <Hint label="Arrange & align">
-          <DropdownMenuTrigger asChild>
-            <button type="button" data-action="layout-menu" className={toolButton} disabled={p.locked} aria-label="Arrange and align">
-              <Wand2 size={16} />
+      <Group name="Create and arrange">
+        {PINNED.map((a) => (
+          <Hint key={a.type} label={`Add a ${a.label.toLowerCase()} (or drag it onto the board)`} keys={a.keys}>
+            <button type="button" data-add={a.type} className={`${menuButton} cursor-grab active:cursor-grabbing`} disabled={p.locked}
+              aria-label={`Add ${a.label}`} draggable onDragStart={dragNode(a)} onClick={() => p.onAdd(a.type)}>
+              <a.icon size={16} /> {a.label}
             </button>
-          </DropdownMenuTrigger>
-        </Hint>
-        <DropdownMenuContent side="top" align="center" className={`w-60 ${dropdownPanel}`}>
-            <DropdownMenuItem data-action="tidy-board" className={dropdownItem} onSelect={() => p.onArrange('board')}>
-              <Wand2 size={14} /> Tidy up the whole board
-              <ShortcutKbd keys={KEYS.tidyBoard} className="ml-auto" />
-            </DropdownMenuItem>
-            <DropdownMenuItem data-action="tidy-selection" className={dropdownItem} disabled={p.selectionCount < 2} onSelect={() => p.onArrange('selection')}>
-              <Wand2 size={14} /> Tidy up the selection
-            </DropdownMenuItem>
-            <DropdownMenuSeparator className="bg-nt-line" />
-            <DropdownMenuLabel className={dropdownLabel}>{p.selectionCount < 2 ? 'Select 2 or more to align' : `Align ${p.selectionCount} selected`}</DropdownMenuLabel>
-            {alignItem('left', 'Left edges', AlignStartVertical)}
-            {alignItem('center', 'Centres (vertical line)', AlignCenterVertical)}
-            {alignItem('right', 'Right edges', AlignEndVertical)}
-            {alignItem('top', 'Top edges', AlignStartHorizontal)}
-            {alignItem('middle', 'Middles (horizontal line)', AlignCenterHorizontal)}
-            {alignItem('bottom', 'Bottom edges', AlignEndHorizontal)}
-            <DropdownMenuSeparator className="bg-nt-line" />
-            <DropdownMenuItem className={dropdownItem} disabled={p.selectionCount < 3} onSelect={() => p.onDistribute('horizontal')}>
-              <AlignHorizontalSpaceAround size={14} /> Space evenly across
-            </DropdownMenuItem>
-            <DropdownMenuItem className={dropdownItem} disabled={p.selectionCount < 3} onSelect={() => p.onDistribute('vertical')}>
-              <AlignVerticalSpaceAround size={14} /> Space evenly down
-            </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </Hint>
+        ))}
+        <AddMenu disabled={p.locked} onAdd={p.onAdd} />
+        {divider}
+        <LayoutMenu {...p} />
+        <Popover open={p.findOpen} onOpenChange={p.onFindOpen}>
+          <Hint label="Find a scene" keys={KEYS.find}>
+            <PopoverTrigger asChild>
+              <button type="button" className={`${toolButton} ${p.findOpen ? toolButtonActive : ''}`} aria-label="Find a scene">
+                <Search size={16} />
+              </button>
+            </PopoverTrigger>
+          </Hint>
+          <PopoverContent side="top" align="center" sideOffset={8} className={`w-80 p-2 ${dropdownPanel}`}>
+            <FindPopover findable={p.findable} onFocusNode={p.onFocusNode} startId={p.startId} onClose={() => p.onFindOpen(false)} />
+          </PopoverContent>
+        </Popover>
+      </Group>
 
-      <Popover open={p.findOpen} onOpenChange={p.onFindOpen}>
-        <Hint label="Find a scene" keys={KEYS.find}>
-          <PopoverTrigger asChild>
-            <button type="button" className={`${toolButton} ${p.findOpen ? toolButtonActive : ''}`} aria-label="Find a scene">
-              <Search size={16} />
-            </button>
-          </PopoverTrigger>
+      <Group name="View">
+        <Hint label="Zoom out" keys={KEYS.zoomOut}>
+          <button type="button" className={toolButton} onClick={() => zoomOut({ duration: 200 })} aria-label="Zoom out"><Minus size={16} /></button>
         </Hint>
-        <PopoverContent side="top" align="center" sideOffset={8} className={`w-80 p-2 ${dropdownPanel}`}>
-          <FindPopover findable={p.findable} onFocusNode={p.onFocusNode} startId={p.startId} onClose={() => p.onFindOpen(false)} />
-        </PopoverContent>
-      </Popover>
-      {divider}
-
-      <Hint label="Zoom out" keys={KEYS.zoomOut}>
-        <button type="button" className={toolButton} onClick={() => zoomOut({ duration: 200 })} aria-label="Zoom out"><Minus size={16} /></button>
-      </Hint>
-      <Hint label="Reset to 100%">
-        <button type="button" className={`${toolButton} w-12 font-mono text-xs`} onClick={() => zoomTo(1, { duration: 200 })} aria-label={`Zoom ${zoomPercent}%, reset to 100%`}>
-          {zoomPercent}%
-        </button>
-      </Hint>
-      <Hint label="Zoom in" keys={KEYS.zoomIn}>
-        <button type="button" className={toolButton} onClick={() => zoomIn({ duration: 200 })} aria-label="Zoom in"><Plus size={16} /></button>
-      </Hint>
-      <Hint label="Fit the board" keys={KEYS.fitView}>
-        <button type="button" className={toolButton} onClick={() => fitView({ duration: 300, padding: 0.15 })} aria-label="Fit the board"><Maximize size={16} /></button>
-      </Hint>
-      {divider}
-      <Hint label="Minimap" keys={KEYS.minimap}>
-        <button type="button" className={`${toolButton} ${p.minimap ? toolButtonActive : ''}`} aria-pressed={p.minimap} onClick={() => p.onMinimap(!p.minimap)} aria-label="Minimap"><MapIcon size={16} /></button>
-      </Hint>
-      <Hint label="Snap to grid">
-        <button type="button" className={`${toolButton} ${p.snap ? toolButtonActive : ''}`} aria-pressed={p.snap} onClick={() => p.onSnap(!p.snap)} aria-label="Snap to grid"><Grid3x3 size={16} /></button>
-      </Hint>
-      <Hint label={p.locked ? 'Unlock the board' : 'Lock the board (no moving, connecting or adding)'} keys={KEYS.lock}>
-      <button type="button" className={`${toolButton} ${p.locked ? 'bg-nt-accent/15 text-nt-accent' : ''}`} aria-pressed={p.locked} onClick={() => p.onLocked(!p.locked)}
-        aria-label={p.locked ? 'Unlock the board' : 'Lock the board'}>
-        {p.locked ? <Lock size={16} /> : <Unlock size={16} />}
-      </button>
-      </Hint>
+        <Hint label="Reset to 100%">
+          <button type="button" className={`${toolButton} w-12 font-mono text-xs`} onClick={() => zoomTo(1, { duration: 200 })} aria-label={`Zoom ${zoomPercent}%, reset to 100%`}>
+            {zoomPercent}%
+          </button>
+        </Hint>
+        <Hint label="Zoom in" keys={KEYS.zoomIn}>
+          <button type="button" className={toolButton} onClick={() => zoomIn({ duration: 200 })} aria-label="Zoom in"><Plus size={16} /></button>
+        </Hint>
+        <Hint label="Fit the board" keys={KEYS.fitView}>
+          <button type="button" className={toolButton} onClick={() => fitView({ duration: 300, padding: 0.15 })} aria-label="Fit the board"><Maximize size={16} /></button>
+        </Hint>
+        {divider}
+        <ViewMenu {...p} />
+      </Group>
     </div>
   );
 });

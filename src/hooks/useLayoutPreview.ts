@@ -6,6 +6,7 @@ import { layoutInput, sizeOf } from '../core/layout/layoutInput';
 import { Direction, Spacing } from '../core/layout/types';
 import { applyLayoutCommand, withLayout } from '../editor/commands/applyLayoutCommand';
 import { Command, CommandContext } from '../editor/commands/types';
+import { useLocalPref } from '../utils/localPrefs';
 
 interface Args {
   nodes: CanvasNode[];
@@ -38,8 +39,9 @@ function skippedIn(nodes: CanvasNode[], only: Set<string>): number {
 /** Tidy up, previewed: computed from the live board, drawn but not stored until Apply. */
 export function useLayoutPreview({ nodes, edges, startId, boardKey, screen, execute, ctx, onCancel }: Args) {
   const [request, setRequest] = useState<{ key: string; only: Set<string> | null } | null>(null);
-  const [direction, setDirection] = useState<DirectionChoice>('auto');
-  const [spacing, setSpacing] = useState<Spacing>('normal');
+  // Remembered on this device; the dock's Layout menu and the preview share them.
+  const [direction, setDirection] = useLocalPref<DirectionChoice>('nodetale:board:layoutDirection', 'auto');
+  const [spacing, setSpacing] = useLocalPref<Spacing>('nodetale:board:layoutSpacing', 'normal');
   const screenRef = useRef(screen);
   screenRef.current = screen;
 

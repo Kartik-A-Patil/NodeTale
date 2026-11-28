@@ -282,3 +282,24 @@
     transition: transform 0.25s ease;
   }
 }
+
+/* Highlight path: what leads here is dashed, what follows is solid and heavier,
+   so the two don't rely on colour. Everything else fades but stays readable. */
+.react-flow__node.nt-dim,
+.react-flow__edge.nt-dim {
+  opacity: 0.35;
+}
+.react-flow__node.nt-before {
+  outline: 2px dashed oklch(var(--nt-accent));
+  outline-offset: 3px;
+}
+.react-flow__node.nt-after {
+  outline: 2px solid oklch(var(--nt-accent));
+  outline-offset: 3px;
+}
+.react-flow__edge.nt-before .react-flow__edge-path {
+  stroke-dasharray: 8 5;
+}
+.react-flow__edge.nt-after .react-flow__edge-path {
+  stroke-width: 3.5px !important;
+}

@@ -46,10 +46,15 @@ import { useNodeStatusStore } from '../editor/nodeStatusStore';
 import { markProjectOpened, useLocalPref } from '../utils/localPrefs';
 import { validateProject } from '../core/validation/Validator';
 import { align, distribute, AlignMode, Box, Positions } from '../core/layout/arrange';
-import { NodeTypeKey } from '../core/nodes/nodeRegistry';
+import { nodeRegistry, NodeTypeKey } from '../core/nodes/nodeRegistry';
 import { SECTION_TITLE } from '../core/layout/boardLayout';
 import { useLayoutPreview } from '../hooks/useLayoutPreview';
 import { LayoutPreviewBar } from './editor/LayoutPreviewBar';
+import { tracePath } from '../core/graph/pathTrace';
+import { storyLinks } from '../core/layout/storyLinks';
+import { wrapSelection } from '../core/layout/wrap';
+import { wrapSectionCommand } from '../editor/commands/wrapSectionCommand';
+import { withPathHighlight } from './pathHighlight';
 import { createId } from '../utils/id';
 import { withAttachedAsset } from '../utils/nodeAssets';
 import { CanvasNode, toStoryEdge, toStoryNode, withoutMissingParents } from '../adapters/reactFlow';
@@ -84,6 +89,8 @@ function ProjectEditor() {
   const [minimap, setMinimap] = useLocalPref('nodetale:board:minimap', false);
   const [snap, setSnap] = useLocalPref('nodetale:board:snap', false);
   const [locked, setLocked] = useState(false);
+  const [highlight, setHighlight] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const [reactFlowInstance, setReactFlowInstance] = useState<ReactFlowInstance | null>(null);
@@ -424,7 +431,28 @@ function ProjectEditor() {
   }, [pendingFocus, viewMode, reactFlowInstance, nodes, setNodes]);
   React.useEffect(() => () => clearTimeout(focusTimerRef.current), []);
 
-  const canvasNodes = useMemo(() => withoutMissingParents(layoutPreview.displayNodes), [layoutPreview.displayNodes]);
+  /** A new section the given nodes become members of, without moving them on screen. */
+  const wrapNodes = useCallback((ids: string[]) => {
+    const all = ctx.getNodes();
+    const items = all.map((n) => ({ ...boxOf(n), type: n.type ?? '', parentId: n.parentNode }));
+    const wrap = wrapSelection(items, new Set(ids));
+    if (!wrap) return;
+    const { x, y, width, height } = wrap.frame;
+    const section: CanvasNode = {
+      id: createId('node'), type: 'sectionNode', position: { x, y }, style: { width, height }, width, height,
+      zIndex: nodeRegistry.sectionNode.defaultZIndex, parentNode: wrap.parentId,
+      data: nodeRegistry.sectionNode.create({ label: 'New section' }),
+    } as CanvasNode;
+    executeCommand(wrapSectionCommand(ctx, section, wrap.positions));
+    setNotice(wrap.skipped ? `${wrap.skipped} selected in other sections were left out.` : null);
+  }, [ctx, executeCommand]);
+
+  const highlighted = highlight && !previewing && selectedNodes.length === 1 ? selectedNodes[0].id : null;
+  const canvas = useMemo(() => {
+    const drawn = withoutMissingParents(layoutPreview.displayNodes);
+    if (!highlighted) return { nodes: drawn, edges: edgesForCanvas };
+    return withPathHighlight(drawn, edgesForCanvas, highlighted, tracePath(storyLinks(drawn, edgesForCanvas), highlighted));
+  }, [layoutPreview.displayNodes, edgesForCanvas, highlighted]);
 
   const editorActions: EditorAction[] = useMemo(() => {
     const flow = viewMode === 'flow';
@@ -509,9 +537,10 @@ function ProjectEditor() {
     snap,
     toggleSnap: () => setSnap(!snap),
     duplicate: duplicateNodes,
+    wrap: wrapNodes,
     addConnected: addConnectedScene,
     focusNode,
-  }), [boardLocked, hasClipboard, pasteClipboard, selectAll, reactFlowInstance, tidyBoard, minimap, setMinimap, snap, setSnap, duplicateNodes, addConnectedScene, focusNode, startLayout]);
+  }), [boardLocked, hasClipboard, pasteClipboard, selectAll, reactFlowInstance, tidyBoard, minimap, setMinimap, snap, setSnap, duplicateNodes, addConnectedScene, focusNode, startLayout, wrapNodes]);
 
   const getMenuOptions = useMenuOptions({
       menu,
@@ -586,8 +615,8 @@ function ProjectEditor() {
           {viewMode === 'flow' ? (
             <ReactFlow
             key={project.activeBoardId}
-            nodes={canvasNodes}
-            edges={edgesForCanvas}
+            nodes={canvas.nodes}
+            edges={canvas.edges}
             onNodesChange={handleNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
@@ -711,6 +740,13 @@ function ProjectEditor() {
             onSnap={setSnap}
             locked={boardLocked}
             onLocked={setLocked}
+            direction={layoutPreview.direction}
+            onDirection={layoutPreview.setDirection}
+            spacing={layoutPreview.spacing}
+            onSpacing={layoutPreview.setSpacing}
+            onWrap={() => wrapNodes(selectedNodes.map((n) => n.id))}
+            highlight={highlight}
+            onHighlight={setHighlight}
           />
         )}
 
@@ -730,6 +766,12 @@ function ProjectEditor() {
       {/* Sharing, top right under Play. */}
       <div className="absolute right-3 top-[3.75rem] z-30 flex flex-col items-end gap-2">
         {projectId && <SharePanel projectId={projectId} session={session} onInvite={onToolbarShare} onFocusNode={focusNode} />}
+        {notice && (
+          <div className="flex w-64 items-start gap-2 rounded-xl border border-nt-line bg-nt-surface/95 py-2 pl-3 pr-1.5 text-xs text-nt-ink-2 shadow-lg" role="status">
+            <span className="flex-1 leading-relaxed">{notice}</span>
+            <button type="button" onClick={() => setNotice(null)} className="rounded px-2 py-0.5 text-nt-ink-3 hover:bg-nt-raised hover:text-nt-ink">Dismiss</button>
+          </div>
+        )}
         {!session && sessionEnded && (
           <div className="flex w-64 items-start gap-2 rounded-xl border border-nt-line bg-nt-surface/95 py-2 pl-3 pr-1.5 text-xs text-nt-ink-2 shadow-lg" role="status">
             <span className="flex-1 leading-relaxed">{sessionEnded}</span>
