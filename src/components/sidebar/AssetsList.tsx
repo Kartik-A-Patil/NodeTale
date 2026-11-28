@@ -12,6 +12,13 @@ import {
   ChevronDown,
   Trash
 } from 'lucide-react';
+import { PanelBar, PanelEmpty } from '../ui/panel';
+import { toolButton } from '../editor/editorStyles';
+
+const row = 'group flex min-h-8 cursor-pointer items-center rounded-md pr-1 text-sm text-nt-ink-2 hover:bg-nt-raised/60 hover:text-nt-ink';
+const nameInput = 'h-7 min-w-0 flex-1 rounded-md border border-nt-line-strong bg-nt-bg px-2 text-sm text-nt-ink outline-none focus-visible:border-nt-focus';
+// Shown on hover or focus; always where there's no hovering to do.
+const deleteButton = `${toolButton} h-7 min-w-7 opacity-0 hover:text-nt-danger focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 max-[699px]:opacity-100`;
 
 interface AssetsListProps {
   project: Project;
@@ -194,7 +201,7 @@ export const AssetsList: React.FC<AssetsListProps> = ({ project, setProject }) =
                   return (
                       <div key={folder.id} className="select-none">
                           <div 
-                              className={`group flex items-center gap-1 px-2 py-1.5 rounded hover:bg-zinc-800/50 cursor-pointer text-zinc-400 hover:text-zinc-200 ${draggedItem?.id === folder.id ? 'opacity-50' : ''}`}
+                              className={`${row} gap-1 ${draggedItem?.id === folder.id ? 'opacity-50' : ''}`}
                               style={{ paddingLeft: `${depth * 12 + 8}px` }}
                               onClick={() => toggleFolder(folder.id)}
                               onDoubleClick={(e) => {
@@ -206,13 +213,13 @@ export const AssetsList: React.FC<AssetsListProps> = ({ project, setProject }) =
                               onDragOver={handleDragOver}
                               onDrop={(e) => handleDrop(e, folder.id)}
                           >
-                              {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                              {isExpanded ? <FolderOpen size={14} className="text-orange-500/80" /> : <FolderIcon size={14} className="text-orange-500/80" />}
+                              {isExpanded ? <ChevronDown size={14} className="shrink-0" /> : <ChevronRight size={14} className="shrink-0" />}
+                              {isExpanded ? <FolderOpen size={14} className="shrink-0 text-nt-accent" /> : <FolderIcon size={14} className="shrink-0 text-nt-accent" />}
                               
                               {editingId === folder.id ? (
                                    <input 
                                        autoFocus
-                                       className="bg-zinc-900 text-white px-1 py-0.5 rounded flex-1 min-w-0 border border-zinc-700 focus:border-orange-500 outline-none text-xs"
+                                       className={nameInput}
                                        defaultValue={folder.name}
                                        onClick={(e) => e.stopPropagation()}
                                        onBlur={(e) => handleRename(folder.id, e.target.value, 'folder')}
@@ -222,9 +229,9 @@ export const AssetsList: React.FC<AssetsListProps> = ({ project, setProject }) =
                                        }}
                                    />
                                ) : (
-                                   <span className="text-xs truncate flex-1 font-medium">{folder.name}</span>
+                                   <span className="flex-1 truncate font-medium">{folder.name}</span>
                                )}
-                              <button className="opacity-0 group-hover:opacity-100 hover:text-red-500 transition-colors p-1" onClick={(e) => { e.stopPropagation(); handleDelete('folder', folder.id); }}><Trash size={12} /></button>
+                              <button type="button" aria-label={`Delete ${folder.name}`} className={deleteButton} onClick={(e) => { e.stopPropagation(); handleDelete('folder', folder.id); }}><Trash size={14} /></button>
                           </div>
                           {isExpanded && renderTree(folder.id, depth + 1)}
                       </div>
@@ -233,7 +240,7 @@ export const AssetsList: React.FC<AssetsListProps> = ({ project, setProject }) =
               {assets.map(asset => (
                   <div 
                       key={asset.id} 
-                      className={`flex items-center gap-2 px-2 py-1.5 rounded hover:bg-zinc-800/50 cursor-pointer text-zinc-400 hover:text-zinc-200 group ${draggedItem?.id === asset.id ? 'opacity-50' : ''}`}
+                      className={`${row} gap-2 ${draggedItem?.id === asset.id ? 'opacity-50' : ''}`}
                       style={{ paddingLeft: `${depth * 12 + 24}px` }}
                       draggable
                       onDragStart={(e) => handleDragStart(e, 'asset', asset.id)}
@@ -242,14 +249,14 @@ export const AssetsList: React.FC<AssetsListProps> = ({ project, setProject }) =
                           setEditingId(asset.id);
                       }}
                   >
-                      {asset.type === 'video' && <FileVideo size={14} className="text-blue-400 shrink-0" />}
-                      {asset.type === 'audio' && <FileAudio size={14} className="text-purple-400 shrink-0" />}
-                      {asset.type === 'image' && <ImageIcon size={14} className="text-green-400 shrink-0" />}
+                      {asset.type === 'video' && <FileVideo size={14} className="shrink-0 text-nt-ink-3" />}
+                      {asset.type === 'audio' && <FileAudio size={14} className="shrink-0 text-nt-ink-3" />}
+                      {asset.type === 'image' && <ImageIcon size={14} className="shrink-0 text-nt-ink-3" />}
                       
                       {editingId === asset.id ? (
                            <input 
                                autoFocus
-                               className="bg-zinc-900 text-white px-1 py-0.5 rounded flex-1 min-w-0 border border-zinc-700 focus:border-orange-500 outline-none text-xs"
+                               className={nameInput}
                                defaultValue={asset.name}
                                onClick={(e) => e.stopPropagation()}
                                onBlur={(e) => handleRename(asset.id, e.target.value, 'asset')}
@@ -259,9 +266,9 @@ export const AssetsList: React.FC<AssetsListProps> = ({ project, setProject }) =
                                }}
                            />
                        ) : (
-                           <span className="text-xs truncate flex-1">{asset.name}</span>
+                           <span className="flex-1 truncate" title={asset.name}>{asset.name}</span>
                        )}
-                      <button className="opacity-0 group-hover:opacity-100 hover:text-red-500 transition-colors p-1" onClick={(e) => { e.stopPropagation(); handleDelete('asset', asset.id); }}><Trash size={12} /></button>
+                      <button type="button" aria-label={`Delete ${asset.name}`} className={deleteButton} onClick={(e) => { e.stopPropagation(); handleDelete('asset', asset.id); }}><Trash size={14} /></button>
                   </div>
               ))}
           </div>
@@ -269,19 +276,16 @@ export const AssetsList: React.FC<AssetsListProps> = ({ project, setProject }) =
   };
 
   return (
-    <div className="flex flex-col h-full">
-        <div className="flex items-center justify-between px-2 py-2 text-[10px] font-bold text-zinc-500 uppercase tracking-wider">
-            <span>Assets</span>
-            <div className="flex gap-1">
-                <button onClick={addFolder} className="hover:text-orange-500 transition-colors p-1" title="New Folder">
-                    <FolderIcon size={14} />
-                </button>
-                <button onClick={() => fileInputRef.current?.click()} className="hover:text-orange-500 transition-colors p-1" title="Upload File">
-                    <Upload size={14} />
-                </button>
-            </div>
-        </div>
-        
+    <div className="flex h-full flex-col">
+        <PanelBar caption={`${project.assets.length} ${project.assets.length === 1 ? 'file' : 'files'}, shared by every board`}>
+            <button type="button" onClick={addFolder} className={toolButton} title="New folder" aria-label="New folder">
+                <FolderIcon size={16} />
+            </button>
+            <button type="button" onClick={() => fileInputRef.current?.click()} className={toolButton} title="Upload files" aria-label="Upload files">
+                <Upload size={16} />
+            </button>
+        </PanelBar>
+
         <input 
           type="file" 
           ref={fileInputRef} 
@@ -291,18 +295,15 @@ export const AssetsList: React.FC<AssetsListProps> = ({ project, setProject }) =
           multiple
         />
 
-        <div 
-            className="flex-1 overflow-y-auto min-h-[200px]"
+        <div
+            className="min-h-0 flex-1 overflow-y-auto p-2"
             onDragOver={handleDragOver}
             onDrop={(e) => handleDrop(e, null)}
         >
             {renderTree(null)}
-            
-            {/* Empty State */}
+
             {project.assets.length === 0 && (!project.folders || project.folders.length === 0) && (
-                <div className="flex flex-col items-center justify-center h-32 text-zinc-600">
-                    <span className="text-xs">No assets yet</span>
-                </div>
+                <PanelEmpty>No assets yet</PanelEmpty>
             )}
         </div>
     </div>

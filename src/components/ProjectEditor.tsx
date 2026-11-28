@@ -22,6 +22,7 @@ import { EditorTopBar, PanelId } from './editor/EditorTopBar';
 import { SidePanel } from './editor/SidePanel';
 import { BoardDock } from './editor/BoardDock';
 import { useFlowLogic } from '../hooks/useFlowLogic';
+import { useNarrow } from './ui/useWindowWidth';
 import { useResolvedEdgeLabels } from '../hooks/useResolvedEdgeLabels';
 import { useNodeContent } from '../hooks/useNodeContent';
 import { useLiveSessionFor, useLiveSync } from '../hooks/useLiveSync';
@@ -100,7 +101,8 @@ function ProjectEditor() {
   const [snap, setSnap] = useLocalPref('nodetale:board:snap', false);
   const [locked, setLocked] = useState(false);
   const [highlight, setHighlight] = useState(false);
-  const [dockHeight, setDockHeight] = useState(40);
+  const [dockTop, setDockTop] = useState(54);
+  const narrow = useNarrow();
   /** A short message under Play. `kind` is what it's about (also for tests). */
   const [notice, setNotice] = useState<{ kind: string; text: string } | null>(null);
 
@@ -806,7 +808,7 @@ function ProjectEditor() {
           >
             <Background color="#52525b" gap={20} size={1} variant={BackgroundVariant.Dots} />
             {minimap && (
-              <MiniMap position="bottom-right" style={{ bottom: dockHeight + 24 }} pannable zoomable ariaLabel="Board overview"
+              <MiniMap position="bottom-right" style={{ bottom: dockTop + 8, ...(narrow && { width: 140, height: 100 }) }} pannable zoomable ariaLabel="Board overview"
                 className="!right-3 !m-0 overflow-hidden !rounded-xl !border !border-nt-line !bg-nt-surface"
                 maskColor="oklch(0.1 0.005 55 / 0.6)" nodeColor="oklch(0.6 0.01 55)" nodeBorderRadius={4} />
             )}
@@ -856,7 +858,7 @@ function ProjectEditor() {
 
         {panel && !previewing && <SidePanel getLiveProject={getLiveProject} onDuplicateBoard={duplicate} readOnly={readOnly} panel={panel} project={project} setProject={setProject} diagnostics={diagnostics} onClose={() => setPanel(null)} />}
 
-        {previewing && <LayoutPreviewBar preview={layoutPreview} />}
+        {previewing && <LayoutPreviewBar preview={layoutPreview} minimapOffset={setDockTop} />}
 
         {viewMode === 'flow' && !previewing && (
           <BoardDock
@@ -883,7 +885,8 @@ function ProjectEditor() {
             locked={boardLocked}
             canUnlock={!readOnly}
             onPortal={startPortal}
-            minimapOffset={setDockHeight}
+            minimapOffset={setDockTop}
+            panelOpen={panel !== null}
             onLocked={setLocked}
             direction={layoutPreview.direction}
             onDirection={layoutPreview.setDirection}
@@ -908,8 +911,8 @@ function ProjectEditor() {
 
       <ExportProjectModal project={exporting} onClose={() => setExporting(null)} />
       <ShareDialog project={sharing} getProject={getLiveProject} onClose={() => setSharing(null)} />
-      {/* Sharing, top right under Play. */}
-      <div className="absolute right-3 top-[3.75rem] z-30 flex flex-col items-end gap-2">
+      {/* Sharing, top right under Play. It scrolls rather than reach down into the bottom bar. */}
+      <div className="absolute right-3 top-[3.875rem] z-30 flex flex-col items-end gap-2 overflow-y-auto" style={{ maxHeight: `calc(100% - 3.875rem - ${dockTop + 8}px)` }}>
         {projectId && <SharePanel projectId={projectId} session={session} onInvite={onToolbarShare} onFocusNode={focusNode} />}
         {notice && (
           <div data-notice={notice.kind} className="flex w-64 items-start gap-2 rounded-xl border border-nt-line bg-nt-surface/95 py-2 pl-3 pr-1.5 text-xs text-nt-ink-2 shadow-lg" role="status">

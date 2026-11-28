@@ -3,6 +3,7 @@ import type { LayoutPreview } from '../../hooks/useLayoutPreview';
 import { DirectionChoice } from '../../core/layout/smartLayout';
 import { Spacing } from '../../core/layout/types';
 import { island, toolButton } from './editorStyles';
+import { useBarTop } from './useBarTop';
 
 const DIRECTIONS: [DirectionChoice, string][] = [['auto', 'Auto'], ['LR', 'Left to right'], ['TB', 'Top to bottom']];
 const SPACINGS: [Spacing, string][] = [['compact', 'Compact'], ['normal', 'Normal'], ['roomy', 'Roomy']];
@@ -14,18 +15,19 @@ function Choice<T extends string>({ name, options, value, onChange }: { name: st
       {options.map(([id, label]) => (
         <label key={id} className="cursor-pointer">
           <input type="radio" name={name} value={id} checked={value === id} onChange={() => onChange(id)} className="peer sr-only" />
-          <span className={`${toolButton} px-2 text-xs peer-checked:bg-nt-raised peer-checked:text-nt-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-nt-focus`}>{label}</span>
+          <span className={`${toolButton} px-2 text-sm peer-checked:bg-nt-raised peer-checked:text-nt-ink peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-nt-focus`}>{label}</span>
         </label>
       ))}
     </fieldset>
   );
 }
 
-const divider = <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-nt-line" />;
-const action = 'inline-flex h-8 items-center rounded-lg px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nt-focus disabled:cursor-not-allowed disabled:opacity-50';
+const divider = <span aria-hidden className="mx-1 hidden h-5 w-px shrink-0 bg-nt-line sm:block" />;
+const action = 'inline-flex h-8 items-center rounded-md px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nt-focus disabled:cursor-not-allowed disabled:opacity-50';
 
 /** Takes the dock's place while a Tidy up preview is on the board. */
-export function LayoutPreviewBar({ preview }: { preview: LayoutPreview }) {
+export function LayoutPreviewBar({ preview, minimapOffset }: { preview: LayoutPreview; minimapOffset: (barTop: number) => void }) {
+  const barRef = useBarTop(minimapOffset);
   const applyRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -45,7 +47,7 @@ export function LayoutPreviewBar({ preview }: { preview: LayoutPreview }) {
     : [picked && `Auto chose ${picked}.`, preview.skipped > 0 && `${preview.skipped} selected in other sections stay put.`].filter(Boolean).join(' ');
 
   return (
-    <div role="toolbar" aria-label="Layout preview" data-layout-preview={preview.ready ? 'ready' : 'measuring'}
+    <div ref={barRef} role="toolbar" aria-label="Layout preview" data-layout-preview={preview.ready ? 'ready' : 'measuring'}
       // Editor shortcuts skip inputs, so the options handle Esc and Enter here.
       onKeyDown={(e) => {
         if (!(e.target instanceof HTMLInputElement) || (e.key !== 'Escape' && e.key !== 'Enter')) return;
@@ -53,9 +55,9 @@ export function LayoutPreviewBar({ preview }: { preview: LayoutPreview }) {
         if (e.key === 'Escape') preview.cancel();
         else preview.apply();
       }}
-      className={`absolute bottom-4 left-1/2 z-30 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-col items-center gap-1 p-1.5 ${island}`}>
+      className={`absolute bottom-3 left-1/2 z-30 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-col items-center gap-1 p-2 ${island}`}>
       <p role="status" className="px-2 text-xs text-nt-ink-3">{note || 'Preview: nothing has changed yet.'}</p>
-      <div className="flex flex-wrap items-center justify-center gap-0.5">
+      <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-0.5">
         <Choice name="Direction" options={DIRECTIONS} value={preview.direction} onChange={preview.setDirection} />
         {divider}
         <Choice name="Spacing" options={SPACINGS} value={preview.spacing} onChange={preview.setSpacing} />
