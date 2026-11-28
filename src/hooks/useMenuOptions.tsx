@@ -1,6 +1,6 @@
 import React, { useCallback } from 'react';
 import { 
-    ArrowRightCircle, Trash2, PlusCircle, 
+    Trash2, PlusCircle, 
     MessageSquare, Layout, Info, ArrowUpLeft, ArrowUpRight, 
     ArrowDownLeft, ArrowDownRight, MoveUpLeft, CornerDownRight, Spline, Image as ImageIcon, Play, Film, Music,
     LocateFixed, Plus, CopyPlus,
@@ -40,6 +40,7 @@ export interface BoardMenuActions {
     snap: boolean;
     toggleSnap: () => void;
     duplicate: (ids: string[]) => void;
+    linkTo: (id: string) => void;
     wrap: (ids: string[]) => void;
     addConnected: (id: string) => void;
     /** Select and centre a node, switching board if needed. */
@@ -81,8 +82,6 @@ interface UseMenuOptionsProps {
     edges: Edge[];
     updateNodeData: (id: string, data: any) => void;
     deleteNode: (id: string, deleteChildren?: boolean) => void;
-    setJumpClipboard: (data: { id: string; label: string } | null) => void;
-    jumpClipboard: { id: string; label: string } | null;
     updateEdge: (id: string, applyPatch: (edge: Edge) => Edge) => void;
     updateEdgeColor: (id: string, color: string) => void;
     updateEdgeData: (id: string, data: any) => void;
@@ -102,8 +101,6 @@ export function useMenuOptions({
     edges,
     updateNodeData,
     deleteNode,
-    setJumpClipboard,
-    jumpClipboard,
     updateEdge,
     updateEdgeColor,
     updateEdgeData,
@@ -275,7 +272,7 @@ export function useMenuOptions({
                     { label: 'Play from here', icon: <Play size={16} />, shortcut: KEYS.playFromHere, onClick: () => startPlayFromNode(id) },
                     { label: 'Add a connected scene', icon: <CirclePlus size={16} />, onClick: () => board.addConnected(id) },
                     duplicate,
-                    { label: 'Copy as a jump target', icon: <CornerDownRight size={16} />, onClick: () => setJumpClipboard({ id, label: title || 'Untitled' }) },
+                    { label: 'Link to a scene…', icon: <CornerDownRight size={16} />, shortcut: KEYS.linkTo, onClick: () => board.linkTo(id) },
                 ]),
                 colorRow([id], node.data.color),
                 divider,
@@ -357,6 +354,7 @@ export function useMenuOptions({
                 ]
             },
             { type: 'divider' } as ContextMenuOption,
+            { label: 'Show as a portal', icon: <CornerDownRight size={14}/>, onClick: () => updateEdgeData(menu.id!, { portal: true }) },
             { label: 'Delete connection', danger: true, icon: <Trash2 size={14}/>, shortcut: KEYS.delete, onClick: () => deleteEdge(menu.id!) }
         ];
     }
@@ -381,7 +379,6 @@ export function useMenuOptions({
             { type: 'label', label: 'Add here' },
             addHere('elementNode', 'Scene', <PlusCircle size={14} />, KEYS.addScene),
             addHere('conditionNode', 'Branch', <BranchIcon size={14} />, KEYS.addBranch),
-            addHere('jumpNode', 'Jump', <ArrowRightCircle size={14} />, KEYS.addJump),
             addHere('setNode', 'Set values', <VariableIcon size={14} />, KEYS.addValues),
             addHere('commentNode', 'Comment', <MessageSquare size={14} />, KEYS.addComment),
             addHere('sectionNode', 'Section', <Layout size={14} />, KEYS.addSection),
@@ -392,26 +389,11 @@ export function useMenuOptions({
             ...view,
         ];
 
-        if (jumpClipboard) {
-            options.unshift({
-                label: `Paste jump to “${jumpClipboard.label}”`,
-                icon: <ArrowRightCircle size={14} />,
-                onClick: () => {
-                    if (reactFlowInstance) {
-                        const position = reactFlowInstance.screenToFlowPosition({ x: menu.x, y: menu.y });
-                        addNode('jumpNode', position, { 
-                            jumpTargetId: jumpClipboard.id,
-                            jumpTargetLabel: jumpClipboard.label
-                        });
-                    }
-                }
-            });
-        }
         return options;
     }
 
     return [];
-    }, [menu, nodes, edges, updateNodeData, deleteNode, setJumpClipboard, jumpClipboard, updateEdge, updateEdgeColor, updateEdgeData, deleteEdge, addNode, assets, reactFlowInstance, setShowAssetSelectorModal, setSelectedNodeForAsset, startPlayFromNode, board]);
+    }, [menu, nodes, edges, updateNodeData, deleteNode, updateEdge, updateEdgeColor, updateEdgeData, deleteEdge, addNode, assets, reactFlowInstance, setShowAssetSelectorModal, setSelectedNodeForAsset, startPlayFromNode, board]);
 
   return getMenuOptions;
 }

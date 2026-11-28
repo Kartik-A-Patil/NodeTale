@@ -7,11 +7,14 @@ import { Direction, Spacing } from '../core/layout/types';
 import { applyLayoutCommand, withLayout } from '../editor/commands/applyLayoutCommand';
 import { Command, CommandContext } from '../editor/commands/types';
 import { useLocalPref } from '../utils/localPrefs';
+import { chipsHeight } from '../editor/portalStore';
 
 interface Args {
   nodes: CanvasNode[];
   /** The edges as drawn, so label room matches what's on screen. */
   edges: Edge[];
+  /** Portal chips hang below nodes; the layout leaves room for them. */
+  chips: Map<string, unknown[]>;
   startId: string | null;
   /** Which board and view is open; a change cancels the preview. */
   boardKey: string;
@@ -37,7 +40,7 @@ function skippedIn(nodes: CanvasNode[], only: Set<string>): number {
 }
 
 /** Tidy up, previewed: computed from the live board, drawn but not stored until Apply. */
-export function useLayoutPreview({ nodes, edges, startId, boardKey, screen, execute, ctx, onCancel }: Args) {
+export function useLayoutPreview({ nodes, edges, chips, startId, boardKey, screen, execute, ctx, onCancel }: Args) {
   const [request, setRequest] = useState<{ key: string; only: Set<string> | null } | null>(null);
   // Remembered on this device; the dock's Layout menu and the preview share them.
   const [direction, setDirection] = useLocalPref<DirectionChoice>('nodetale:board:layoutDirection', 'auto');
@@ -54,7 +57,7 @@ export function useLayoutPreview({ nodes, edges, startId, boardKey, screen, exec
   const measuring = active && nodes.some((n) => !sizeOf(n).width || !sizeOf(n).height);
 
   // As a string, so only a change that can alter the layout recomputes it.
-  const input = active && !measuring ? JSON.stringify(layoutInput(nodes, edges)) : null;
+  const input = active && !measuring ? JSON.stringify(layoutInput(nodes, edges, (id) => chipsHeight(chips.get(id)?.length ?? 0))) : null;
   const result = useMemo(() => {
     if (!input) return null;
     const { items, links } = JSON.parse(input) as ReturnType<typeof layoutInput>;

@@ -1,3 +1,4 @@
+import PortalChips from './PortalChips';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Handle, NodeResizeControl, Position, useReactFlow, useStore } from 'reactflow';
@@ -38,11 +39,13 @@ interface NodeFrameProps {
   /** 'note' is the dashed, see-through card for comments. */
   variant?: 'card' | 'note';
   className?: string;
+  /** A scene: its portals get a choice rules button. */
+  rules?: boolean;
   children: ReactNode;
 }
 
 /** Card with the selection ring, colour accent and whole-node drop target for connections. */
-export function NodeFrame({ id, selected, color, connectable = true, variant = 'card', className = '', children }: NodeFrameProps) {
+export function NodeFrame({ id, selected, color, connectable = true, variant = 'card', className = '', rules = false, children }: NodeFrameProps) {
   const isTarget = useIsConnectTarget(id) && connectable;
   return (
     <div
@@ -61,6 +64,8 @@ export function NodeFrame({ id, selected, color, connectable = true, variant = '
         style={{ pointerEvents: isTarget ? 'all' : 'none' }}
       />}
       {children}
+      {/* Only a scene's connections are choices, with rules of their own. */}
+      <PortalChips nodeId={id} rules={rules} />
     </div>
   );
 }

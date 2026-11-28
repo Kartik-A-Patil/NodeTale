@@ -1,7 +1,7 @@
 import { Fragment, memo, useMemo, useState } from 'react';
 import { useReactFlow, useStore } from 'reactflow';
 import {
-  MousePointer2, Hand, Undo2, Redo2, PlusCircle, GitFork, ArrowRightCircle, MessageSquare, LayoutTemplate,
+  MousePointer2, Hand, Undo2, Redo2, PlusCircle, GitFork, MessageSquare, LayoutTemplate,
   Wand2, AlignStartVertical, AlignCenterVertical, AlignEndVertical, AlignStartHorizontal, AlignCenterHorizontal,
   AlignEndHorizontal, AlignHorizontalSpaceAround, AlignVerticalSpaceAround, Search, Flag, Minus, Plus, Maximize,
   Map as MapIcon, Grid3x3, Lock, Unlock, Info, ChevronDown, Eye, LayoutDashboard, Frame, ScanSearch, Route,
@@ -70,7 +70,6 @@ const PINNED: AddItem[] = [
 ];
 const ADD_GROUPS: [string, AddItem[]][] = [
   ['Story', [
-    { type: 'jumpNode', label: 'Jump', icon: ArrowRightCircle, payload: 'Jump', keys: KEYS.addJump },
     { type: 'setNode', label: 'Set values', icon: VariableIcon, payload: 'Set values', keys: KEYS.addValues },
   ]],
   ['Organize', [

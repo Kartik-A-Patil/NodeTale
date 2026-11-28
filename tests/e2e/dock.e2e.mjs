@@ -82,7 +82,7 @@ export async function run({ base, shots, check }) {
     // The Add menu reaches every other node type.
     await menu('add-menu');
     const types = await b.ev(`[...document.querySelectorAll('[data-add]')].map((x) => x.dataset.add).sort().join()`);
-    check('every node type can be added from the bar', types === 'annotationNode,commentNode,conditionNode,elementNode,jumpNode,sectionNode,setNode', types);
+    check('every node type can be added from the bar', types === 'annotationNode,commentNode,conditionNode,elementNode,sectionNode,setNode', types);
     await click(q('[data-add="annotationNode"]'));
     await sleep(AUTOSAVE_MS);
     check('adding from the menu adds a node', JSON.parse(await stored()).some((n) => n[1] === 'annotationNode'));

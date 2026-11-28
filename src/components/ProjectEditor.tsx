@@ -8,6 +8,7 @@ import ReactFlow, {
   BackgroundVariant,
   ReactFlowInstance,
   Viewport,
+  OnConnectStartParams,
   PanOnScrollMode,
   Node,
 } from 'reactflow';
@@ -55,6 +56,9 @@ import { storyLinks } from '../core/layout/storyLinks';
 import { wrapSelection } from '../core/layout/wrap';
 import { wrapSectionCommand } from '../editor/commands/wrapSectionCommand';
 import { withPathHighlight } from './pathHighlight';
+import { usePortals } from '../hooks/usePortals';
+import { chipsHeight, PortalContext } from '../editor/portalStore';
+import { LinkRequest, LinkSceneDialog } from './modals/LinkSceneDialog';
 import { createId } from '../utils/id';
 import { withAttachedAsset } from '../utils/nodeAssets';
 import { CanvasNode, toStoryEdge, toStoryNode, withoutMissingParents } from '../adapters/reactFlow';
@@ -63,6 +67,7 @@ import { CanvasNode, toStoryEdge, toStoryNode, withoutMissingParents } from '../
 // the story views (with d3) until one is opened.
 const PlayMode = React.lazy(() => import('./PlayMode'));
 const CULL_ABOVE = 150;
+const LINKS_OUT = new Set(['elementNode', 'conditionNode', 'setNode']);
 const StoryViews = React.lazy(() => import('./views/StoryViews'));
 
 function ProjectEditor() {
@@ -129,8 +134,7 @@ function ProjectEditor() {
     hasClipboard,
     duplicateNodes,
     addConnectedScene,
-    jumpClipboard,
-    setJumpClipboard,
+    upgraded,
     undo,
     redo,
     canUndo,
@@ -145,6 +149,11 @@ function ProjectEditor() {
   // on, not that logic node's own name — see resolvedEdgeLabels. Only these
   // wrapped edges (not the real `edges`) go to the canvas and the edge menu.
   const edgesForCanvas = useResolvedEdgeLabels(nodes, edges, project);
+
+  // Portals: connections shown as chips (always, when they cross boards).
+  const portals = usePortals(project, nodes, edgesForCanvas);
+  const [linking, setLinking] = useState<LinkRequest | null>(null);
+  useEffect(() => { if (upgraded) setNotice(upgraded); }, [upgraded]);
 
   // Editing together: keep this board in step with everyone in the session.
   const session = useLiveSessionFor(projectId);
@@ -216,7 +225,7 @@ function ProjectEditor() {
   // Tidy up: previewed on the canvas, stored only on Apply.
   const viewBeforePreview = useRef<Viewport | null>(null);
   const layoutPreview = useLayoutPreview({
-    nodes, edges: edgesForCanvas, startId, boardKey: `${project.activeBoardId}:${viewMode}`, ctx, execute: executeCommand,
+    nodes, edges: edgesForCanvas, chips: portals.chips, startId, boardKey: `${project.activeBoardId}:${viewMode}`, ctx, execute: executeCommand,
     screen: () => reactFlowWrapper.current?.getBoundingClientRect() ?? { width: window.innerWidth, height: window.innerHeight },
     // The preview zooms to show itself; cancelling goes back to where you were.
     onCancel: () => { if (viewBeforePreview.current) reactFlowInstance?.setViewport(viewBeforePreview.current, { duration: 300 }); },
@@ -254,6 +263,21 @@ function ProjectEditor() {
       ? { variables: project.variables, assets: project.assets, updateNodeData: noop, updateNode: noop, updateEdge: noop, nodeStatus, readOnly: true }
       : { variables: project.variables, assets: project.assets, updateNodeData, updateNode, updateEdge, nodeStatus, readOnly: false };
   }, [project.variables, project.assets, updateNodeData, updateNode, updateEdge, nodeStatus, frozen]);
+
+  const edgesRef = useRef(edges);
+  edgesRef.current = edges;
+  const focusRef = useRef<(id: string) => void>(() => {});
+  const portalContext = useMemo(() => ({
+    store: portals.store,
+    edgeData: (id: string) => edgesRef.current.find((e) => e.id === id)?.data,
+    edgeLabel: (id: string) => String(edgesRef.current.find((e) => e.id === id)?.label ?? ''),
+    actions: {
+      go: (id: string) => focusRef.current(id),
+      remove: deleteEdge,
+      showAsLine: (id: string) => updateEdgeData(id, { portal: false }),
+      pickJumpTarget: (id: string) => setLinking({ source: id, mode: 'jump' as const }),
+    },
+  }), [portals.store, deleteEdge, updateEdgeData]);
 
   const onToolbarPlay = useCallback(() => { setPlayStartNodeId(null); setIsPlaying(true); }, []);
   // The single export: a dialog with the formats, fed the live canvas.
@@ -301,7 +325,7 @@ function ProjectEditor() {
   const boxOf = (n: Node): Box => ({
     id: n.id, x: n.position.x, y: n.position.y,
     width: n.width ?? (typeof n.style?.width === 'number' ? n.style.width : 250),
-    height: n.height ?? (typeof n.style?.height === 'number' ? n.style.height : 150),
+    height: (n.height ?? (typeof n.style?.height === 'number' ? n.style.height : 150)) + chipsHeight(portals.store.get(n.id).length),
     headroom: n.type === 'sectionNode' ? SECTION_TITLE : 0,
   });
   const applyPositions = useCallback((positions: Positions) => {
@@ -408,6 +432,8 @@ function ProjectEditor() {
     setViewMode('flow');
   }, [getLiveProject, setProject, setViewMode]);
 
+  focusRef.current = focusNode;
+
   React.useEffect(() => {
     const id = pendingFocus;
     if (!id || viewMode !== 'flow' || !reactFlowInstance || !nodes.some((n) => n.id === id)) return;
@@ -445,14 +471,14 @@ function ProjectEditor() {
     } as CanvasNode;
     executeCommand(wrapSectionCommand(ctx, section, wrap.positions));
     setNotice(wrap.skipped ? `${wrap.skipped} selected in other sections were left out.` : null);
-  }, [ctx, executeCommand]);
+  }, [ctx, executeCommand]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const highlighted = highlight && !previewing && selectedNodes.length === 1 ? selectedNodes[0].id : null;
   const canvas = useMemo(() => {
     const drawn = withoutMissingParents(layoutPreview.displayNodes);
-    if (!highlighted) return { nodes: drawn, edges: edgesForCanvas };
-    return withPathHighlight(drawn, edgesForCanvas, highlighted, tracePath(storyLinks(drawn, edgesForCanvas), highlighted));
-  }, [layoutPreview.displayNodes, edgesForCanvas, highlighted]);
+    if (!highlighted) return { nodes: drawn, edges: portals.lines };
+    return withPathHighlight(drawn, portals.lines, highlighted, tracePath(storyLinks(drawn, edgesForCanvas), highlighted));
+  }, [layoutPreview.displayNodes, edgesForCanvas, portals.lines, highlighted]);
 
   const editorActions: EditorAction[] = useMemo(() => {
     const flow = viewMode === 'flow';
@@ -476,7 +502,7 @@ function ProjectEditor() {
       { id: 'rename-node', label: 'Rename the selected node', category: 'Edit', keys: KEYS.rename, run: () => single && requestNodeEdit(single.id, 'title'), enabled: flow && !!single },
       add('add-scene', 'Add a scene', 'elementNode', KEYS.addScene),
       add('add-branch', 'Add a branch', 'conditionNode', KEYS.addBranch),
-      add('add-jump', 'Add a jump', 'jumpNode', KEYS.addJump),
+      { id: 'link-to', label: 'Link the selected node to a scene…', category: 'Edit', keys: KEYS.linkTo, run: () => single && setLinking({ source: single.id, mode: 'connect' }), enabled: editable && !!single && LINKS_OUT.has(single.type ?? '') },
       add('add-values', 'Add set values', 'setNode', KEYS.addValues),
       add('add-comment', 'Add a comment', 'commentNode', KEYS.addComment),
       add('add-section', 'Add a section', 'sectionNode', KEYS.addSection),
@@ -538,6 +564,7 @@ function ProjectEditor() {
     toggleSnap: () => setSnap(!snap),
     duplicate: duplicateNodes,
     wrap: wrapNodes,
+    linkTo: (id: string) => setLinking({ source: id, mode: 'connect' }),
     addConnected: addConnectedScene,
     focusNode,
   }), [boardLocked, hasClipboard, pasteClipboard, selectAll, reactFlowInstance, tidyBoard, minimap, setMinimap, snap, setSnap, duplicateNodes, addConnectedScene, focusNode, startLayout, wrapNodes]);
@@ -548,8 +575,6 @@ function ProjectEditor() {
       edges: edgesForCanvas,
       updateNodeData,
       deleteNode,
-      setJumpClipboard,
-      jumpClipboard,
       updateEdge,
       updateEdgeColor,
       updateEdgeData,
@@ -563,13 +588,31 @@ function ProjectEditor() {
       board: boardMenu
   });
 
-  const onConnectStart = React.useCallback(() => {
+  const connectingFrom = useRef<OnConnectStartParams | null>(null);
+  const onConnectStart = React.useCallback((_event: unknown, params: OnConnectStartParams) => {
+    connectingFrom.current = params;
     setIsConnecting(true);
   }, []);
 
-  const onConnectEnd = React.useCallback(() => {
+  // A connection dropped on empty canvas: choose where it leads, on any board.
+  const onConnectEnd = React.useCallback((event: MouseEvent | TouchEvent) => {
     setIsConnecting(false);
-  }, []);
+    const from = connectingFrom.current;
+    connectingFrom.current = null;
+    if (boardLocked || !from?.nodeId || from.handleType !== 'source') return;
+    if (event.target instanceof Element && event.target.classList.contains('react-flow__pane')) {
+      setLinking({ source: from.nodeId, sourceHandle: from.handleId, mode: 'connect' });
+    }
+  }, [boardLocked]);
+
+  const pickLink = (targetId: string, sourceHandle: string | null) => {
+    if (!linking) return;
+    if (linking.mode === 'jump') {
+      const target = getLiveProject().boards.flatMap((b) => b.nodes).find((n) => n.id === targetId);
+      updateNodeData(linking.source, { jumpTargetId: targetId, jumpTargetLabel: target?.data.label || 'Untitled scene' });
+    } else onConnect({ source: linking.source, target: targetId, sourceHandle, targetHandle: null });
+    setLinking(null);
+  };
 
   // One-time size refresh right after a project/board load to avoid user interaction requirement
   React.useEffect(() => {
@@ -608,6 +651,7 @@ function ProjectEditor() {
 
   return (
     <EditorContext.Provider value={editorContext}>
+    <PortalContext.Provider value={portalContext}>
     {/* Canvas-first: the board fills the window; everything else floats over it.
         overflow-clip (not hidden) so focusing off-screen items can't scroll the page. */}
     <div className={`relative h-screen w-screen overflow-clip bg-[#0f0f11] text-zinc-100 ${isConnecting ? 'is-connecting' : ''}`}>
@@ -696,7 +740,6 @@ function ProjectEditor() {
           panel={panel}
           problemCount={diagnostics.length}
           canPlay={canPlay}
-          jumpClipboard={jumpClipboard}
           onBack={() => navigate('/')}
           onSwitchBoard={switchBoard}
           onAddBoard={addBoard}
@@ -709,7 +752,6 @@ function ProjectEditor() {
           onHelp={() => setHelpOpen(true)}
           onSave={saveNow}
           onPlay={onToolbarPlay}
-          onClearJump={() => setJumpClipboard(null)}
         />
 
         {panel && !previewing && <SidePanel panel={panel} project={project} setProject={setProject} diagnostics={diagnostics} onClose={() => setPanel(null)} />}
@@ -779,6 +821,7 @@ function ProjectEditor() {
           </div>
         )}
       </div>
+      {linking && <LinkSceneDialog request={linking} project={getLiveProject()} onPick={pickLink} onClose={() => setLinking(null)} />}
       <HelpModal isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
 
       <CommandPalette
@@ -812,6 +855,7 @@ function ProjectEditor() {
           />
       )}
     </div>
+    </PortalContext.Provider>
     </EditorContext.Provider>
   );
 }

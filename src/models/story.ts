@@ -197,6 +197,8 @@ export interface StoryEdge {
 export interface Board {
   id: string;
   name: string;
+  /** Boards sharing a folder name are shown together. */
+  folder?: string;
   nodes: StoryNode[];
   edges: StoryEdge[];
 }

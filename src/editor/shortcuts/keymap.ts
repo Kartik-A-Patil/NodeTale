@@ -27,7 +27,7 @@ export const KEYS = {
   toolPan: { key: 'h' },
   addScene: { key: 's' },
   addBranch: { key: 'b' },
-  addJump: { key: 'j' },
+  linkTo: { key: 'j' },
   addValues: { key: 'x' },
   addComment: { key: 'c' },
   addSection: { key: 'g' },

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { useCallback, useEffect, useRef, useMemo } from 'react';
 import {
   useNodesState,
   useEdgesState,
@@ -43,8 +43,6 @@ export function useFlowLogic(projectIdOrName?: string) {
   // whose identity changes whenever canUndo/canRedo flip.
   const { execute } = history;
 
-  const [jumpClipboard, setJumpClipboard] = useState<{ id: string; label: string } | null>(null);
-
   // Records every dragged node's transform (position/parentNode/extent) at drag
   // start — ReactFlow reports all nodes actually being dragged (the whole
   // selection, not just the one under the cursor) as the drag handler's third
@@ -61,7 +59,9 @@ export function useFlowLogic(projectIdOrName?: string) {
     }));
   }, []);
 
-    const { project, setProject, isInitializing, notFound, lastSaved, saveNow, getLiveProject } = useProjectState(nodes, edges, setNodes, setEdges, projectIdOrName);
+    const { project, setProject, isInitializing, notFound, lastSaved, saveNow, getLiveProject, upgraded } = useProjectState(nodes, edges, setNodes, setEdges, projectIdOrName);
+    const clearHistory = history.clear;
+    useEffect(() => clearHistory(), [project.activeBoardId, clearHistory]);
 
     // Clipboard for copy/paste (stores nodes + edges snapshot)
     const clipboardRef = useRef<{ nodes: CanvasNode[]; edges: Edge[] } | null>(null);
@@ -268,8 +268,7 @@ export function useFlowLogic(projectIdOrName?: string) {
     hasClipboard,
     duplicateNodes,
     addConnectedScene,
-    jumpClipboard,
-    setJumpClipboard,
+    upgraded,
     undo: history.undo,
     redo: history.redo,
     canUndo: history.canUndo,

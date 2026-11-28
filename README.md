@@ -6,7 +6,7 @@ A visual node-based story editor for creating interactive branching narratives. 
 
 ## Features
 
-- **Visual Node Editor** – Scenes, branches, jumps and Set values nodes on a canvas (ReactFlow)
+- **Visual Node Editor** – Scenes, branches and Set values nodes on a canvas, with portals between boards (ReactFlow)
 - **Rich Text Scenes** – Inline editor with logic blocks, `{{expressions}}` and media
 - **Logic Language** – `if / else`, `a ? b : c`, `random()`, `chance()`, math and list helpers, choice conditions and effects
 - **Set values** – Change variables without code, or ask the player for a value
@@ -90,7 +90,6 @@ The web app uses plain URLs (`/<story id>`, `/share#…`), so the host must serv
 |---|---|
 | Scene | Story text, media and logic; lines leaving it are the player's choices |
 | Branch | Picks a path by itself using conditions |
-| Jump | Continues at another scene, even on another board |
 | Set values | Changes variables, or asks the player for them |
 | Comment | Non-interactive annotations |
 | Section | Visual grouping / dividers |

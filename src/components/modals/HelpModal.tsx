@@ -20,7 +20,7 @@ type SectionId = 'start' | 'nodes' | 'paths' | 'variables' | 'logic' | 'play';
 const SECTIONS: { id: SectionId; label: string; icon: typeof BookOpen }[] = [
   { id: 'start', label: 'Getting started', icon: BookOpen },
   { id: 'nodes', label: 'Nodes', icon: Boxes },
-  { id: 'paths', label: 'Branches & jumps', icon: Split },
+  { id: 'paths', label: 'Branches & portals', icon: Split },
   { id: 'variables', label: 'Variables', icon: Variable },
   { id: 'logic', label: 'Logic blocks', icon: Braces },
   { id: 'play', label: 'Play mode', icon: Play },
@@ -129,7 +129,6 @@ const GettingStarted = () => (
 const NODE_TYPES = [
   { icon: Clapperboard, title: 'Scene', text: 'Story text, images and sound. Lines leaving a scene are the player’s choices.' },
   { icon: GitFork, title: 'Branch', text: 'Picks a path by itself, using conditions on your variables. The first true case wins.' },
-  { icon: CornerDownRight, title: 'Jump', text: 'Continues the story at another scene, even on another board.' },
   { icon: VariableIcon, title: 'Set values', text: 'Changes variables on the way through: pick a variable, an action and a value, or click the question mark to ask the player for it.' },
   { icon: MessageSquare, title: 'Comment', text: 'A note for you. Players never see it.' },
   { icon: LayoutTemplate, title: 'Section', text: 'A labelled frame to group part of the board.' },
@@ -138,7 +137,7 @@ const NODE_TYPES = [
 
 const Nodes = () => (
   <>
-    <Title lead="Seven kinds of node. Scenes, branches, jumps and set values take part in the story; the rest organise the board.">Nodes</Title>
+    <Title lead="Six kinds of node. Scenes, branches and set values take part in the story; the rest organise the board.">Nodes</Title>
     <div className="grid gap-3 sm:grid-cols-2">
       {NODE_TYPES.map(({ icon: Icon, title, text }) => (
         <div key={title} className="flex gap-3 rounded-xl border border-nt-line p-4">
@@ -156,7 +155,7 @@ const Nodes = () => (
 
 const Paths = () => (
   <>
-    <Title lead="Choices let the player decide. Branches and jumps decide for them, based on what has happened so far.">Branches & jumps</Title>
+    <Title lead="Choices let the player decide. Branches decide for them, based on what has happened so far.">Branches & portals</Title>
     <Heading>A branch checks your variables</Heading>
     <HelpDiagram
       width={500} height={160}
@@ -174,18 +173,18 @@ const Paths = () => (
       ]}
     />
     <Text>Each case is checked from the top; the first that is true is followed. <Inline>else</Inline> catches everything else. Right-click a branch to add a case.</Text>
-    <Heading>A jump continues somewhere else</Heading>
+    <Heading>A portal leads to another board</Heading>
     <HelpDiagram
       width={500} height={96}
-      description="A scene leads into a jump, which continues at the Cellar scene on the Chapter 2 board."
+      description="A scene links to the Cellar scene on the Chapter 2 board; both show a portal."
       nodes={[
         { id: 'end', x: 0, y: 14, w: 140, h: 64, icon: Clapperboard, title: 'Trapdoor', body: 'It creaks open.' },
-        { id: 'jump', x: 180, y: 26, w: 130, h: 40, body: <span className="flex items-center gap-1.5 text-nt-ink"><CornerDownRight size={12} className="text-nt-ink-3" /> Jump to Cellar</span> },
+        { id: 'jump', x: 180, y: 26, w: 130, h: 40, body: <span className="flex items-center gap-1.5 text-nt-ink"><CornerDownRight size={12} className="text-nt-ink-3" /> Chapter 2 · Cellar</span> },
         { id: 'cellar', x: 360, y: 14, w: 140, h: 64, icon: Clapperboard, title: 'Cellar', body: <span className="text-nt-ink-3">Board: Chapter 2</span> },
       ]}
       edges={[{ from: 'end', to: 'jump' }, { from: 'jump', to: 'cellar', dashed: true }]}
     />
-    <Text>Use jumps to reach scenes on other boards or far across the board, without long crossing lines.</Text>
+    <Text>Drag a connection onto empty canvas, or select a node and press J, then pick a scene on any board. Click a portal to travel to its other end. On the same board, right-click a line and choose “Show as a portal” to avoid long crossing lines. The Board map view shows how boards connect.</Text>
   </>
 );
 
@@ -267,7 +266,7 @@ const PlayMode = () => (
       'The scroll button shows the story so far: return to any earlier scene from it. The save button keeps three save slots per story in this browser, and endings you reach are counted (“2 of 5 endings found”).',
       'A choice can take itself after some seconds: set it in the choice’s rules (the sliders button on its connection).',
       <>The bug button opens the debugger: every script line and branch that ran since your last choice (and why), every variable (click a value to change it), problems met, <strong className="text-nt-ink">Restart with</strong> a saved scenario, and <strong className="text-nt-ink">Canvas</strong> to jump to the current node. A red number on it means something went wrong.</>,
-      'Branches and jumps are followed automatically; only choices wait for the player.',
+      'Branches and portals are followed automatically; only choices wait for the player.',
       <>Share (⋯ menu): <strong className="text-nt-ink">Send a copy</strong> gives someone the story with all its media; <strong className="text-nt-ink">Edit together</strong> keeps you connected so everyone’s changes (and media) sync live, on any board. Each person sends back a reply code from the link; it goes browser to browser, nothing is uploaded.</>,
     ]} />
   </>

@@ -125,7 +125,7 @@ const ElementNode = ({ id, data, selected }: NodeProps<ElementNodeData>) => {
   return (
     <>
       {selected && <NodeResizeGrip minWidth={250} minHeight={150} />}
-      <NodeFrame id={id} selected={selected} color={data.color} className="h-full w-full min-w-[250px] min-h-[150px] flex-col">
+      <NodeFrame rules id={id} selected={selected} color={data.color} className="h-full w-full min-w-[250px] min-h-[150px] flex-col">
         <NodeHeader
           icon={Clapperboard}
           title={<EditableTitle nodeId={id} value={data.label} placeholder="Untitled scene" onChange={(label) => handleChange("label", label)} />}

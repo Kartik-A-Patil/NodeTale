@@ -3,6 +3,8 @@ import { Project } from '../models/story';
 import { CanvasNode } from '../adapters/reactFlow';
 import { INITIAL_PROJECT } from '../constants';
 import { saveProject, loadProject } from '../services/storageService';
+import { upgradeToPortals } from '../services/backups';
+import { liveSession } from '../services/liveSession';
 import { Node, Edge } from 'reactflow';
 import { withDefaultZIndex } from '../core/nodes/nodeRegistry';
 import { computeBoardHash, hashString } from '../utils/contentHash';
@@ -86,6 +88,8 @@ export function useProjectState(
   const hasLoadedInitialDataRef = useRef(false);
   const [notFound, setNotFound] = useState(false);
   const lastSavedHashRef = useRef<string>('');
+  /** What loading converted, to tell the author once. */
+  const [upgraded, setUpgraded] = useState<string | null>(null);
 
   useEffect(() => { nodesRef.current = nodes; }, [nodes]);
   useEffect(() => { edgesRef.current = edges; }, [edges]);
@@ -99,7 +103,20 @@ export function useProjectState(
 
       try {
         if (isDev) console.log('[useProjectState] Loading project:', projectIdOrName);
-        const savedProject = await loadProject(projectIdOrName);
+        let savedProject = await loadProject(projectIdOrName);
+        // A guest's copy mirrors the host's story; only its owner converts it.
+        const session = liveSession.get();
+        if (savedProject && !(session?.role === 'guest' && session.projectId === savedProject.id)) {
+          try {
+            const upgrade = await upgradeToPortals(savedProject);
+            if (upgrade) {
+              savedProject = upgrade.project;
+              setUpgraded(`${upgrade.converted === 1 ? '1 Jump node is now a portal' : `${upgrade.converted} Jump nodes are now portals`}. The story as it was is saved as “${upgrade.backupName}”.`);
+            }
+          } catch (error) {
+            console.error('[useProjectState] ✗ Could not back up, so jumps were left as they are:', error);
+          }
+        }
         if (savedProject) {
           if (isDev) console.log('[useProjectState] ✓ Project loaded:', savedProject.name);
           setProject(savedProject);
@@ -253,5 +270,5 @@ export function useProjectState(
     };
   }, []);
 
-  return { project, setProject, isInitializing, notFound, lastSaved, saveNow, getLiveProject };
+  return { project, setProject, isInitializing, notFound, lastSaved, saveNow, getLiveProject, upgraded };
 }

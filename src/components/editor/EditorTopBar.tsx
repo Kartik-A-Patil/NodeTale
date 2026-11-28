@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import {
   ArrowLeft, ChevronDown, Plus, Settings2, Variable, Image as ImageIcon, TriangleAlert, MoreHorizontal,
-  Download, Command, HelpCircle, Play, Copy, X, LayoutList,
+  Download, Command, HelpCircle, Play, LayoutList,
   Link2,
   Share2,
 } from 'lucide-react';
@@ -29,7 +29,6 @@ interface EditorTopBarProps {
   panel: PanelId | null;
   problemCount: number;
   canPlay: boolean;
-  jumpClipboard: { id: string; label: string } | null;
   onBack: () => void;
   onSwitchBoard: (id: string) => void;
   onAddBoard: () => void;
@@ -43,7 +42,6 @@ interface EditorTopBarProps {
   onHelp: () => void;
   onSave: () => void;
   onPlay: () => void;
-  onClearJump: () => void;
 }
 
 const divider = <span aria-hidden className="mx-0.5 h-5 w-px bg-nt-line" />;
@@ -51,7 +49,7 @@ const divider = <span aria-hidden className="mx-0.5 h-5 w-px bg-nt-line" />;
 // Everything above the canvas: one floating pill top-left (story, board, view,
 // panels, more) and Play top-right. Board editing tools live in the dock.
 export const EditorTopBar = memo((props: EditorTopBarProps) => {
-  const { projectName, boards, activeBoardId, lastSaved, viewMode, panel, problemCount, canPlay, jumpClipboard } = props;
+  const { projectName, boards, activeBoardId, lastSaved, viewMode, panel, problemCount, canPlay } = props;
   const board = boards.find((b) => b.id === activeBoardId) ?? boards[0];
   const view = VIEW_MODES.find((v) => v.id === viewMode)!;
 
@@ -163,13 +161,6 @@ export const EditorTopBar = memo((props: EditorTopBarProps) => {
       </div>
 
       <div className="absolute right-3 top-3 z-30 flex items-center gap-2">
-        {jumpClipboard && (
-          <div className={`flex items-center gap-2 py-1.5 pl-3 pr-1.5 text-xs text-nt-ink-2 ${island}`}>
-            <Copy size={13} aria-hidden />
-            <span className="max-w-40 truncate">Jump target: {jumpClipboard.label}</span>
-            <button type="button" onClick={props.onClearJump} className={`${toolButton} h-6 min-w-6`} aria-label="Clear jump target"><X size={13} /></button>
-          </div>
-        )}
         {props.canShare !== false && <button type="button" data-action="share" onClick={props.onShare} title="Share this story, or edit it together"
           className="inline-flex h-10 items-center gap-2 rounded-xl border border-nt-line bg-nt-surface/95 px-3.5 text-sm font-medium text-nt-ink shadow-lg shadow-black/40 backdrop-blur transition-colors hover:bg-nt-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nt-focus">
           <Share2 size={15} aria-hidden /> Share

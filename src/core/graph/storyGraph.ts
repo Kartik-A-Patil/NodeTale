@@ -168,7 +168,6 @@ export function buildStoryGraph(project: Project): StoryGraph {
   }
 
   for (const board of project.boards) {
-    const boardNodes = new Map(board.nodes.map((n) => [n.id, n]));
     for (const node of board.nodes) {
       if (!nodes.has(node.id)) continue;
       const links = out.get(node.id)!;
@@ -178,7 +177,8 @@ export function buildStoryGraph(project: Project): StoryGraph {
         else deadEnds.push({ nodeId: node.id, what: 'jump' });
         continue;
       }
-      const edges = board.edges.filter((e) => e.source === node.id && nodes.has(e.target) && boardNodes.has(e.target));
+      // A target on another board is a portal; the story simply continues there.
+      const edges = board.edges.filter((e) => e.source === node.id && nodes.has(e.target));
       // "Set values" passes straight through to its one connection.
       if (isSetNode(node)) {
         if (edges[0]) links.push({ source: node.id, target: edges[0].target, kind: 'branch' });

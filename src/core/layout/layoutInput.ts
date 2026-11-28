@@ -33,11 +33,11 @@ export const sizeOf = (n: InputNode) =>
     : { width: n.width, height: n.height };
 
 /** `edges` as drawn, so the room left for each label matches the screen. */
-export function layoutInput(nodes: InputNode[], edges: InputEdge[]): { items: Item[]; links: Link[] } {
-  const items = nodes.map((n) => ({
-    id: n.id, type: n.type ?? '', parentId: n.parentNode, x: n.position.x, y: n.position.y,
-    ...(sizeOf(n) as { width: number; height: number }),
-  }));
+export function layoutInput(nodes: InputNode[], edges: InputEdge[], below: (id: string) => number = () => 0): { items: Item[]; links: Link[] } {
+  const items = nodes.map((n) => {
+    const size = sizeOf(n) as { width: number; height: number };
+    return { id: n.id, type: n.type ?? '', parentId: n.parentNode, x: n.position.x, y: n.position.y, width: size.width, height: size.height + below(n.id) };
+  });
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const labelled = edges.map((e) => {
     const source = byId.get(e.source), target = byId.get(e.target);

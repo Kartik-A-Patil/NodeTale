@@ -1,6 +1,7 @@
 import { Project } from '../models/story';
 import { compactProject, deleteProject, saveProject } from './storageService';
 import { hashString } from '../utils/contentHash';
+import { convertJumps } from '../core/boards/convertJumps';
 import { readPref, writePref } from '../utils/localPrefs';
 import { shortId } from '../utils/id';
 
@@ -28,6 +29,19 @@ export async function backUp(project: Project, label: string): Promise<Project> 
   if (previous) await deleteProject(previous).catch(() => {});
   writePref(BACKUPS, { ...map, [project.id]: copy.id });
   return copy;
+}
+
+/**
+ * Turn a story's jumps into portals. The story as it was is saved as its own
+ * copy first; if that fails, nothing is converted. Null when there's nothing to do.
+ */
+export async function upgradeToPortals(project: Project) {
+  const conversion = convertJumps(project);
+  if (!conversion.converted) return null;
+  const backupName = `${project.name} (before portals, ${when()})`;
+  await saveProject({ ...project, id: shortId(), name: backupName, modifiedAt: Date.now() });
+  await saveProject(conversion.project);
+  return { ...conversion, backupName };
 }
 
 /** Remember what the story was when a session left it (to spot edits made alone later). */
