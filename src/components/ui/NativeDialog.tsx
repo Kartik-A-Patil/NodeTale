@@ -12,12 +12,14 @@ interface DialogProps {
   onSubmit?: (e: React.FormEvent) => void;
   /** Exposed as data-status, for tests to read a dialog's state without matching its wording. */
   status?: string;
+  /** For editors that need more room. */
+  wide?: boolean;
 }
 
 // Native <dialog> with showModal(): focus is trapped, Escape closes, the rest
 // of the page is inert, and the backdrop comes from ::backdrop. No portal or
 // focus-trap library needed.
-export function Dialog({ open, onClose, title, description, children, actions, onSubmit, status }: DialogProps) {
+export function Dialog({ open, onClose, title, description, children, actions, onSubmit, status, wide }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -50,7 +52,7 @@ export function Dialog({ open, onClose, title, description, children, actions, o
         if (e.target === ref.current) onClose();
       }}
       aria-label={title}
-      className="nt-dialog w-[min(28rem,calc(100vw-2rem))] rounded-xl border border-nt-line bg-nt-surface p-0 text-nt-ink shadow-2xl"
+      className={`nt-dialog ${wide ? 'w-[min(40rem,calc(100vw-2rem))]' : 'w-[min(28rem,calc(100vw-2rem))]'} rounded-xl border border-nt-line bg-nt-surface p-0 text-nt-ink shadow-2xl`}
     >
       {onSubmit ? (
         <form onSubmit={onSubmit} className="p-6">{body}</form>

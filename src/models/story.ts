@@ -50,6 +50,8 @@ export interface Variable {
   value: string | number | boolean | ArrayValue | ObjectValue;
   /** Shown to the player in Play Mode's status bar. */
   showInPlay?: boolean;
+  /** Variables with the same group are listed together in the panel. */
+  group?: string;
 }
 
 export interface Folder {

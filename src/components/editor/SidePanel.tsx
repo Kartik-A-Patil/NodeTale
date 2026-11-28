@@ -3,7 +3,7 @@ import { X } from 'lucide-react';
 import { Project } from '../../models/story';
 import { Diagnostic } from '../../core/validation/types';
 import { BoardsList } from '../sidebar/BoardsList';
-import { VariablesList } from '../sidebar/VariablesList';
+import { VariablesList, VariablesEditor } from '../sidebar/VariablesList';
 import { AssetsList } from '../sidebar/AssetsList';
 import { ProblemsList } from '../sidebar/ProblemsList';
 import { PanelHeader } from '../ui/panel';
@@ -20,6 +20,7 @@ interface SidePanelProps {
   /** A view-only guest: boards can be opened, not changed. */
   readOnly: boolean;
   diagnostics: Diagnostic[];
+  variablesEditor: VariablesEditor;
   onClose: () => void;
 }
 
@@ -28,7 +29,7 @@ const TITLES: Record<PanelId, string> = { boards: 'Boards', variables: 'Variable
 // One floating panel for the story's lists: down the canvas's left side, or a
 // bottom sheet in a narrow window. Escape closes it (unless focus is in one of
 // its fields).
-export function SidePanel({ panel, project, setProject, getLiveProject, onDuplicateBoard, readOnly, diagnostics, onClose }: SidePanelProps) {
+export function SidePanel({ panel, project, setProject, getLiveProject, onDuplicateBoard, readOnly, diagnostics, variablesEditor, onClose }: SidePanelProps) {
   const narrow = useNarrow();
   // Registered once, reading the latest onClose from a ref. Re-registering on
   // every render (onClose is a new function each time) lost Escape presses: the
@@ -54,7 +55,7 @@ export function SidePanel({ panel, project, setProject, getLiveProject, onDuplic
       </PanelHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {panel === 'boards' && <BoardsList project={project} setProject={setProject} getLiveProject={getLiveProject} onDuplicate={onDuplicateBoard} readOnly={readOnly} />}
-        {panel === 'variables' && <VariablesList project={project} setProject={setProject} />}
+        {panel === 'variables' && <VariablesList project={project} setProject={setProject} editor={variablesEditor} />}
         {panel === 'assets' && <AssetsList project={project} setProject={setProject} />}
         {panel === 'problems' && <ProblemsList diagnostics={diagnostics} />}
       </div>

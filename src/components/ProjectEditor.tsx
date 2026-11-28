@@ -856,7 +856,7 @@ function ProjectEditor() {
           onPlay={onToolbarPlay}
         />
 
-        {panel && !previewing && <SidePanel getLiveProject={getLiveProject} onDuplicateBoard={duplicate} readOnly={readOnly} panel={panel} project={project} setProject={setProject} diagnostics={diagnostics} onClose={() => setPanel(null)} />}
+        {panel && !previewing && <SidePanel variablesEditor={{ nodes: nodeContent, edges, ctx, executeCommand, getLiveProject, publishBoard, readOnly }} getLiveProject={getLiveProject} onDuplicateBoard={duplicate} readOnly={readOnly} panel={panel} project={project} setProject={setProject} diagnostics={diagnostics} onClose={() => setPanel(null)} />}
 
         {previewing && <LayoutPreviewBar preview={layoutPreview} minimapOffset={setDockTop} />}
 

@@ -18,7 +18,13 @@ export async function run({ base, shots, check }) {
   try {
     await host.goto(base);
     await sleep(1000);
-    const pid = await host.ev(`(async () => { const m = await import('/src/services/projectImport.ts'); return (await m.createExampleProject()).id; })()`);
+    // With a variable used on a board nobody has open, for renaming later.
+    const pid = await host.ev(`(async () => { const m = await import('/src/services/projectImport.ts'); const s = await import('/src/services/storageService.ts');
+      const p = await m.createExampleProject();
+      p.variables.push({ id: 'live-var', name: 'torches', type: 'number', value: 1 });
+      p.boards.push({ id: 'closed-board', name: 'Closed', edges: [], nodes: [{ id: 'closed-scene', type: 'elementNode', position: { x: 0, y: 0 }, data: { label: 'Store room', content: '<p>{{ torches }}</p>' } }] });
+      await s.saveProject(p);
+      return p.id; })()`);
     await host.goto(`${base}/${pid}`);
     await sleep(1500);
     const joined = (g) => g.until(`location.pathname === '/${pid}' && document.querySelectorAll('.react-flow__node').length > 5`, 30000);
@@ -96,6 +102,30 @@ export async function run({ base, shots, check }) {
     await vi.mouse('mouseReleased', vp.x + 160, vp.y - 30);
     await sleep(800);
     check('a view-only guest can’t move nodes', (await host.ev(posOf('Power Control Room'))) === vBefore && (await vi.ev(posOf('Power Control Room'))) === vBefore);
+
+    // The Variables panel: a rename reaches boards others don't have open.
+    const openVariables = async (who) => {
+      for (const type of ['keyDown', 'keyUp']) await who.send('Input.dispatchKeyEvent', { type, key: 'v', code: 'KeyV', windowsVirtualKeyCode: 86, modifiers: 1 });
+      await who.until(has('[data-variable-row="torches"]'));
+    };
+    const nameField = `document.querySelector('[data-variable-row="torches"] [data-name-input]')`;
+    await openVariables(host);
+    await host.ev(`(() => { const el = ${nameField}; el.focus(); el.select(); })()`);
+    await host.type('lamps');
+    await host.key('Enter', 'Enter');
+    const closedContent = `(async () => { const s = await import('/src/services/storageService.ts'); const p = await s.loadProject('${pid}'); return p.variables.some((v) => v.name === 'lamps') && p.boards.find((b) => b.id === 'closed-board').nodes[0].data.content; })()`;
+    const renamedFor = await Promise.all([ana, bo].map((b) => b.until(`(async () => (await ${closedContent}) === '<p>{{ lamps }}</p>')()`, 15000).catch(() => false)));
+    check('a rename reaches a board others don’t have open', renamedFor.every(Boolean));
+    await host.click(`document.querySelector('[data-side-panel] header button')`);
+
+    for (const type of ['keyDown', 'keyUp']) await vi.send('Input.dispatchKeyEvent', { type, key: 'v', code: 'KeyV', windowsVirtualKeyCode: 86, modifiers: 1 });
+    await vi.until(has('[data-variable-row]'));
+    check('a view-only guest can’t change variables', await vi.ev(`(() => { const panel = document.querySelector('[data-variables]');
+      return !panel.querySelector('[data-action="add-variable"], [data-more], [data-type-button], [data-action="undo-rename"]')
+        && [...panel.querySelectorAll('[data-name-input]')].every((x) => x.readOnly)
+        && [...panel.querySelectorAll('[data-value]')].every((x) => x.readOnly || x.getAttribute('aria-disabled') === 'true'); })()`));
+    await vi.click(`document.querySelector('[data-side-panel] header button')`);
+    await sleep(300);
 
     // Typing protection: you're renaming a node when Bo renames it too.
     // Found by id: while a title is being edited it's an input, not text.
