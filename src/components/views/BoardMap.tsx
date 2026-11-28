@@ -17,6 +17,11 @@ interface Props {
   onOpenBoard: (boardId: string) => void;
 }
 
+const scenes = (board: Project['boards'][number]) => {
+  const n = board.nodes.filter((node) => node.type === 'elementNode').length;
+  return n === 1 ? '1 scene' : `${n} scenes`;
+};
+
 /** Where the line from a box's centre toward `to` leaves the box. */
 function edgePoint(box: { x: number; y: number; width: number; height: number }, to: { x: number; y: number }) {
   const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
@@ -92,7 +97,7 @@ export default function BoardMap({ project, onFocusNode, onOpenBoard }: Props) {
               className={`absolute flex flex-col justify-center gap-1 rounded-xl border bg-nt-surface px-3.5 text-left shadow-lg shadow-black/40 hover:bg-nt-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus ${board.id === project.activeBoardId ? 'border-nt-accent' : 'border-nt-line'}`}
               style={{ left: card.x, top: card.y, width: card.width, height: card.height }}>
               <span className="flex items-center gap-2 text-sm font-semibold text-nt-ink"><Layout size={14} className="shrink-0" aria-hidden /><span className="truncate">{board.name}</span></span>
-              <span className="text-xs text-nt-ink-3">{board.nodes.filter((n) => n.type === 'elementNode').length} scenes{board.id === project.activeBoardId ? ' · open' : ''}</span>
+              <span className="text-xs text-nt-ink-3">{scenes(board)}{board.id === project.activeBoardId ? ' · open' : ''}</span>
               {bad > 0 && <span className="flex items-center gap-1 text-xs text-nt-danger" data-map-broken={bad}><TriangleAlert size={12} aria-hidden /> {bad} broken {bad === 1 ? 'link' : 'links'}</span>}
             </button>
           );
