@@ -82,7 +82,7 @@ function PortalChips({ nodeId, rules }: { nodeId: string; rules?: boolean }) {
   const { readOnly } = useEditor();
   if (!portals || !chips.length) return null;
   return (
-    <div className="nodrag nopan absolute inset-x-0 top-full z-[101] mt-1.5 flex cursor-default flex-col gap-1" onDoubleClick={(e) => e.stopPropagation()}>
+    <div className="nt-portal-chips nodrag nopan absolute inset-x-0 top-full z-[101] mt-1.5 flex cursor-default flex-col gap-1" onDoubleClick={(e) => e.stopPropagation()}>
       {chips.map((chip) => (
         <div key={`${chip.out}:${chip.edgeId}`} className={`flex items-center gap-1 ${chip.out ? 'justify-end' : 'justify-start'}`}>
           {rules && chip.out && !readOnly && <Rules chip={chip} data={portals.edgeData(chip.edgeId)} />}

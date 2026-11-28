@@ -57,6 +57,7 @@ import { storyLinks } from '../core/layout/storyLinks';
 import { wrapSelection } from '../core/layout/wrap';
 import { wrapSectionCommand } from '../editor/commands/wrapSectionCommand';
 import { withPathHighlight } from './pathHighlight';
+import { CanvasReadability } from './nodes/CanvasReadability';
 import { usePortals } from '../hooks/usePortals';
 import { chipsHeight, PortalContext } from '../editor/portalStore';
 import { LinkRequest, LinkSceneDialog } from './modals/LinkSceneDialog';
@@ -807,6 +808,7 @@ function ProjectEditor() {
             deleteKeyCode={boardLocked ? null : undefined}
           >
             <Background color="#52525b" gap={20} size={1} variant={BackgroundVariant.Dots} />
+            <CanvasReadability nodes={canvas.nodes} edges={edgesForCanvas} focusOff={!!path || previewing} />
             {minimap && (
               <MiniMap position="bottom-right" style={{ bottom: dockTop + 8, ...(narrow && { width: 140, height: 100 }) }} pannable zoomable ariaLabel="Board overview"
                 className="!right-3 !m-0 overflow-hidden !rounded-xl !border !border-nt-line !bg-nt-surface"

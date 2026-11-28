@@ -5,6 +5,8 @@ import { CommentNodeData } from '../../models/story';
 import { LazyRichTextEditor } from '../editor/LazyRichTextEditor';
 import { EditStart, StoryText } from '../editor/StoryText';
 import JumpTargetBadge from './JumpTargetBadge';
+import { ZoomedOut } from './ZoomedOut';
+import { firstLine } from '../../utils/html';
 import { nodePropsEqual } from './nodePropsEqual';
 import { NodeFrame, NodeResizeGrip, useNodeEditRequest } from './nodeChrome';
 
@@ -45,6 +47,7 @@ const CommentNode = ({ id, data, selected }: NodeProps<CommentNodeData>) => {
             />
           )}
         </div>
+        <ZoomedOut title={firstLine(data.text || '') || 'Comment'} />
       </NodeFrame>
       {selected && <NodeResizeGrip minWidth={250} minHeight={200} />}
     </>

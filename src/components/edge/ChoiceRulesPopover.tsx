@@ -8,7 +8,7 @@ interface ChoiceRulesPopoverProps {
   children: ReactNode;
 }
 
-const field = 'w-full rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1.5 font-mono text-xs text-zinc-200 placeholder-zinc-600 outline-none focus-visible:border-orange-500';
+const field = 'w-full rounded-md border border-nt-line bg-nt-bg px-2 py-1.5 font-mono text-xs text-nt-ink placeholder:text-nt-ink-3 outline-none focus-visible:border-nt-focus';
 
 // When a choice can be taken (condition) and what taking it does (effect).
 export function ChoiceRulesPopover({ rules, onChange, children }: ChoiceRulesPopoverProps) {
@@ -16,11 +16,11 @@ export function ChoiceRulesPopover({ rules, onChange, children }: ChoiceRulesPop
     <Popover>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent
-        className="nodrag nopan w-72 space-y-3 border-zinc-800 bg-zinc-900 p-3 text-xs text-zinc-300"
+        className="nodrag nopan w-72 space-y-3 border-nt-line bg-nt-surface p-3 text-xs text-nt-ink-2"
         onMouseDown={(e) => e.stopPropagation()}
       >
         <label className="block space-y-1">
-          <span className="font-medium text-zinc-200">Only when</span>
+          <span className="font-medium text-nt-ink">Only when</span>
           <input
             className={field}
             value={rules.condition ?? ''}
@@ -31,7 +31,7 @@ export function ChoiceRulesPopover({ rules, onChange, children }: ChoiceRulesPop
         {rules.condition?.trim() && (
           <>
             <label className="block space-y-1">
-              <span className="text-zinc-400">Message when locked</span>
+              <span className="text-nt-ink-2">Message when locked</span>
               <input
                 className={field}
                 value={rules.lockedText ?? ''}
@@ -39,9 +39,10 @@ export function ChoiceRulesPopover({ rules, onChange, children }: ChoiceRulesPop
                 placeholder={`Needs ${rules.condition.trim()}`}
               />
             </label>
-            <label className="flex items-center gap-2 text-zinc-400">
+            <label className="flex items-center gap-2 text-nt-ink-2">
               <input
                 type="checkbox"
+                className="accent-[oklch(var(--nt-accent))]"
                 checked={!!rules.hideWhenLocked}
                 onChange={(e) => onChange({ hideWhenLocked: e.target.checked })}
               />
@@ -50,7 +51,7 @@ export function ChoiceRulesPopover({ rules, onChange, children }: ChoiceRulesPop
           </>
         )}
         <label className="block space-y-1">
-          <span className="font-medium text-zinc-200">When chosen, run</span>
+          <span className="font-medium text-nt-ink">When chosen, run</span>
           <textarea
             className={`${field} min-h-[56px] resize-y`}
             value={rules.effect ?? ''}
@@ -58,7 +59,7 @@ export function ChoiceRulesPopover({ rules, onChange, children }: ChoiceRulesPop
             placeholder={'gold -= 10\ntrust += 1'}
           />
         </label>
-        <label className="flex items-center gap-2 text-zinc-400">
+        <label className="flex items-center gap-2 text-nt-ink-2">
           <span className="flex-1">Take it by itself after</span>
           <input
             type="number"

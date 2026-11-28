@@ -22,6 +22,7 @@ import {
   validateTypeAssignments
 } from "../../services/logicService";
 import { extractScriptCode } from "../../utils/html";
+import { ZoomedOut } from "./ZoomedOut";
 import { nodePropsEqual } from "./nodePropsEqual";
 import { editingNode } from "../../editor/editingNode";
 import { useEditor } from "../../editor/EditorContext";
@@ -122,6 +123,13 @@ const ElementNode = ({ id, data, selected }: NodeProps<ElementNodeData>) => {
     return !!code && (!validateCodeSyntax(code).valid || !validateTypeAssignments(code, variables).valid);
   }, [deferredContent, variables]);
 
+  const badges = (status || hasError) && (
+    <>
+      {status && <StatusBadge status={status} />}
+      {hasError && <StatusBadge status="error" hint="A logic block has a syntax error or a type mismatch" />}
+    </>
+  );
+
   return (
     <>
       {selected && <NodeResizeGrip minWidth={250} minHeight={150} />}
@@ -129,12 +137,7 @@ const ElementNode = ({ id, data, selected }: NodeProps<ElementNodeData>) => {
         <NodeHeader
           icon={Clapperboard}
           title={<EditableTitle nodeId={id} value={data.label} placeholder="Untitled scene" onChange={(label) => handleChange("label", label)} />}
-          status={
-            <>
-              {status && <StatusBadge status={status} />}
-              {hasError && <StatusBadge status="error" hint="A logic block has a syntax error or a type mismatch" />}
-            </>
-          }
+          status={badges}
         >
           <JumpTargetBadge nodeId={id} />
           {/* Opening it blurs the inline editor first, which saves pending text. */}
@@ -233,6 +236,7 @@ const ElementNode = ({ id, data, selected }: NodeProps<ElementNodeData>) => {
           <div key={side} className={clsx(getBorderClass(side), borderPositions[side])} />
         ))}
 
+        <ZoomedOut title={data.label || "Untitled scene"} status={badges} picture={visualAsset} />
       </NodeFrame>
 
       {isExpanded && (

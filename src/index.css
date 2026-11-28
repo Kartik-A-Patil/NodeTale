@@ -303,3 +303,116 @@
 .react-flow__edge.nt-after .react-flow__edge-path {
   stroke-width: 3.5px !important;
 }
+
+/* ========== Canvas readability (components/nodes/CanvasReadability) ========== */
+
+/* At rest the story reads brighter than the bars around it: lifted cards with a
+   clearer edge. :where() keeps this below the selected, accent and target rules. */
+:where(.react-flow) .nt-node:where([data-variant="card"]) {
+  border-color: oklch(var(--nt-line-strong) / 0.6);
+  background: color-mix(in oklch, oklch(var(--nt-surface)) 55%, oklch(var(--nt-raised)));
+}
+
+/* Detail by zoom. The canvas carries data-zoom-level (full, mid, far) and
+   --nt-inv, about 1 / zoom. Further out, a node's .nt-lod lies over the card,
+   which stays in the layout unseen: a node's size is the same at every level.
+   A node being typed in keeps its full card. */
+.nt-lod { display: none; }
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .nt-lod-host:not(:focus-within) > .nt-lod {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: inherit;
+  padding: 0 12px var(--nt-lod-foot, 0);
+  pointer-events: none;
+  container-type: size;
+}
+/* Unseen but still there: a double click on the text starts editing. */
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .nt-lod-host:not(:focus-within) > :not(.nt-lod, .react-flow__handle) {
+  opacity: 0 !important; /* over the annotation's inline opacity */
+}
+.nt-lod:has(.nt-lod-picture) { --nt-lod-foot: 8px; }
+/* Nothing unseen can be clicked by accident. */
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .nt-lod-host:not(:focus-within) > :not(.nt-lod, .react-flow__handle) :is(button, input, select, textarea) {
+  pointer-events: none;
+}
+.nt-lod-picture {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 10px 0 6px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+/* At least 13px on screen; a box too short for that gets smaller type, and
+   whatever still doesn't fit is cut at a whole line. */
+.nt-lod-title {
+  display: -webkit-box;
+  flex: none;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-height: round(down, 100cqh, 1.15em);
+  overflow: hidden;
+  overflow-wrap: break-word;
+  color: oklch(var(--nt-ink));
+  font-size: min(calc(13px * var(--nt-inv, 1)), 72cqh);
+  font-weight: 650;
+  line-height: 1.15;
+}
+.nt-node[data-variant="note"] .nt-lod-title { color: oklch(var(--nt-ink-2)); }
+.nt-lod-status {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+  color: oklch(var(--nt-ink-3));
+  font-size: 11px;
+  zoom: var(--nt-inv, 1);
+}
+/* Boxes with room for one line only: cut it with an ellipsis. */
+@container (max-height: 80px) {
+  .nt-lod-status { display: none; }
+  .nt-lod-title { -webkit-line-clamp: 1; word-break: break-all; }
+}
+@container (max-height: 118px) {
+  .react-flow[data-zoom-level="far"] .nt-lod-title { -webkit-line-clamp: 1; word-break: break-all; }
+}
+/* Far out: titles and lines only. */
+.react-flow[data-zoom-level="far"] :is(.nt-lod-picture, .nt-lod-status) { display: none; }
+
+/* Connection labels and portal chips are too small to read from here. */
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) :is(.nt-edge-label, .nt-portal-chips):not(:focus-within) {
+  visibility: hidden;
+}
+
+/* Lines, card edges and selection keep their weight on screen. Outlines take
+   no room, unlike borders. */
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .react-flow__edge-path {
+  stroke-width: calc(1.4px * var(--nt-inv)) !important;
+}
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .react-flow__edge.nt-after .react-flow__edge-path {
+  stroke-width: calc(2.6px * var(--nt-inv)) !important;
+}
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .react-flow__edge.nt-before .react-flow__edge-path {
+  stroke-dasharray: calc(6px * var(--nt-inv)) calc(4px * var(--nt-inv));
+}
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .react-flow__node:is(.nt-before, .nt-after) {
+  outline-width: calc(2px * var(--nt-inv));
+}
+.react-flow[data-zoom-level="far"] .nt-node {
+  outline: calc(0.75px * var(--nt-inv)) solid oklch(var(--nt-line-strong) / 0.7);
+}
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .nt-node[data-selected="true"] {
+  outline: calc(2px * var(--nt-inv)) solid var(--node-accent);
+}
+/* A section's title hangs above its frame, so scaling it moves nothing. */
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .nt-section-title {
+  max-width: calc(100% / (var(--nt-inv) * 0.82));
+  transform: scale(calc(var(--nt-inv) * 0.82));
+  transform-origin: left bottom;
+}
+/* ========== end of canvas readability ========== */

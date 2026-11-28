@@ -28,7 +28,7 @@ const check = (name, ok, detail = '') => {
   if (!ok) failed++;
 };
 
-for (const file of ['./play.e2e.mjs', './live.e2e.mjs', './layout.e2e.mjs', './guards.e2e.mjs', './dock.e2e.mjs', './responsive.e2e.mjs', './portals.e2e.mjs', './boards.e2e.mjs', './polish.e2e.mjs', './variables.e2e.mjs']) {
+for (const file of ['./play.e2e.mjs', './live.e2e.mjs', './layout.e2e.mjs', './guards.e2e.mjs', './dock.e2e.mjs', './responsive.e2e.mjs', './portals.e2e.mjs', './boards.e2e.mjs', './polish.e2e.mjs', './variables.e2e.mjs', './readability.e2e.mjs']) {
   console.log(file.replace('./', '').replace('.e2e.mjs', ''));
   try {
     const { run } = await import(file);

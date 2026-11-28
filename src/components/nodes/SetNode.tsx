@@ -9,6 +9,7 @@ import { createId } from "../../utils/id";
 import { cn } from "../../lib/utils";
 import { useEditor } from "../../editor/EditorContext";
 import { useNodeStatus } from "../../editor/nodeStatusStore";
+import { ZoomedOut } from "./ZoomedOut";
 import { nodePropsEqual } from "./nodePropsEqual";
 import { EditableTitle, NodeFrame, NodeHeader, StatusBadge } from "./nodeChrome";
 
@@ -201,12 +202,14 @@ const SetNode = ({ id, data, selected }: NodeProps<SetNodeData>) => {
     save([...changes, { id: createId("chg"), variable: first?.name ?? "", op: opsFor(first)[0]?.op ?? "set", key: keysOf(first)[0] }]);
   };
 
+  const badge = status === "dead-end" || status === "unreachable" ? <StatusBadge status={status} /> : null;
+
   return (
     <NodeFrame id={id} selected={selected} color={data.color} className="w-fit min-w-[260px] flex-col">
       <NodeHeader
         icon={VariableIcon}
         title={<EditableTitle nodeId={id} value={data.label} placeholder="Set values" onChange={(label) => updateNodeData(id, { label }, `${id}:label`)} />}
-        status={status === "dead-end" || status === "unreachable" ? <StatusBadge status={status} /> : null}
+        status={badge}
       />
       <div className="flex flex-col gap-1 p-2">
         {changes.map((c) => (
@@ -236,6 +239,7 @@ const SetNode = ({ id, data, selected }: NodeProps<SetNodeData>) => {
         id="out"
         className="!-right-[5px] !h-3 !w-3 !border-nt-line-strong !bg-nt-bg transition-colors hover:!border-nt-accent"
       />
+      <ZoomedOut title={data.label || "Set values"} status={badge ?? `${changes.length} ${changes.length === 1 ? "change" : "changes"}`} />
     </NodeFrame>
   );
 };

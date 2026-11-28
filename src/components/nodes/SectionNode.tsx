@@ -15,7 +15,7 @@ const SectionNode = ({ id, data, selected }: NodeProps<SectionNodeData>) => {
     <>
       <div className="nt-section relative h-full w-full" style={{ ...style, minWidth: 400, minHeight: 300 }} data-selected={selected} data-accent={!!style}>
         {/* Title sits above the frame, so nodes inside keep the whole area. */}
-        <div className="absolute -top-8 left-1 flex h-7 max-w-full items-center gap-2">
+        <div className="nt-section-title absolute -top-8 left-1 flex h-7 max-w-full items-center gap-2">
           <LayoutTemplate size={15} className="nt-section-icon shrink-0" aria-hidden />
           <EditableTitle nodeId={id}
             value={data.label}

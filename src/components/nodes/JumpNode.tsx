@@ -5,6 +5,7 @@ import { useEditor } from '../../editor/EditorContext';
 import { useNodeStatus } from '../../editor/nodeStatusStore';
 import { usePortalContext } from '../../editor/portalStore';
 import { JumpNodeData } from '../../models/story';
+import { ZoomedOut } from './ZoomedOut';
 import { nodePropsEqual } from './nodePropsEqual';
 import { NodeFrame, StatusBadge, nodeIconButton, useFocusCanvasNode } from './nodeChrome';
 
@@ -17,17 +18,20 @@ const JumpNode = ({ id, data, selected }: NodeProps<JumpNodeData>) => {
   const focusNode = useFocusCanvasNode();
   const choose = () => { if (!readOnly) portals?.actions.pickJumpTarget(id); };
 
+  const badge = status === 'dead-end' || status === 'unreachable' ? <StatusBadge status={status} /> : null;
+  const target = data.jumpTargetLabel || 'Untitled scene';
+
   return (
     <NodeFrame id={id} selected={selected} color={data.color} className="min-w-[220px] max-w-[280px]">
       <div className="flex items-center gap-2.5 py-2 pl-3 pr-1.5" onDoubleClick={choose}>
         <CornerDownRight size={16} className="nt-node-icon shrink-0" aria-hidden />
         <div className="min-w-0 flex-1">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-nt-ink-3">{data.jumpTargetId ? 'Jump to' : 'Unfinished portal'}</div>
+          <div className="text-[11px] font-medium uppercase tracking-wider text-nt-ink-3">{data.jumpTargetId ? 'Jump to' : 'Unfinished portal'}</div>
           <div className="truncate text-sm font-medium text-nt-ink">
-            {data.jumpTargetId ? data.jumpTargetLabel || 'Untitled scene' : <span className="text-nt-ink-3">No target yet</span>}
+            {data.jumpTargetId ? target : <span className="text-nt-ink-3">No target yet</span>}
           </div>
         </div>
-        {status === 'dead-end' || status === 'unreachable' ? <StatusBadge status={status} /> : null}
+        {badge}
         {!readOnly && (
           <button type="button" data-action="choose-target" className={`nodrag ${nodeIconButton}`} onClick={choose} title="Choose where it leads" aria-label="Choose where it leads">
             <Search size={14} />
@@ -39,6 +43,7 @@ const JumpNode = ({ id, data, selected }: NodeProps<JumpNodeData>) => {
           </button>
         )}
       </div>
+      <ZoomedOut title={data.jumpTargetId ? `→ ${target}` : 'Unfinished portal'} status={badge} />
     </NodeFrame>
   );
 };

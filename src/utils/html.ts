@@ -25,6 +25,10 @@ export const sanitizeHtml = (html: string): string => sanitizeDocument(parse(htm
 /** Plain text of an HTML fragment, without ever attaching it to the live DOM. */
 export const htmlToText = (html: string): string => parse(html).body.textContent || '';
 
+/** The first line of story text: a short name for something with no title. */
+export const firstLine = (html: string): string =>
+  htmlToText(html.replace(/<\/(p|h\d|li|pre|blockquote)>|<br\s*\/?>/g, '$&\n')).split('\n').map((l) => l.trim()).find(Boolean) ?? '';
+
 /** `{{ expression }}` in story text; group 1 is the expression. Global regex: use matchAll/replace. */
 export const VARIABLE_PATTERN = /\{\{\s*([^{}]+?)\s*\}\}/g;
 

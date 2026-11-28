@@ -49,7 +49,7 @@ export function NodeFrame({ id, selected, color, connectable = true, variant = '
   const isTarget = useIsConnectTarget(id) && connectable;
   return (
     <div
-      className={`nt-node relative flex ${className}`}
+      className={`nt-node nt-lod-host relative flex ${className}`}
       data-selected={selected}
       data-target={isTarget}
       data-accent={!!accentOf(color)}
@@ -167,7 +167,7 @@ const STATUS: Record<NodeStatus | 'error', { label: string; icon: LucideIcon; cl
 export function StatusBadge({ status, label, hint }: { status: NodeStatus | 'error'; label?: string; hint?: string }) {
   const { icon: Icon, className, ...meta } = STATUS[status];
   return (
-    <span title={hint ?? meta.hint} className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium leading-none ${className}`}>
+    <span title={hint ?? meta.hint} className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none ${className}`}>
       <Icon size={10} aria-hidden /> {label ?? meta.label}
     </span>
   );

@@ -139,7 +139,7 @@ function FloatingEdge({ id, source, target, sourceHandleId, markerEnd, style, se
         style={{
           ...style,
           strokeWidth: 2,
-          stroke: selected ? '#F97316' : (style?.stroke || '#94a3b8'),
+          stroke: selected ? 'oklch(var(--nt-accent))' : (style?.stroke || 'oklch(var(--nt-ink-3))'),
           // No `d` transition: animating the path made edges trail behind a dragged
           // node (and split from the endpoint dot, which moves instantly).
           transition: 'stroke 0.1s ease, stroke-width 0.1s ease',
@@ -153,11 +153,12 @@ function FloatingEdge({ id, source, target, sourceHandleId, markerEnd, style, se
             width: 8,
             height: 8,
             borderRadius: '50%',
-            backgroundColor: style?.stroke || '#71717a',
+            backgroundColor: style?.stroke || 'oklch(var(--nt-ink-3))',
             zIndex: 10,
             pointerEvents: 'none',
           }}
           className="nodrag nopan"
+          data-edge-dot={id}
         />
       </EdgeLabelRenderer>
       <EdgeLabelRenderer>
@@ -165,21 +166,19 @@ function FloatingEdge({ id, source, target, sourceHandleId, markerEnd, style, se
           style={{
             position: 'absolute',
             transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px)`,
-            background: '#18181b',
-            borderRadius: 999,
-            fontSize: 12,
-            color: '#a1a1aa',
             pointerEvents: 'all',
-            border: isManual ? '1px solid #3f3f46' : '1px solid transparent',
             zIndex: 10,
             width: measuredWidth,
             ...labelStyle,
           }}
-          className="nodrag nopan group relative"
+          className={`nt-edge-label nodrag nopan group rounded-full border bg-nt-surface text-xs text-nt-ink-2 shadow-sm shadow-black/40 ${
+            selected ? 'border-nt-accent' : isManual ? 'border-nt-line-strong' : 'border-nt-line'
+          }`}
+          data-edge-label={id}
           onMouseDown={(e) => e.stopPropagation()}
         >
           {isChoice && (rules.condition?.trim() || rules.effect?.trim() || rules.timeout) && (
-            <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 flex gap-0.5 text-orange-400 pointer-events-none" aria-hidden>
+            <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 flex gap-0.5 text-nt-accent pointer-events-none" aria-hidden>
               {rules.condition?.trim() && <Lock size={10} />}
               {rules.effect?.trim() && <Zap size={10} />}
               {!!rules.timeout && <Timer size={10} />}
@@ -187,21 +186,21 @@ function FloatingEdge({ id, source, target, sourceHandleId, markerEnd, style, se
           )}
           {isManual ? (
             <input
-              className="nodrag w-full bg-transparent border-none outline-none px-2.5 py-1.5 text-xs text-center text-zinc-300 placeholder-zinc-500"
+              className="nodrag w-full rounded-full bg-transparent border-none outline-none px-2.5 py-1 text-xs text-center text-nt-ink placeholder:text-nt-ink-3 focus-visible:ring-1 focus-visible:ring-nt-focus"
               value={labelText}
               onChange={(e) => updateLabel(e.target.value.slice(0, 100))}
               placeholder="Type a label…"
               onMouseDown={(e) => e.stopPropagation()}
             />
           ) : (
-            <div className="px-2.5 py-1.5 text-xs text-center text-zinc-400 truncate select-none">
+            <div className="px-2.5 py-1 text-center truncate select-none">
               {labelText}
             </div>
           )}
           <button
             title={isManual ? 'Use the automatic label' : 'Use a custom label'}
             onClick={(e) => { e.stopPropagation(); toggleMode(); }}
-            className="nodrag absolute -top-2 -right-2 p-0.5 rounded-full bg-zinc-800 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+            className="nodrag absolute -top-2 -right-2 p-0.5 rounded-full border border-nt-line bg-nt-raised text-nt-ink-2 hover:text-nt-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
           >
             {isManual ? <Sparkles size={10} /> : <Pencil size={10} />}
           </button>
@@ -210,7 +209,7 @@ function FloatingEdge({ id, source, target, sourceHandleId, markerEnd, style, se
               <button
                 title="Choice rules: when it can be taken, what it does"
                 onClick={(e) => e.stopPropagation()}
-                className="nodrag absolute -top-2 -left-2 p-0.5 rounded-full bg-zinc-800 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 transition-opacity"
+                className="nodrag absolute -top-2 -left-2 p-0.5 rounded-full border border-nt-line bg-nt-raised text-nt-ink-2 hover:text-nt-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 transition-opacity"
               >
                 <SlidersHorizontal size={10} />
               </button>
