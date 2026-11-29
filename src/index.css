@@ -38,8 +38,29 @@
   --nt-branch-7: 0.792 0 90;
 }
 
+/* Not found: a story path draws itself, and its last branch ends at a "?". */
+.nt-lost-line { stroke-dasharray: 220; stroke-dashoffset: 220; animation: nt-lost-draw 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.nt-lost-line[stroke-dasharray="5 6"] { stroke-dasharray: 5 6; stroke-dashoffset: 0; opacity: 0; animation: nt-lost-fade 0.5s ease-out forwards; }
+.nt-lost-node { opacity: 0; transform-box: fill-box; transform-origin: center; animation: nt-lost-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.nt-lost-end { animation: nt-lost-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards, nt-lost-wait 2.4s ease-in-out 1.9s infinite; }
+@keyframes nt-lost-draw { to { stroke-dashoffset: 0; } }
+@keyframes nt-lost-fade { to { opacity: 1; } }
+@keyframes nt-lost-pop { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }
+@keyframes nt-lost-wait { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+/* Play Mode: a scene's paragraphs fade in one after another (StoryNode sets --i). */
+.nt-reveal:not(.is-revealed) > * {
+  animation: nt-reveal-in 320ms ease-out both;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+@keyframes nt-reveal-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  /* Unless the author chose Full motion for this app. */
+  :root:not([data-motion="full"]) *, :root:not([data-motion="full"]) *::before, :root:not([data-motion="full"]) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
@@ -80,7 +101,7 @@
    neutral so text contrast never depends on the chosen colour. */
 .nt-node {
   --node-accent: oklch(var(--nt-accent));
-  border: 1px solid oklch(var(--nt-line));
+  border: 1px solid oklch(var(--nt-line) / 0.6);
   border-radius: 0.625rem;
   background: oklch(var(--nt-surface));
   color: oklch(var(--nt-ink-2));
@@ -255,3 +276,301 @@
 .nt-dialog::backdrop { background: oklch(0.1 0.005 55 / 0.7); }
 .nt-dialog[open] { animation: nt-dialog-in 180ms cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes nt-dialog-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+
+/* Tidy up preview: nodes glide to their new places. */
+
+
+/* Highlight path: what leads here is dashed, what follows is solid and heavier,
+   so the two don't rely on colour. Everything else fades but stays readable. */
+.react-flow__node.nt-dim,
+.react-flow__edge.nt-dim {
+  opacity: 0.35;
+}
+.react-flow__node.nt-before {
+  outline: 2px dashed oklch(var(--nt-accent));
+  outline-offset: 3px;
+}
+.react-flow__node.nt-after {
+  outline: 2px solid oklch(var(--nt-accent));
+  outline-offset: 3px;
+}
+.react-flow__edge.nt-before .react-flow__edge-path {
+  stroke-dasharray: 8 5;
+}
+.react-flow__edge.nt-after .react-flow__edge-path {
+  stroke-width: 3.5px !important;
+}
+
+/* ========== Canvas readability (components/nodes/CanvasReadability) ========== */
+
+/* At rest the story reads brighter than the bars around it: lifted cards with a
+   clearer edge. :where() keeps this below the selected, accent and target rules. */
+:where(.react-flow) .nt-node:where([data-variant="card"]) {
+  border-color: oklch(var(--nt-line-strong) / 0.6);
+  background: color-mix(in oklch, oklch(var(--nt-surface)) 55%, oklch(var(--nt-raised)));
+}
+
+/* Detail by zoom. The canvas carries data-zoom-level (full, mid, far) and
+   --nt-inv, about 1 / zoom. Further out, a node's .nt-lod lies over the card,
+   which stays in the layout unseen: a node's size is the same at every level.
+   A node being typed in keeps its full card. */
+.nt-lod { display: none; }
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .nt-lod-host:not(:focus-within) > .nt-lod {
+  display: flex;
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: inherit;
+  padding: 0 12px var(--nt-lod-foot, 0);
+  pointer-events: none;
+  container-type: size;
+}
+/* Unseen but still there: a double click on the text starts editing. */
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .nt-lod-host:not(:focus-within) > :not(.nt-lod, .react-flow__handle) {
+  opacity: 0 !important; /* over the annotation's inline opacity */
+}
+.nt-lod:has(.nt-lod-picture) { --nt-lod-foot: 8px; }
+/* Nothing unseen can be clicked by accident. */
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .nt-lod-host:not(:focus-within) > :not(.nt-lod, .react-flow__handle) :is(button, input, select, textarea) {
+  pointer-events: none;
+}
+.nt-lod-picture {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 10px 0 6px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+/* At least 13px on screen; a box too short for that gets smaller type, and
+   whatever still doesn't fit is cut at a whole line. */
+.nt-lod-title {
+  display: -webkit-box;
+  flex: none;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-height: 2.3em;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  color: oklch(var(--nt-ink));
+  /* At most 40% of the height, so two whole lines always fit. */
+  font-size: min(calc(13px * var(--nt-inv, 1)), 40cqh);
+  font-weight: 650;
+  line-height: 1.15;
+}
+.nt-node[data-variant="note"] .nt-lod-title { color: oklch(var(--nt-ink-2)); }
+.nt-lod-status {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0;
+  color: oklch(var(--nt-ink-3));
+  font-size: 11px;
+  zoom: var(--nt-inv, 1);
+}
+/* Boxes with room for one line only: one line, cut with an ellipsis. (A line
+   clamp in a box too short for its lines drops words without saying so.) */
+@container (max-height: 80px) {
+  .nt-lod-status { display: none; }
+  .nt-lod-title { display: block; max-height: none; white-space: nowrap; text-overflow: ellipsis; font-size: min(calc(13px * var(--nt-inv, 1)), 72cqh); }
+}
+@container (max-height: 170px) {
+  .react-flow[data-zoom-level="far"] .nt-lod-title { display: block; max-height: none; white-space: nowrap; text-overflow: ellipsis; font-size: min(calc(13px * var(--nt-inv, 1)), 72cqh); }
+}
+/* Far out: titles and lines only. */
+.react-flow[data-zoom-level="far"] :is(.nt-lod-picture, .nt-lod-status) { display: none; }
+
+/* Connection labels and portal chips are too small to read from here. */
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) :is(.nt-edge-label, .nt-portal-chips):not(:focus-within) {
+  visibility: hidden;
+}
+
+/* Lines, card edges and selection keep their weight on screen. Outlines take
+   no room, unlike borders. */
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .react-flow__edge-path {
+  stroke-width: calc(1.4px * var(--nt-inv)) !important;
+}
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .react-flow__edge.nt-after .react-flow__edge-path {
+  stroke-width: calc(2.6px * var(--nt-inv)) !important;
+}
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .react-flow__edge.nt-before .react-flow__edge-path {
+  stroke-dasharray: calc(6px * var(--nt-inv)) calc(4px * var(--nt-inv));
+}
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .react-flow__node:is(.nt-before, .nt-after) {
+  outline-width: calc(2px * var(--nt-inv));
+}
+.react-flow[data-zoom-level="far"] .nt-node {
+  outline: calc(0.75px * var(--nt-inv)) solid oklch(var(--nt-line-strong) / 0.7);
+}
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .nt-node[data-selected="true"] {
+  outline: calc(2px * var(--nt-inv)) solid var(--node-accent);
+}
+/* A section's title hangs above its frame, so scaling it moves nothing. */
+.react-flow:is([data-zoom-level="mid"], [data-zoom-level="far"]) .nt-section-title {
+  max-width: calc(100% / (var(--nt-inv) * 0.82));
+  transform: scale(calc(var(--nt-inv) * 0.82));
+  transform-origin: left bottom;
+}
+/* ========== end of canvas readability ========== */
+
+/* ---- Motion ("story threads"). <html data-motion> is full, calm or off.
+   Things grow out of what opened them. Only opacity, scale and translate move,
+   so nothing here fights the transforms that place menus and nodes. ---- */
+@keyframes nt-grow-in { from { opacity: 0; scale: 0.9; } }
+@keyframes nt-grow-out { to { opacity: 0; scale: 0.94; } }
+@keyframes nt-fade-in { from { opacity: 0; } }
+@keyframes nt-fade-out { to { opacity: 0; } }
+@keyframes nt-panel-in { from { opacity: 0; translate: -18px 0; } }
+@keyframes nt-panel-out { to { opacity: 0; translate: -14px 0; } }
+@keyframes nt-sheet-in { from { opacity: 0; translate: 0 22px; } }
+@keyframes nt-sheet-out { to { opacity: 0; translate: 0 18px; } }
+
+/* Menus and popovers grow from the button that opened them, and go back. */
+[data-radix-popper-content-wrapper] > * { transform-origin: var(--radix-popper-transform-origin); }
+[data-motion="full"] [data-radix-popper-content-wrapper] > :is([data-state="open"], [data-state="delayed-open"]) { animation: nt-grow-in 170ms cubic-bezier(0.2, 1.15, 0.35, 1) backwards; }
+[data-motion="full"] [data-radix-popper-content-wrapper] > [data-state="closed"] { animation: nt-grow-out 110ms ease-in forwards; }
+[data-motion="calm"] [data-radix-popper-content-wrapper] > :is([data-state="open"], [data-state="delayed-open"]) { animation: nt-fade-in 110ms ease-out backwards; }
+[data-motion="calm"] [data-radix-popper-content-wrapper] > [data-state="closed"] { animation: nt-fade-out 90ms ease-in forwards; }
+
+[data-motion="full"] [data-side-panel] { animation: nt-panel-in 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+[data-motion="full"] [data-side-panel][data-sheet] { animation-name: nt-sheet-in; }
+[data-motion="full"] [data-side-panel][data-closing] { animation: nt-panel-out 150ms ease-in forwards; }
+[data-motion="full"] [data-side-panel][data-sheet][data-closing] { animation-name: nt-sheet-out; }
+[data-motion="calm"] [data-side-panel] { animation: nt-fade-in 120ms ease-out backwards; }
+[data-motion="calm"] [data-side-panel][data-closing] { animation: nt-fade-out 120ms ease-in forwards; }
+
+/* Dialogs settle in (above) and out. */
+[data-motion="calm"] .nt-dialog[open] { animation: nt-fade-in 120ms ease-out; }
+[data-motion="off"] .nt-dialog[open] { animation: none; }
+:is([data-motion="full"], [data-motion="calm"]) .nt-dialog {
+  transition: opacity 130ms ease-in, translate 130ms ease-in, display 130ms allow-discrete, overlay 130ms allow-discrete;
+}
+:is([data-motion="full"], [data-motion="calm"]) .nt-dialog:not([open]) { opacity: 0; }
+[data-motion="full"] .nt-dialog:not([open]) { translate: 0 5px; }
+
+/* Canvas effects (src/motion/animate.ts). */
+.nt-flash {
+  position: absolute;
+  inset: -4px;
+  z-index: 50;
+  border: 2px solid oklch(var(--nt-accent));
+  border-radius: 12px;
+  box-shadow: 0 0 14px oklch(var(--nt-accent) / 0.55);
+  pointer-events: none;
+}
+.nt-pulse {
+  fill: none;
+  stroke: oklch(var(--nt-accent));
+  stroke-width: 3.5px;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+/* The bar swells toward the pointer: contents only, so buttons stay put. */
+[data-motion="full"] [data-dock-group] button:not(:disabled) > * { scale: var(--nt-mag, 1); transition: scale 90ms ease-out; }
+[data-motion="full"] [data-dock-group] button:focus-visible > * { scale: 1.06; }
+
+/* Opening and closing a story (src/motion/travel.ts). */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 240ms; }
+::view-transition-group(nt-story) { animation-duration: 480ms; animation-timing-function: cubic-bezier(0.65, 0, 0.2, 1); }
+::view-transition-old(nt-story), ::view-transition-new(nt-story) { height: 100%; width: 100%; object-fit: cover; }
+html[data-motion="calm"]::view-transition-old(root), html[data-motion="calm"]::view-transition-new(root) { animation-duration: 130ms; }
+/* Play: the scene's title is uncovered left to right, with a thread under it.
+   The text itself is never held back by this. */
+@keyframes nt-title-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes nt-thread-under { from { scale: 0 1; } to { scale: 1 1; } }
+[data-motion="full"] .nt-scene-title { position: relative; animation: nt-title-in 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+[data-motion="calm"] .nt-scene-title { animation: nt-fade-in 140ms ease-out backwards; }
+.nt-lead { background: oklch(0.22 0.02 50 / 0.95); }
+
+/* The board map's cards arrive in order. */
+[data-motion="full"] [data-map-board] { animation: nt-grow-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+[data-motion="full"] [data-map-board]:nth-of-type(2) { animation-delay: 60ms; }
+[data-motion="full"] [data-map-board]:nth-of-type(3) { animation-delay: 120ms; }
+[data-motion="full"] [data-map-board]:nth-of-type(n + 4) { animation-delay: 180ms; }
+/* Portal tags grow out of their node. */
+[data-motion="full"] [data-portal] { animation: nt-grow-in 240ms cubic-bezier(0.2, 1.15, 0.35, 1) backwards; }
+
+/* Connections. While a line draws itself its arrowhead waits at the far end. */
+.react-flow__edge-path[data-anim="draw"] ~ .nt-arrow { opacity: 0; }
+.nt-arrow { transition: opacity 0.15s ease; pointer-events: none; }
+.react-flow:is([data-zoom-level="far"]) .nt-arrow { opacity: 0.8; }
+/* The loose line's dashes flow toward where it's going. */
+@keyframes nt-flow { to { stroke-dashoffset: -24; } }
+[data-motion="full"] .nt-connection-flow { animation: nt-flow 0.7s linear infinite; }
+/* The node you're about to connect to leans in. */
+.nt-node[data-target="true"] { transition: box-shadow 0.18s ease, border-color 0.18s ease; }
+
+/* ---- Dashboard ---- */
+@keyframes nt-settle { from { opacity: 0; translate: 0 10px; } }
+[data-motion="full"] .nt-card { animation: nt-settle 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; transition: translate 140ms ease-out, scale 90ms ease-out; }
+[data-motion="calm"] .nt-card { animation: nt-fade-in 140ms ease-out backwards; }
+.nt-card:nth-child(2) { animation-delay: 30ms !important; }
+.nt-card:nth-child(3) { animation-delay: 60ms !important; }
+.nt-card:nth-child(4) { animation-delay: 90ms !important; }
+.nt-card:nth-child(5) { animation-delay: 120ms !important; }
+.nt-card:nth-child(6) { animation-delay: 150ms !important; }
+.nt-card:nth-child(7) { animation-delay: 180ms !important; }
+.nt-card:nth-child(n + 8) { animation-delay: 210ms !important; }
+[data-motion="full"] .nt-card:not(.nt-card-row):hover { translate: 0 -2px; }
+[data-motion="full"] .nt-card:active { scale: 0.99; }
+[data-motion="full"] [data-banner] { animation: nt-settle 200ms ease-out backwards; }
+[data-motion="calm"] [data-banner] { animation: nt-fade-in 140ms ease-out backwards; }
+:is([data-motion="full"], [data-motion="calm"]) [data-banner][data-closing] { animation: nt-fade-out 140ms ease-in forwards; }
+
+/* ---- Play mode: motion supports reading and never holds it back. ---- */
+@keyframes nt-from-right { from { opacity: 0; translate: 28px 0; } }
+@keyframes nt-to-right { to { opacity: 0; translate: 22px 0; } }
+[data-motion="full"] [data-play-panel] { animation: nt-from-right 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+[data-motion="full"] [data-leaving] [data-play-panel] { animation: nt-to-right 150ms ease-in forwards; }
+[data-motion="calm"] [data-play-panel] { animation: nt-fade-in 120ms ease-out backwards; }
+[data-motion="calm"] [data-leaving] [data-play-panel] { animation: nt-fade-out 120ms ease-in forwards; }
+[data-motion="full"] [data-toast] { animation: nt-settle 180ms ease-out backwards; }
+[data-motion="calm"] [data-toast] { animation: nt-fade-in 140ms ease-out backwards; }
+@keyframes nt-lift-away { to { opacity: 0; translate: 0 -6px; } }
+:is([data-motion="full"], [data-motion="calm"]) [data-toast][data-closing] { animation: nt-lift-away 150ms ease-in forwards; }
+@keyframes nt-last-call { 50% { opacity: 0.35; } }
+[data-motion="full"] .nt-last-seconds { animation: nt-last-call 600ms ease-in-out 1; }
+/* The ending is the one place with a soft bounce. */
+@keyframes nt-ending { from { opacity: 0; translate: 0 14px; scale: 0.97; } }
+[data-motion="full"] [data-ending] { animation: nt-ending 420ms cubic-bezier(0.25, 1.35, 0.45, 1) 120ms backwards; }
+[data-motion="full"] [data-endings-found] { animation: nt-grow-in 320ms cubic-bezier(0.22, 1, 0.36, 1) 420ms backwards; }
+[data-motion="calm"] [data-ending] { animation: nt-fade-in 160ms ease-out backwards; }
+[data-motion="full"] .nt-ask { animation: nt-settle 220ms ease-out backwards; }
+[data-motion="calm"] .nt-ask { animation: nt-fade-in 140ms ease-out backwards; }
+@keyframes nt-media-in { from { opacity: 0; scale: 1.02; } }
+[data-motion="full"] .nt-media { animation: nt-media-in 420ms ease-out backwards; }
+[data-motion="calm"] .nt-media { animation: nt-fade-in 220ms ease-out backwards; }
+
+/* ---- Story views and sharing: rows arrive in order. ---- */
+[data-motion="full"] .nt-rows > tr, [data-motion="full"] [data-peer] { animation: nt-settle 220ms ease-out backwards; }
+[data-motion="calm"] .nt-rows > tr, [data-motion="calm"] [data-peer] { animation: nt-fade-in 120ms ease-out backwards; }
+.nt-rows > tr:nth-child(2) { animation-delay: 25ms !important; }
+.nt-rows > tr:nth-child(3) { animation-delay: 50ms !important; }
+.nt-rows > tr:nth-child(4) { animation-delay: 75ms !important; }
+.nt-rows > tr:nth-child(5) { animation-delay: 100ms !important; }
+.nt-rows > tr:nth-child(6) { animation-delay: 125ms !important; }
+.nt-rows > tr:nth-child(7) { animation-delay: 150ms !important; }
+.nt-rows > tr:nth-child(n + 8) { animation-delay: 175ms !important; }
+
+/* First paint: the toolbar and headings settle in. */
+[data-motion="full"] .nt-arrive { animation: nt-settle 190ms ease-out backwards; }
+[data-motion="calm"] .nt-arrive { animation: nt-fade-in 140ms ease-out backwards; }
+/* Stories below the fold wait, then rise once (useScrollReveal). */
+.nt-card[data-below] { opacity: 0; animation: none !important; }
+@keyframes nt-reveal-up { from { opacity: 0; translate: 0 7px; } }
+[data-motion="full"] .nt-card[data-revealed] { animation: nt-reveal-up 200ms ease-out backwards; animation-delay: 0ms !important; }
+[data-motion="calm"] .nt-card[data-revealed] { animation: nt-fade-in 140ms ease-out backwards; animation-delay: 0ms !important; }
+/* Sharing: the panel, recent changes, and a finished transfer. */
+[data-motion="full"] [data-share-panel] { animation: nt-from-right 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+[data-motion="calm"] [data-share-panel] { animation: nt-fade-in 120ms ease-out backwards; }
+[data-motion="full"] [data-activity] li { animation: nt-settle 200ms ease-out backwards; }
+[data-activity] li:nth-child(2) { animation-delay: 28ms !important; }
+[data-activity] li:nth-child(3) { animation-delay: 56ms !important; }
+[data-activity] li:nth-child(4) { animation-delay: 84ms !important; }
+[data-activity] li:nth-child(5) { animation-delay: 112ms !important; }
+[data-activity] li:nth-child(n + 6) { animation-delay: 140ms !important; }
+[data-motion="full"] .nt-done { animation: nt-grow-in 280ms cubic-bezier(0.2, 1.4, 0.35, 1) backwards; }

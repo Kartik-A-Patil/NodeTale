@@ -1,7 +1,8 @@
 import React from 'react';
-import { useReactFlow } from 'reactflow';
+import { usePortalContext } from '../../editor/portalStore';
 import { AlertCircle, AlertTriangle } from 'lucide-react';
 import { Diagnostic } from '../../core/validation/types';
+import { PanelBar, PanelEmpty } from '../ui/panel';
 
 interface ProblemsListProps {
   // Computed once by the parent (SidebarLeft, already scoped to the active
@@ -11,41 +12,34 @@ interface ProblemsListProps {
 }
 
 export const ProblemsList: React.FC<ProblemsListProps> = ({ diagnostics }) => {
-  const { setNodes, fitView } = useReactFlow();
+  const portals = usePortalContext();
+  // The editor's own "go there", which switches boards when needed.
+  const focusNode = (nodeId?: string) => { if (nodeId) portals?.actions.go(nodeId); };
 
-  const focusNode = (nodeId?: string) => {
-    if (!nodeId) return;
-    setNodes((nds) => nds.map((n) => ({ ...n, selected: n.id === nodeId })));
-    fitView({ nodes: [{ id: nodeId }], duration: 450, padding: 0.6, maxZoom: 1.4 });
-  };
-
-  if (diagnostics.length === 0) {
-    return (
-      <div className="px-3 py-8 text-center text-zinc-600 text-xs">
-        No problems found on this board.
-      </div>
-    );
-  }
+  if (diagnostics.length === 0) return <PanelEmpty>No problems found.</PanelEmpty>;
 
   return (
-    <div className="space-y-1">
-      <div className="px-2 py-2 text-[10px] font-bold text-zinc-500 uppercase tracking-wider mt-2">
-        Problems ({diagnostics.length})
+    <>
+      <PanelBar caption={`${diagnostics.length} ${diagnostics.length === 1 ? 'problem' : 'problems'} to look at`} />
+      <div className="space-y-1 p-2">
+        {diagnostics.map((d, i) => (
+          <button
+            type="button"
+            key={`${d.code}-${d.nodeId}-${i}`}
+            data-problem={d.code}
+            data-node={d.nodeId}
+            onClick={() => focusNode(d.nodeId)}
+            className="flex w-full items-start gap-2 rounded-md p-2 text-left text-sm text-nt-ink-2 transition-colors hover:bg-nt-raised hover:text-nt-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus"
+          >
+            {d.severity === 'error' ? (
+              <AlertCircle size={16} className="mt-0.5 shrink-0 text-nt-danger" aria-label="Error" />
+            ) : (
+              <AlertTriangle size={16} className="mt-0.5 shrink-0 text-nt-accent" aria-label="Warning" />
+            )}
+            <span className="min-w-0 break-words leading-snug">{d.message}</span>
+          </button>
+        ))}
       </div>
-      {diagnostics.map((d, i) => (
-        <div
-          key={`${d.code}-${d.nodeId}-${i}`}
-          onClick={() => focusNode(d.nodeId)}
-          className="group flex items-start gap-2 px-3 py-2 rounded-md cursor-pointer text-xs text-zinc-400 hover:bg-zinc-800/30 hover:text-zinc-300 transition-all"
-        >
-          {d.severity === 'error' ? (
-            <AlertCircle size={14} className="text-red-500 shrink-0 mt-0.5" />
-          ) : (
-            <AlertTriangle size={14} className="text-amber-500 shrink-0 mt-0.5" />
-          )}
-          <span className="leading-snug">{d.message}</span>
-        </div>
-      ))}
-    </div>
+    </>
   );
 };

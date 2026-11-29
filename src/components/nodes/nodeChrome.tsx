@@ -1,9 +1,12 @@
+import PortalChips from './PortalChips';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Handle, NodeResizeControl, Position, useReactFlow, useStore } from 'reactflow';
 import type { LucideIcon } from 'lucide-react';
 import { AlertCircle, EyeOff, Flag, FlagTriangleRight, OctagonX } from 'lucide-react';
 import type { NodeStatus } from '../../core/graph/nodeStatus';
+import { useEditor } from '../../editor/EditorContext';
+import { editingNode } from '../../editor/editingNode';
 
 // Shared pieces every canvas node is built from, so the node types differ only
 // in their body. Colours come from the theme tokens; a node's own colour is
@@ -36,15 +39,17 @@ interface NodeFrameProps {
   /** 'note' is the dashed, see-through card for comments. */
   variant?: 'card' | 'note';
   className?: string;
+  /** A scene: its portals get a choice rules button. */
+  rules?: boolean;
   children: ReactNode;
 }
 
 /** Card with the selection ring, colour accent and whole-node drop target for connections. */
-export function NodeFrame({ id, selected, color, connectable = true, variant = 'card', className = '', children }: NodeFrameProps) {
+export function NodeFrame({ id, selected, color, connectable = true, variant = 'card', className = '', rules = false, children }: NodeFrameProps) {
   const isTarget = useIsConnectTarget(id) && connectable;
   return (
     <div
-      className={`nt-node relative flex ${className}`}
+      className={`nt-node nt-lod-host relative flex ${className}`}
       data-selected={selected}
       data-target={isTarget}
       data-accent={!!accentOf(color)}
@@ -59,6 +64,8 @@ export function NodeFrame({ id, selected, color, connectable = true, variant = '
         style={{ pointerEvents: isTarget ? 'all' : 'none' }}
       />}
       {children}
+      {/* Only a scene's connections are choices, with rules of their own. */}
+      <PortalChips nodeId={id} rules={rules} />
     </div>
   );
 }
@@ -73,7 +80,7 @@ interface NodeHeaderProps {
 /** Icon, title, status, then borderless actions on the right. */
 export function NodeHeader({ icon: Icon, title, status, children }: NodeHeaderProps) {
   return (
-    <div className="flex h-10 shrink-0 items-center gap-2 border-b border-nt-line/70 pl-3 pr-1.5">
+    <div className="flex h-9 shrink-0 items-center gap-2 border-b border-nt-line/40 pl-2.5 pr-1">
       <Icon size={14} className="nt-node-icon shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">{title}</div>
       {status}
@@ -115,8 +122,15 @@ interface EditableTitleProps {
 
 /** Double-click to rename; Enter or blur finishes. */
 export function EditableTitle({ nodeId, value, placeholder, onChange, className = 'text-sm font-semibold text-nt-ink' }: EditableTitleProps) {
+  const { readOnly } = useEditor();
   const [editing, setEditing] = useState(false);
-  useNodeEditRequest(nodeId, 'title', () => setEditing(true));
+  useNodeEditRequest(nodeId, 'title', () => { if (!readOnly) setEditing(true); });
+  // While renaming, live changes to this node wait.
+  useEffect(() => {
+    if (!editing || !nodeId) return;
+    editingNode.start(nodeId);
+    return () => editingNode.stop(nodeId);
+  }, [editing, nodeId]);
   if (editing) {
     return (
       <input
@@ -135,7 +149,7 @@ export function EditableTitle({ nodeId, value, placeholder, onChange, className 
     );
   }
   return (
-    <div className={`cursor-text truncate ${className}`} title="Double click to rename" onDoubleClick={() => setEditing(true)}>
+    <div className={`${readOnly ? '' : 'cursor-text'} truncate ${className}`} title={readOnly ? undefined : 'Double click to rename'} onDoubleClick={() => { if (!readOnly) setEditing(true); }}>
       {value || <span className="text-nt-ink-3">{placeholder}</span>}
     </div>
   );
@@ -153,7 +167,7 @@ const STATUS: Record<NodeStatus | 'error', { label: string; icon: LucideIcon; cl
 export function StatusBadge({ status, label, hint }: { status: NodeStatus | 'error'; label?: string; hint?: string }) {
   const { icon: Icon, className, ...meta } = STATUS[status];
   return (
-    <span title={hint ?? meta.hint} className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium leading-none ${className}`}>
+    <span title={hint ?? meta.hint} className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none ${className}`}>
       <Icon size={10} aria-hidden /> {label ?? meta.label}
     </span>
   );

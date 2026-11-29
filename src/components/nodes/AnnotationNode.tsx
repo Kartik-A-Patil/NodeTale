@@ -2,6 +2,7 @@ import { memo, useState } from "react";
 import { NodeProps } from "reactflow";
 import { useEditor } from "../../editor/EditorContext";
 import { AnnotationNodeData } from "../../models/story";
+import { ZoomedOut } from "./ZoomedOut";
 import { nodePropsEqual } from "./nodePropsEqual";
 import { EditableTitle } from "./nodeChrome";
 
@@ -48,7 +49,7 @@ const AnnotationNode = ({ id, data,selected }: NodeProps<AnnotationNodeData>) =>
 
   return (
     <div
-      className={`group relative flex max-w-[250px] select-none flex-col rounded-lg p-3 outline-offset-2 transition-[outline-color] duration-150 ${selected ? "outline-dashed outline-1 outline-nt-accent" : "outline-none"}`}
+      className={`nt-lod-host group relative flex max-w-[250px] select-none flex-col rounded-lg p-3 outline-offset-2 transition-[outline-color] duration-150 ${selected ? "outline-dashed outline-1 outline-nt-accent" : "outline-none"}`}
       style={{ color: color }}
     >
       <div className="mb-1">
@@ -79,6 +80,8 @@ const AnnotationNode = ({ id, data,selected }: NodeProps<AnnotationNodeData>) =>
           {data.content || "Double click to edit..."}
         </div>
       )}
+
+      <ZoomedOut title={data.label || data.content || "Annotation"} />
 
       {/* Arrow */}
       <div

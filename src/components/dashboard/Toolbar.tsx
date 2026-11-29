@@ -18,16 +18,17 @@ interface ToolbarProps {
   onImport: (file: File) => void;
   onNewBlank: () => void;
   onNewExample: () => void;
+  onOpenLink: () => void;
   exampleBusy: boolean;
 }
 
 export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolbar(
-  { query, onQuery, sort, onSort, view, onView, showCollectionControls, onImport, onNewBlank, onNewExample, exampleBusy },
+  { query, onQuery, sort, onSort, view, onView, showCollectionControls, onImport, onNewBlank, onNewExample, exampleBusy, onOpenLink },
   searchRef
 ) {
   const importRef = useRef<HTMLInputElement>(null);
   return (
-    <header className="sticky top-0 z-20 border-b border-nt-line bg-nt-bg/95">
+    <header className="nt-arrive sticky top-0 z-20 border-b border-nt-line bg-nt-bg/95">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3.5 sm:flex-nowrap sm:px-6">
         <div className="mr-auto flex items-center gap-2.5">
           <img src={nodetaleLogo} alt="" className="h-7 w-auto" />
@@ -110,6 +111,10 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
               <DropdownMenuItem className="flex-col items-start whitespace-normal px-3 py-2 focus:bg-nt-raised" disabled={exampleBusy} onSelect={onNewExample}>
                 <span className="block text-sm text-nt-ink">{exampleBusy ? 'Adding example…' : 'Example story'}</span>
                 <span className="block text-xs text-nt-ink-3">A short mystery with branches and media</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem className="flex-col items-start whitespace-normal px-3 py-2 focus:bg-nt-raised" onSelect={onOpenLink}>
+                <span className="block text-sm text-nt-ink">Open a share link…</span>
+                <span className="block text-xs text-nt-ink-3">Receive a story someone is sharing</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

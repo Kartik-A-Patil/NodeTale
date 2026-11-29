@@ -28,6 +28,13 @@ class Parser {
     return this.advance();
   }
 
+  expectEnd() {
+    this.skipStatementEnds();
+    if (!this.at('EOF')) {
+      throw new ExpressionSyntaxError(`Unexpected '${this.peek().value}' at position ${this.peek().pos}`);
+    }
+  }
+
   private skipStatementEnds() {
     while (this.at('STATEMENT_END')) this.advance();
   }
@@ -38,11 +45,57 @@ class Parser {
     const statements: Stmt[] = [];
     this.skipStatementEnds();
     while (!this.at('EOF')) {
-      statements.push(this.parseStatement());
-      if (!this.at('EOF')) this.expectStatementEnd();
+      const stmt = this.parseStatement();
+      statements.push(stmt);
+      if (stmt.kind !== 'if' && !this.at('EOF')) this.expectStatementEnd();
       this.skipStatementEnds();
     }
     return statements;
+  }
+
+  private isWord(word: string, offset = 0): boolean {
+    const t = this.peek(offset);
+    return t.type === 'IDENT' && t.value === word;
+  }
+
+  // if (test) { ... } else if (test) { ... } else { ... }
+  private parseIf(): Stmt {
+    this.advance();
+    this.expect('LPAREN');
+    const test = this.parseExpression();
+    this.expect('RPAREN');
+    const then = this.parseBlock('if (...)');
+    const beforeElse = this.pos;
+    this.skipStatementEnds();
+    if (this.isWord('else')) {
+      this.advance();
+      if (this.isWord('if')) {
+        const pos = this.peek().pos;
+        return { kind: 'if', test, then, otherwise: [{ ...this.parseIf(), pos }] };
+      }
+      return { kind: 'if', test, then, otherwise: this.parseBlock('else') };
+    }
+    this.pos = beforeElse;
+    return { kind: 'if', test, then };
+  }
+
+  private parseBlock(after: string): Stmt[] {
+    this.skipStatementEnds();
+    if (!this.at('LBRACE')) {
+      throw new ExpressionSyntaxError(`Expected '{' after ${after} at position ${this.peek().pos}`);
+    }
+    this.advance();
+    const body: Stmt[] = [];
+    this.skipStatementEnds();
+    while (!this.at('RBRACE')) {
+      if (this.at('EOF')) throw new ExpressionSyntaxError(`Missing '}' to close ${after}`);
+      const stmt = this.parseStatement();
+      body.push(stmt);
+      if (stmt.kind !== 'if' && !this.at('RBRACE')) this.expectStatementEnd();
+      this.skipStatementEnds();
+    }
+    this.advance();
+    return body;
   }
 
   private expectStatementEnd() {
@@ -58,6 +111,12 @@ class Parser {
   };
 
   private parseStatement(): Stmt {
+    const pos = this.peek().pos;
+    return { ...this.parseStatementAt(), pos };
+  }
+
+  private parseStatementAt(): Stmt {
+    if (this.isWord('if') && this.peek(1).type === 'LPAREN') return this.parseIf();
     if (this.at('IDENT')) {
       const op = Parser.ASSIGN_OPS[this.peek(1).type];
       if (op) {
@@ -73,7 +132,12 @@ class Parser {
   // --- Expressions (shared by conditions and scripts) ---
 
   parseExpression(): Expr {
-    return this.parseOr();
+    const test = this.parseOr();
+    if (!this.at('QUESTION')) return test;
+    this.advance();
+    const then = this.parseExpression();
+    this.expect('COLON');
+    return { kind: 'ternary', test, then, otherwise: this.parseExpression() };
   }
 
   private parseOr(): Expr {
@@ -124,8 +188,9 @@ class Parser {
 
   private parseMultiplicative(): Expr {
     let left = this.parseUnary();
-    while (this.at('STAR') || this.at('SLASH')) {
-      const op = this.advance().type === 'STAR' ? '*' : '/';
+    while (this.at('STAR') || this.at('SLASH') || this.at('PERCENT')) {
+      const tok = this.advance().type;
+      const op = tok === 'STAR' ? '*' : tok === 'SLASH' ? '/' : '%';
       left = { kind: 'binary', op, left, right: this.parseUnary() };
     }
     return left;
@@ -144,6 +209,24 @@ class Parser {
   }
 
   private parseCallOrPrimary(): Expr {
+    let expr = this.parseCall();
+    // Postfix access: stats.hp, items[0], stats["hp"]
+    for (;;) {
+      if (this.at('DOT')) {
+        this.advance();
+        expr = { kind: 'member', object: expr, property: this.expect('IDENT').value };
+      } else if (this.at('LBRACKET')) {
+        this.advance();
+        const index = this.parseExpression();
+        this.expect('RBRACKET');
+        expr = { kind: 'index', object: expr, index };
+      } else {
+        return expr;
+      }
+    }
+  }
+
+  private parseCall(): Expr {
     const primary = this.parsePrimary();
     if (primary.kind === 'identifier' && this.at('LPAREN')) {
       this.advance();
@@ -242,14 +325,36 @@ class Parser {
   }
 }
 
+// The same few scripts and conditions are parsed over and over (every
+// simulator visit, validation pass and text render), and the trees are never
+// mutated, so each source text is parsed once. Failures aren't cached: they
+// throw again, with the same message.
+// ponytail: cleared wholesale when full; an LRU only if huge stories thrash it.
+const CACHE_LIMIT = 2000;
+const exprCache = new Map<string, Expr>();
+const scriptCache = new Map<string, Stmt[]>();
+const cached = <T,>(cache: Map<string, T>, source: string, parse: () => T): T => {
+  let hit = cache.get(source);
+  if (hit === undefined) {
+    hit = parse();
+    if (cache.size >= CACHE_LIMIT) cache.clear();
+    cache.set(source, hit);
+  }
+  return hit;
+};
+
 export function parseExpression(source: string): Expr {
-  const parser = new Parser(tokenize(source));
-  const expr = parser.parseExpression();
-  return expr;
+  return cached(exprCache, source, () => {
+    const parser = new Parser(tokenize(source));
+    const expr = parser.parseExpression();
+    // A condition is one expression: `gold > 5 junk` is an error, not `gold > 5`.
+    parser.expectEnd();
+    return expr;
+  });
 }
 
 export function parseScript(source: string): Stmt[] {
-  return new Parser(tokenize(source)).parseProgram();
+  return cached(scriptCache, source, () => new Parser(tokenize(source)).parseProgram());
 }
 
 export { ExpressionSyntaxError } from './tokenizer';

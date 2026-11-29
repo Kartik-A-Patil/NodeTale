@@ -6,11 +6,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
+import { MenuSub } from './ui/menu';
 import { dropdownDanger, dropdownItem, dropdownLabel, dropdownPanel } from './editor/editorStyles';
 import { ShortcutKbd } from './ui/kbd';
 import type { ShortcutKeys } from '../editor/shortcuts/types';
@@ -20,6 +18,8 @@ export type ContextMenuAction = {
   type?: 'action';
   label: string;
   onClick?: () => void;
+  /** A hook for tests. */
+  dataAction?: string;
   danger?: boolean;
   icon?: React.ReactNode;
   color?: string;
@@ -47,7 +47,6 @@ interface ContextMenuProps {
   onClose: () => void;
 }
 
-const itemClass = `gap-2 rounded-md ${dropdownItem}`;
 const swatchClass = 'h-5 w-5 shrink-0 cursor-pointer rounded-full border border-white/10 p-0 outline-none transition-transform hover:scale-110 focus:scale-110 focus-visible:ring-2 focus-visible:ring-nt-focus data-[current=true]:ring-2 data-[current=true]:ring-nt-ink data-[current=true]:ring-offset-2 data-[current=true]:ring-offset-nt-surface';
 
 const keepOpen = (preventClose: boolean | undefined) => (event: Event) => {
@@ -58,7 +57,7 @@ function ColorRow({ option }: { option: Extract<ContextMenuOption, { type: 'colo
   const inputRef = useRef<HTMLInputElement>(null);
   const current = option.color?.toLowerCase();
   return (
-    <div className="grid grid-cols-6 justify-items-center gap-y-1.5 px-2 py-1.5" role="group" aria-label="Colour">
+    <div className="grid grid-cols-6 justify-items-center gap-y-2 p-2" role="group" aria-label="Colour">
       {option.onClear && (
         <DropdownMenuItem
           aria-label="No colour"
@@ -104,8 +103,10 @@ function ColorRow({ option }: { option: Extract<ContextMenuOption, { type: 'colo
 
 const ActionItem = ({ action }: { action: ContextMenuAction }) => (
   <DropdownMenuItem
+    data-danger={action.danger || undefined}
+    data-action={action.dataAction}
     disabled={action.disabled}
-    className={`${itemClass} ${action.danger ? dropdownDanger : ''}`}
+    className={action.danger ? dropdownDanger : dropdownItem}
     onSelect={(event) => { keepOpen(action.preventClose)(event); action.onClick?.(); }}
   >
     {action.icon}
@@ -122,11 +123,12 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, options, onClose }) => 
       <button aria-hidden tabIndex={-1} className="pointer-events-none fixed h-px w-px opacity-0" style={{ left: x, top: y }} />
     </DropdownMenuTrigger>
     <DropdownMenuContent
+      data-context-menu
       align="start"
       side="bottom"
       sideOffset={0}
       collisionPadding={8}
-      className={`z-50 w-60 rounded-lg ${dropdownPanel}`}
+      className={`z-50 w-60 ${dropdownPanel}`}
       onContextMenu={(event) => event.preventDefault()}
     >
       {options.map((option, index) => {
@@ -139,13 +141,13 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, options, onClose }) => 
             return <ColorRow key={index} option={option} />;
           case 'icon-row':
             return (
-              <div key={index} className="flex items-center gap-0.5 px-1 py-0.5">
+              <div key={index} className="flex items-center gap-1 p-1">
                 {option.items.map((item) => (
                   <DropdownMenuItem
                     key={item.label}
                     aria-label={item.label}
                     title={item.shortcut ? `${item.label} (${formatShortcut(item.shortcut)})` : item.label}
-                    className={`h-8 flex-1 justify-center rounded-md p-0 ${dropdownItem} ${item.active ? 'bg-nt-raised text-nt-ink' : ''}`}
+                    className={`${dropdownItem} h-8 flex-1 justify-center p-0 ${item.active ? 'bg-nt-raised text-nt-ink' : ''}`}
                     onSelect={(event) => { keepOpen(item.preventClose)(event); item.onClick(); }}
                   >
                     {item.icon}
@@ -155,15 +157,9 @@ const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, options, onClose }) => 
             );
           case 'submenu':
             return (
-              <DropdownMenuSub key={index}>
-                <DropdownMenuSubTrigger className={`${itemClass} data-[state=open]:bg-nt-raised data-[state=open]:text-nt-ink`}>
-                  {option.icon}
-                  <span className="flex-1">{option.label}</span>
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent className={`w-64 rounded-lg ${dropdownPanel}`}>
-                  {option.submenu.map((action, actionIndex) => <ActionItem key={actionIndex} action={action} />)}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
+              <MenuSub key={index} label={option.label} icon={option.icon} className="w-64">
+                {option.submenu.map((action, actionIndex) => <ActionItem key={actionIndex} action={action} />)}
+              </MenuSub>
             );
           default:
             return <ActionItem key={index} action={option} />;

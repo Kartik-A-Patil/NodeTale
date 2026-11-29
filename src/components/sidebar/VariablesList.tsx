@@ -1,248 +1,271 @@
-import React, { useState } from 'react';
-import { Project, Variable, VariableType, ArrayValue, ObjectValue } from '../../models/story';
-import { Check, ChevronDown, Pencil, Plus, X } from 'lucide-react';
-import { VARIABLE_TYPES, variableTypeInfo } from '../variableTypes';
+import React, { useId, useMemo, useRef, useState } from 'react';
+import { Edge } from 'reactflow';
+import { Plus, Search, Undo2, X } from 'lucide-react';
+import { Project, StoryEdge, StoryNode, Variable, VariableType } from '../../models/story';
+import { CanvasNode, toStoryEdge, toStoryNode } from '../../adapters/reactFlow';
+import { Command, CommandContext } from '../../editor/commands/types';
+import { defaultValue, freshName, wouldClear } from '../../core/variables/collections';
+import { NameProblem, findUses, isNameShared, nameProblem } from '../../core/variables/projectRefs';
+import { renameVariableCommand } from '../../core/variables/renameCommand';
+import { createId } from '../../utils/id';
+import { variableTypeInfo } from '../variableTypes';
 import { ArrayObjectEditorModal } from '../modals/ArrayObjectEditorModal';
 import { Dialog } from '../ui/NativeDialog';
-import { Switch } from '../ui/switch';
-import { buttonGhostIcon, buttonPrimary, buttonSecondary } from '../ui/styles';
-import { dropdownItem, dropdownPanel } from '../editor/editorStyles';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { buttonDanger, buttonPrimary, buttonSecondary, input } from '../ui/styles';
+import { VariableRow } from './variables/VariableRow';
+import { TypeMenu } from './variables/TypeMenu';
+import { placeCount } from './variables/UsageButton';
+import { field, iconButton, textButton } from './variables/styles';
 
-const TYPES = VARIABLE_TYPES;
-const typeInfo = variableTypeInfo;
-
-function TypePicker({ value, onChange }: { value: VariableType; onChange: (type: VariableType) => void }) {
-  const current = typeInfo(value);
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type="button" aria-label={`Type: ${current.label}`} title={current.label}
-          className="flex h-8 shrink-0 items-center gap-1 rounded-md px-1.5 text-nt-ink-3 transition-colors hover:bg-nt-raised hover:text-nt-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus data-[state=open]:bg-nt-raised data-[state=open]:text-nt-ink">
-          <current.icon size={14} />
-          <ChevronDown size={12} />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className={`w-64 ${dropdownPanel}`}>
-        {TYPES.map((t) => (
-          <DropdownMenuItem key={t.type} className={`items-start gap-2.5 py-2 ${dropdownItem}`} onSelect={() => onChange(t.type)}>
-            <t.icon size={15} className="mt-0.5 shrink-0" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm">{t.label}</span>
-              <span className="block text-xs text-nt-ink-3">{t.hint}</span>
-            </span>
-            {t.type === value && <Check size={14} className="mt-0.5 text-nt-accent" />}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+/** What renaming and "where used" need from the editor. */
+export interface VariablesEditor {
+  /** The open board's canvas, which `project.boards` lags behind. */
+  nodes: CanvasNode[];
+  edges: Edge[];
+  ctx: CommandContext;
+  executeCommand: (command: Command) => void;
+  getLiveProject: () => Project;
+  publishBoard: (boardId: string, nodes: StoryNode[], edges: StoryEdge[]) => void;
+  /** A view-only guest: nothing here can change. */
+  readOnly: boolean;
 }
 
 interface VariablesListProps {
   project: Project;
   setProject: React.Dispatch<React.SetStateAction<Project>>;
+  editor: VariablesEditor;
 }
 
-export const VariablesList: React.FC<VariablesListProps> = ({ project, setProject }) => {
-  const [editingVariable, setEditingVariable] = useState<Variable | null>(null);
-  const [pendingTypeChange, setPendingTypeChange] = useState<{ id: string; newType: VariableType } | null>(null);
+const NAME_PROBLEMS: Record<NameProblem, (name: string) => string> = {
+  empty: () => 'A variable needs a name.',
+  invalid: () => 'Use letters, numbers, _ or $, not starting with a number.',
+  reserved: (name) => `“${name}” already means something in logic. Pick another name.`,
+  duplicate: (name) => `Another variable is already called “${name}”.`,
+  captured: (name) => `A function in your logic already uses “${name}” as its own name. Pick another.`,
+};
 
-  const addVariable = () => {
-    const newVar: Variable = {
-      id: `var-${Date.now()}`,
-      name: 'new_variable',
-      type: VariableType.BOOLEAN,
-      value: false
-    };
-    setProject(prev => ({
-      ...prev,
-      variables: [...prev.variables, newVar]
-    }));
+interface Renamed {
+  id: string;
+  to: string;
+  message: string;
+  command: Command;
+}
+
+export const VariablesList: React.FC<VariablesListProps> = ({ project, setProject, editor }) => {
+  const { nodes, edges, readOnly } = editor;
+  const [query, setQuery] = useState('');
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [windowId, setWindowId] = useState<string | null>(null);
+  const [retype, setRetype] = useState<{ id: string; type: VariableType } | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [grouping, setGrouping] = useState<{ id: string; draft: string } | null>(null);
+  const [renamed, setRenamed] = useState<Renamed | null>(null);
+  const groupListId = useId();
+  /** The variable just added, to be named. */
+  const added = useRef<string | null>(null);
+
+  // The story as it is now: the open board from the canvas.
+  const live = useMemo((): Project => ({
+    ...project,
+    boards: project.boards.map((b) => (b.id === project.activeBoardId ? { ...b, nodes: nodes.map(toStoryNode), edges: edges.map(toStoryEdge) } : b)),
+  }), [project, nodes, edges]);
+  const uses = useMemo(() => findUses(live), [live]);
+  const usesOf = (v: Variable) => uses.get(v.name) ?? [];
+
+  const byId = (id: string | null | undefined) => project.variables.find((v) => v.id === id);
+  const change = (update: (variables: Variable[]) => Variable[]) => {
+    if (!readOnly) setProject((p) => ({ ...p, variables: update(p.variables) }));
+  };
+  const patch = (id: string, next: Partial<Variable>) => change((all) => all.map((v) => (v.id === id ? { ...v, ...next } : v)));
+
+  const add = (type: VariableType): string | null => {
+    if (readOnly) return null;
+    const variable: Variable = { id: createId('var'), name: freshName(project.variables.map((v) => v.name)), type, value: defaultValue(type) };
+    change((all) => [...all, variable]);
+    setQuery('');
+    return variable.id;
   };
 
-  const updateVariable = (idx: number, field: keyof Variable, value: any) => {
-    const newVars = [...project.variables];
-    newVars[idx] = { ...newVars[idx], [field]: value };
-    setProject({ ...project, variables: newVars });
+  const rename = (variable: Variable, typed: string): string | null => {
+    if (readOnly) return null;
+    const to = typed.trim();
+    const problem = nameProblem(live, variable.id, to);
+    if (problem) return NAME_PROBLEMS[problem](to);
+    if (to === variable.name) return null;
+    const places = usesOf(variable);
+    const unread = places.filter((u) => u.unreadable).length;
+    const command = renameVariableCommand(
+      { ctx: editor.ctx, setProject, getLiveProject: editor.getLiveProject, publishBoard: editor.publishBoard },
+      variable.id, variable.name, to,
+    );
+    editor.executeCommand(command);
+    const message = isNameShared(live, variable.id, variable.name)
+      ? `Another variable is also called ${variable.name}, so its uses were left as they are.`
+      : `Renamed ${variable.name} to ${to}${places.length ? ` in ${placeCount(places.length - unread)}` : ''}.`
+        + (unread ? ` ${placeCount(unread)} with an error in its logic still needs changing by hand.` : '');
+    // Naming a variable nothing uses yet needs no notice.
+    setRenamed(places.length ? { id: variable.id, to, message, command } : null);
+    return null;
+  };
+  // The reverse as its own step, so Ctrl+Z stays in order, also after a board
+  // switch has cleared the history.
+  const undoRename = () => {
+    if (!renamed || readOnly) return;
+    const { command } = renamed;
+    editor.executeCommand({ execute: () => command.undo(), undo: () => command.execute() });
+    setRenamed(null);
   };
 
-  const deleteVariable = (id: string) => {
-    const newVars = project.variables.filter(v => v.id !== id);
-    setProject({ ...project, variables: newVars });
+  const changeType = (id: string, type: VariableType) => {
+    patch(id, { type, value: defaultValue(type) });
+    setRetype(null);
+  };
+  const askType = (variable: Variable, type: VariableType) =>
+    (wouldClear(variable) ? setRetype({ id: variable.id, type }) : changeType(variable.id, type));
+
+  const remove = (id: string) => {
+    change((all) => all.filter((v) => v.id !== id));
+    setDeletingId(null);
+  };
+  const askDelete = (variable: Variable) => (usesOf(variable).length ? setDeletingId(variable.id) : remove(variable.id));
+
+  const saveGroup = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (grouping) patch(grouping.id, { group: grouping.draft.trim() || undefined });
+    setGrouping(null);
   };
 
-  const applyTypeChange = (id: string, newType: VariableType) => {
-    setProject(prev => {
-      const idx = prev.variables.findIndex(v => v.id === id);
-      if (idx === -1) return prev;
+  const search = query.trim().toLowerCase();
+  const shown = project.variables.filter((v) => !search || `${v.name}\n${v.group ?? ''}`.toLowerCase().includes(search));
+  const groups = [...new Set(project.variables.flatMap((v) => v.group || []))].sort((a, b) => a.localeCompare(b));
+  const sections = ['', ...groups]
+    .map((group) => ({ group, variables: shown.filter((v) => (v.group || '') === group) }))
+    .filter((s) => s.variables.length);
 
-      const updatedVariables = [...prev.variables];
-      const updatedVar = { ...updatedVariables[idx], type: newType } as Variable;
-
-      if (newType === VariableType.BOOLEAN) {
-        updatedVar.value = false;
-      } else if (newType === VariableType.NUMBER) {
-        updatedVar.value = 0;
-      } else if (newType === VariableType.STRING) {
-        updatedVar.value = '';
-      } else if (newType === VariableType.ARRAY) {
-        updatedVar.value = { elementType: VariableType.STRING, elements: [] } as ArrayValue;
-      } else if (newType === VariableType.OBJECT) {
-        updatedVar.value = { keys: {} } as ObjectValue;
-      }
-
-      updatedVariables[idx] = updatedVar;
-      return { ...prev, variables: updatedVariables };
-    });
+  const focusName = (id: string | null) => {
+    const el = id ? document.querySelector<HTMLInputElement>(`[data-variable-id="${id}"] [data-name-input]`) : null;
+    el?.focus();
+    el?.select();
   };
+  // A function, not a component: it must not remount when the list re-renders.
+  const addMenu = (label: string) => (
+    <TypeMenu onPick={(type) => { added.current = add(type); }} focusAfterPick={() => focusName(added.current)}>
+      <button type="button" data-action="add-variable" className={textButton}><Plus size={14} /> {label}</button>
+    </TypeMenu>
+  );
 
-  const handleTypeChange = (idx: number, newType: VariableType) => {
-    const currentVar = project.variables[idx];
-    
-    // Check if there's existing data
-    const hasData = 
-      (currentVar.type === VariableType.STRING && currentVar.value !== '') ||
-      (currentVar.type === VariableType.NUMBER && currentVar.value !== 0) ||
-      (currentVar.type === VariableType.ARRAY && (currentVar.value as ArrayValue).elements.length > 0) ||
-      (currentVar.type === VariableType.OBJECT && Object.keys((currentVar.value as ObjectValue).keys).length > 0);
-    
-    if (hasData) {
-      setPendingTypeChange({ id: currentVar.id, newType });
-      return;
-    }
-
-    applyTypeChange(currentVar.id, newType);
-  };
-
-  const confirmTypeChange = () => {
-    if (!pendingTypeChange) return;
-    applyTypeChange(pendingTypeChange.id, pendingTypeChange.newType);
-    setPendingTypeChange(null);
-  };
-
-  const cancelTypeChange = () => setPendingTypeChange(null);
-
-  const openEditor = (variable: Variable) => {
-    setEditingVariable(variable);
-  };
-
-  const closeEditor = () => {
-    setEditingVariable(null);
-  };
-
-  const handleEditorChange = (newValue: ArrayValue | ObjectValue) => {
-    if (!editingVariable) return;
-    const idx = project.variables.findIndex(v => v.id === editingVariable.id);
-    if (idx !== -1) {
-      updateVariable(idx, 'value', newValue);
-      // Update the editingVariable state to reflect changes
-      setEditingVariable({ ...editingVariable, value: newValue });
-    }
-  };
-
-  const getDisplayValue = (variable: Variable): string => {
-    if (variable.type === VariableType.ARRAY) {
-      const count = (variable.value as ArrayValue).elements.length;
-      return `${count} ${count === 1 ? 'item' : 'items'}`;
-    } else if (variable.type === VariableType.OBJECT) {
-      const count = Object.keys((variable.value as ObjectValue).keys).length;
-      return `${count} ${count === 1 ? 'value' : 'values'}`;
-    }
-    return String(variable.value);
-  };
-
-  const pendingVariable = pendingTypeChange
-    ? project.variables.find(v => v.id === pendingTypeChange.id)
-    : null;
-
-  const valueInput = 'h-8 w-full min-w-0 rounded-md border border-nt-line bg-nt-bg px-2 font-mono text-xs text-nt-ink placeholder:text-nt-ink-3 transition-colors hover:border-nt-line-strong focus-visible:border-nt-line-strong focus-visible:outline-none';
+  const windowVariable = byId(windowId);
+  const retypeVariable = byId(retype?.id);
+  const deleting = byId(deletingId);
+  const undoable = renamed && byId(renamed.id)?.name === renamed.to ? renamed : null;
 
   return (
-    <>
-      <div className="flex items-center justify-between py-2 pl-4 pr-2">
-        <span className="text-xs text-nt-ink-3">{project.variables.length} {project.variables.length === 1 ? 'variable' : 'variables'}, shared by every board</span>
-        <button type="button" onClick={addVariable} className={buttonGhostIcon} aria-label="Add a variable" title="Add a variable"><Plus size={16} /></button>
-      </div>
-
-      {project.variables.length === 0 && (
-        <div className="px-4 py-10 text-center">
-          <p className="text-sm text-nt-ink-2">No variables yet.</p>
-          <p className="mt-1 text-xs text-nt-ink-3">They remember what happened: gold found, doors opened.</p>
-          <button type="button" onClick={addVariable} className={`${buttonSecondary} mt-4`}><Plus size={14} /> Add a variable</button>
+    <div data-variables data-readonly={readOnly}>
+      {project.variables.length > 0 && (
+        <div className="flex items-center gap-2 border-b border-nt-line py-2 pl-2 pr-2">
+          <div className="relative min-w-0 flex-1">
+            <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-nt-ink-3" />
+            <input type="search" data-variable-search className={`${field} !pl-7`} value={query} onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search variables" aria-label="Search variables" />
+          </div>
+          {!readOnly && addMenu('Add')}
         </div>
       )}
 
-      <ul>
-        {project.variables.map((v, idx) => (
-          <li key={v.id} className="group border-t border-nt-line px-2 py-2">
-            <div className="flex items-center gap-1">
-              <TypePicker value={v.type} onChange={(type) => type !== v.type && handleTypeChange(idx, type)} />
-              <input
-                className="h-8 min-w-0 flex-1 rounded-md bg-transparent px-1.5 font-mono text-sm text-nt-ink placeholder:text-nt-ink-3 hover:bg-nt-raised/60 focus-visible:bg-nt-raised focus-visible:outline-none"
-                value={v.name}
-                placeholder="variable_name"
-                aria-label="Variable name"
-                spellCheck={false}
-                onChange={(e) => updateVariable(idx, 'name', e.target.value)}
-              />
-              <button type="button" onClick={() => deleteVariable(v.id)} aria-label={`Delete ${v.name}`} title="Delete"
-                className={`${buttonGhostIcon} h-7 w-7 opacity-0 hover:text-nt-danger focus-visible:opacity-100 group-hover:opacity-100`}>
-                <X size={14} />
-              </button>
-            </div>
-            <div className="mt-1 pl-[3.25rem] pr-1">
-              {v.type === VariableType.BOOLEAN ? (
-                <label className="flex h-8 cursor-pointer items-center gap-2.5 text-xs text-nt-ink-2">
-                  <Switch checked={!!v.value} onCheckedChange={(checked) => updateVariable(idx, 'value', checked)} aria-label={`${v.name} starts true`} />
-                  <span className="font-mono">{String(!!v.value)}</span>
-                </label>
-              ) : v.type === VariableType.ARRAY || v.type === VariableType.OBJECT ? (
-                <button type="button" onClick={() => openEditor(v)}
-                  className={`${valueInput} flex items-center justify-between text-left text-nt-ink-2`}>
-                  <span>{getDisplayValue(v)}</span>
-                  <Pencil size={12} className="text-nt-ink-3" />
-                </button>
-              ) : (
-                <input
-                  className={valueInput}
-                  value={String(v.value)}
-                  placeholder={v.type === VariableType.NUMBER ? '0' : 'Starting text'}
-                  aria-label={`${v.name} starting value`}
-                  type={v.type === VariableType.NUMBER ? 'number' : 'text'}
-                  onChange={(e) => updateVariable(idx, 'value', v.type === VariableType.NUMBER ? Number(e.target.value) : e.target.value)}
-                />
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
+      {undoable && (
+        <div role="status" data-renamed className="flex items-start gap-2 border-b border-nt-line bg-nt-raised/60 py-2 pl-4 pr-2 text-xs text-nt-ink-2">
+          <p className="min-w-0 flex-1 break-words leading-relaxed">{undoable.message}</p>
+          {!readOnly && <button type="button" data-action="undo-rename" className={textButton} onClick={undoRename}><Undo2 size={12} /> Undo</button>}
+          <button type="button" className={iconButton} onClick={() => setRenamed(null)} aria-label="Dismiss" title="Dismiss"><X size={14} /></button>
+        </div>
+      )}
+
+      {project.variables.length === 0 && (
+        <div className="px-4 py-6 text-center">
+          <p className="text-sm text-nt-ink-2">No variables yet.</p>
+          <p className="mb-4 mt-1 text-xs text-nt-ink-3">They remember what happened: gold found, doors opened.</p>
+          {!readOnly && addMenu('Add a variable')}
+        </div>
+      )}
+      {project.variables.length > 0 && shown.length === 0 && <p role="status" data-no-match className="px-4 py-4 text-xs text-nt-ink-3">No variable matches “{query.trim()}”.</p>}
+
+      {sections.map(({ group, variables }) => (
+        <section key={group} data-group={group} aria-label={group || 'Variables'}>
+          {group && <h3 className="truncate border-t border-nt-line px-4 pb-1 pt-2 text-xs font-semibold text-nt-ink-3" title={group}>{group}</h3>}
+          <ul>
+            {variables.map((v) => (
+              <VariableRow key={v.id} variable={v} uses={usesOf(v)} readOnly={readOnly}
+                expanded={expanded.has(v.id)}
+                onExpand={(open) => setExpanded((all) => { const next = new Set(all); if (open) next.add(v.id); else next.delete(v.id); return next; })}
+                onRename={(name) => rename(v, name)}
+                onChange={(next) => patch(v.id, next)}
+                onType={(type) => askType(v, type)}
+                onDelete={() => askDelete(v)}
+                onGroup={() => setGrouping({ id: v.id, draft: v.group ?? '' })}
+                onOpenWindow={() => setWindowId(v.id)} />
+            ))}
+          </ul>
+        </section>
+      ))}
+
+      {windowVariable && (windowVariable.type === VariableType.ARRAY || windowVariable.type === VariableType.OBJECT) && (
+        <ArrayObjectEditorModal onClose={() => setWindowId(null)} variableName={windowVariable.name} readOnly={readOnly}
+          value={windowVariable.value as Exclude<Variable['value'], string | number | boolean>}
+          onChange={(value) => patch(windowVariable.id, { value })} />
+      )}
 
       <Dialog
-        open={!!(pendingVariable && pendingTypeChange)}
-        onClose={cancelTypeChange}
+        open={!!(retype && retypeVariable)}
+        status="change-type"
+        onClose={() => setRetype(null)}
         title="Change the type?"
-        description={pendingVariable && pendingTypeChange && (
-          <>Changing <span className="font-mono text-nt-ink">{pendingVariable.name}</span> from {typeInfo(pendingVariable.type).label} to {typeInfo(pendingTypeChange.newType).label} clears its starting value.</>
+        description={retype && retypeVariable && (
+          <>Changing <span className="break-all font-mono text-nt-ink">{retypeVariable.name}</span> from {variableTypeInfo(retypeVariable.type).label} to {variableTypeInfo(retype.type).label} clears its starting value.</>
         )}
         actions={
           <>
-            <button type="button" className={buttonSecondary} onClick={cancelTypeChange}>Cancel</button>
-            <button type="button" className={buttonPrimary} onClick={confirmTypeChange}>Change type</button>
+            <button type="button" className={buttonSecondary} onClick={() => setRetype(null)}>Cancel</button>
+            <button type="button" data-action="confirm-type" className={buttonPrimary} onClick={() => retype && changeType(retype.id, retype.type)}>Change type</button>
           </>
         }
       />
 
-      {editingVariable && (editingVariable.type === VariableType.ARRAY || editingVariable.type === VariableType.OBJECT) && (
-        <ArrayObjectEditorModal
-          isOpen={true}
-          onClose={closeEditor}
-          variableName={editingVariable.name}
-          variableType={editingVariable.type as VariableType.ARRAY | VariableType.OBJECT}
-          value={editingVariable.value as ArrayValue | ObjectValue}
-          onChange={handleEditorChange}
-        />
+      <Dialog
+        open={!!deleting}
+        status="delete-variable"
+        onClose={() => setDeletingId(null)}
+        title="Delete a variable in use?"
+        description={deleting && (
+          <><span className="break-all font-mono text-nt-ink">{deleting.name}</span> is used in {placeCount(usesOf(deleting).length)}. Logic and text that use it will stop working.</>
+        )}
+        actions={
+          <>
+            <button type="button" className={buttonSecondary} onClick={() => setDeletingId(null)}>Cancel</button>
+            <button type="button" data-action="confirm-delete" className={buttonDanger} onClick={() => deleting && remove(deleting.id)}>Delete</button>
+          </>
+        }
+      />
+
+      {grouping && (
+        <Dialog
+          open
+          status="group"
+          onClose={() => setGrouping(null)}
+          onSubmit={saveGroup}
+          title="Group"
+          description="Variables with the same group are listed together. Leave empty for none."
+          actions={
+            <>
+              <button type="button" className={buttonSecondary} onClick={() => setGrouping(null)}>Cancel</button>
+              <button type="submit" className={buttonPrimary}>Save</button>
+            </>
+          }
+        >
+          <input autoFocus data-group-input className={input} list={groupListId} aria-label="Group name" value={grouping.draft}
+            onChange={(e) => setGrouping({ ...grouping, draft: e.target.value })} />
+          <datalist id={groupListId}>{groups.map((g) => <option key={g} value={g} />)}</datalist>
+        </Dialog>
       )}
-    </>
+    </div>
   );
 };

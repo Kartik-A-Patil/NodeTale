@@ -1,13 +1,14 @@
-import { Project, Board, StoryNode, isConditionNode, isJumpNode, isElementNode } from '../../models/story';
+import { Project, Board, StoryNode, isStartNode, isSetNode, isConditionNode, isJumpNode, isElementNode } from '../../models/story';
 import { Diagnostic } from './types';
 import { parseExpression, parseScript, ExpressionSyntaxError } from '../expression/parser';
 import { collectExprIdentifiers, collectScriptIdentifiers } from './identifierCollector';
-import { extractScriptCode } from '../runtime/htmlScript';
+import { extractScriptCode } from '../../utils/html';
 import { validateVariableReferences } from '../../services/logicService';
+import { choiceRulesOf } from '../../utils/edgeLabel';
 
 // Story-flow node types — the ones reachability/graph rules care about.
 // commentNode/sectionNode/annotationNode are editor-only decoration.
-const FLOW_NODE_TYPES = new Set(['elementNode', 'conditionNode', 'jumpNode']);
+const FLOW_NODE_TYPES = new Set(['elementNode', 'conditionNode', 'jumpNode', 'setNode']);
 
 function ruleDuplicateNodeIds(project: Project): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
@@ -29,61 +30,66 @@ function ruleDuplicateNodeIds(project: Project): Diagnostic[] {
   return diagnostics;
 }
 
-function ruleBrokenJumpTargets(project: Project): Diagnostic[] {
+/** Links that lead nowhere. Targets may be on any board, so `all` is the whole story. */
+function ruleBrokenLinks(project: Project, all: Project): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
+  const ids = new Set(all.boards.flatMap((b) => b.nodes.map((n) => n.id)));
+  const jumps = new Map(all.boards.flatMap((b) => b.nodes.filter(isJumpNode).map((n) => [n.id, n.data.jumpTargetId] as const)));
   for (const board of project.boards) {
-    const nodeIds = new Set(board.nodes.map((n) => n.id));
+    const labels = new Map(board.nodes.map((n) => [n.id, n.data.label]));
+    for (const edge of board.edges) {
+      if (ids.has(edge.target) || !labels.has(edge.source)) continue;
+      diagnostics.push({
+        severity: 'error', code: 'broken-portal', boardId: board.id, nodeId: edge.source,
+        message: `A connection from "${labels.get(edge.source) || 'Untitled'}" leads to a scene that no longer exists.`,
+      });
+    }
     for (const node of board.nodes) {
       if (!isJumpNode(node)) continue;
-      const targetId = node.data.jumpTargetId;
-      if (targetId && !nodeIds.has(targetId)) {
-        diagnostics.push({
-          severity: 'error',
-          code: 'broken-jump-target',
-          message: `Jump node "${node.data.label}" targets a node that no longer exists.`,
-          boardId: board.id,
-          nodeId: node.id,
-        });
+      const target = node.data.jumpTargetId;
+      if (target && ids.has(target)) {
+        // Jumps that only ever lead to each other never reach a scene.
+        const seen = new Set<string>();
+        let next: string | undefined = node.id;
+        while (next && jumps.has(next) && !seen.has(next)) {
+          seen.add(next);
+          next = jumps.get(next);
+        }
+        if (next === node.id) diagnostics.push({ severity: 'error', code: 'looping-portal', boardId: board.id, nodeId: node.id, message: `Jump "${node.data.label}" only loops back to itself through other jumps.` });
+        continue;
       }
+      diagnostics.push(target
+        ? { severity: 'error', code: 'broken-jump-target', boardId: board.id, nodeId: node.id, message: `Jump node "${node.data.label}" targets a node that no longer exists.` }
+        : { severity: 'warning', code: 'unfinished-portal', boardId: board.id, nodeId: node.id, message: `Unfinished portal "${node.data.label}": choose where it leads.` });
     }
   }
   return diagnostics;
 }
 
-// BFS from the board's "Start"-labeled node, following real edges plus
-// jumpNode targets (which aren't real ReactFlow edges). Skips a board entirely
-// if it has no node labeled "Start" — same entry-point resolution StoryRuntime
-// itself uses, so this never flags a board it can't determine an entry for.
-function ruleUnreachableNodes(project: Project): Diagnostic[] {
+// BFS from every board's "Start"-labeled node, following connections (which may
+// cross boards) plus jump targets. A board with no Start of its own isn't
+// reported on: there's no telling where it is entered from.
+function ruleUnreachableNodes(project: Project, all: Project): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
-
-  for (const board of project.boards) {
-    const startNode = board.nodes.find((n) => n.data.label?.toLowerCase() === 'start');
-    if (!startNode) continue;
-
-    const adjacency = new Map<string, string[]>();
-    const addEdge = (from: string, to: string) => {
-      const list = adjacency.get(from) || [];
-      list.push(to);
-      adjacency.set(from, list);
-    };
+  const adjacency = new Map<string, string[]>();
+  const addEdge = (from: string, to: string) => adjacency.set(from, [...(adjacency.get(from) ?? []), to]);
+  for (const board of all.boards) {
     board.edges.forEach((e) => addEdge(e.source, e.target));
-    board.nodes.forEach((n) => {
-      if (isJumpNode(n) && n.data.jumpTargetId) addEdge(n.id, n.data.jumpTargetId);
-    });
-
-    const visited = new Set<string>([startNode.id]);
-    const queue = [startNode.id];
-    while (queue.length > 0) {
-      const current = queue.shift()!;
-      for (const next of adjacency.get(current) || []) {
-        if (!visited.has(next)) {
-          visited.add(next);
-          queue.push(next);
-        }
+    for (const n of board.nodes) if (isJumpNode(n) && n.data.jumpTargetId) addEdge(n.id, n.data.jumpTargetId);
+  }
+  const queue = all.boards.flatMap((b) => b.nodes.find(isStartNode)?.id ?? []);
+  const visited = new Set(queue);
+  for (let i = 0; i < queue.length; i++) {
+    for (const next of adjacency.get(queue[i]) ?? []) {
+      if (!visited.has(next)) {
+        visited.add(next);
+        queue.push(next);
       }
     }
+  }
 
+  for (const board of project.boards) {
+    if (!board.nodes.some(isStartNode)) continue;
     for (const node of board.nodes) {
       if (!FLOW_NODE_TYPES.has(node.type || '') || visited.has(node.id)) continue;
       diagnostics.push({
@@ -138,6 +144,10 @@ function ruleUnknownVariables(project: Project): Diagnostic[] {
         }
       }
 
+      if (isSetNode(node)) {
+        flagMissing((node.data.changes ?? []).map((c) => c.variable).filter(Boolean), board, node, 'A change');
+      }
+
       if (isElementNode(node)) {
         const code = extractScriptCode(node.data.content);
         if (code) {
@@ -154,6 +164,29 @@ function ruleUnknownVariables(project: Project): Diagnostic[] {
               });
             }
           }
+        }
+
+        // A scene's choices: their conditions and effects.
+        for (const edge of board.edges) {
+          if (edge.source !== node.id) continue;
+          const { condition, effect } = choiceRulesOf(edge);
+          const check = (src: string | undefined, what: string, parse: (s: string) => Set<string>) => {
+            if (!src?.trim()) return;
+            try {
+              flagMissing(parse(src), board, node, what);
+            } catch (err) {
+              if (!(err instanceof ExpressionSyntaxError)) return;
+              diagnostics.push({
+                severity: 'error',
+                code: 'choice-syntax-error',
+                message: `${what} on "${node.data.label}" has a syntax error: ${err.message}`,
+                boardId: board.id,
+                nodeId: node.id,
+              });
+            }
+          };
+          check(condition, `Choice condition "${condition}"`, (c) => collectExprIdentifiers(parseExpression(c)));
+          check(effect, 'Choice effect', (e) => collectScriptIdentifiers(parseScript(e)));
         }
 
         const textResult = validateVariableReferences(node.data.content, project.variables);
@@ -175,20 +208,20 @@ function ruleUnknownVariables(project: Project): Diagnostic[] {
   return diagnostics;
 }
 
+/** Broken, unfinished and looping links on every board. Cheap: no scripts are read. */
+export const linkProblems = (project: Project): Diagnostic[] => ruleBrokenLinks(project, project);
+
 export function validateProject(project: Project, options?: { boardIds?: string[] }): Diagnostic[] {
-  // Every rule loops `project.boards` independently with no cross-board
-  // dependency, so scoping down to a subset of boards before running them is
-  // exact, not an approximation — e.g. the Problems panel only ever displays
-  // the active board's diagnostics, so there's no reason to parse every
-  // condition/script on every other board on each recheck.
+  // Rules report on the chosen boards only (the Problems panel shows the open
+  // one); those about links also read the rest, since links cross boards.
   const scoped: Project = options?.boardIds
     ? { ...project, boards: project.boards.filter((b) => options.boardIds!.includes(b.id)) }
     : project;
 
   return [
     ...ruleDuplicateNodeIds(scoped),
-    ...ruleBrokenJumpTargets(scoped),
-    ...ruleUnreachableNodes(scoped),
+    ...ruleBrokenLinks(scoped, project),
+    ...ruleUnreachableNodes(scoped, project),
     ...ruleUnknownVariables(scoped),
   ];
 }

@@ -1,4 +1,9 @@
+import { useExit } from '../motion/useExit';
+import { flipCards } from '../motion/flipCards';
+import { useScrollReveal } from '../motion/useScrollReveal';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { travel } from '../motion/travel';
+import { shortId, createId } from '../utils/id';
 import { useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { getProjectSummaries, saveProject, loadProject, deleteProject, checkProjectNameExists } from '../services/storageService';
@@ -10,6 +15,7 @@ import { shrinkCoverImage } from '../utils/coverImage';
 import { getLastOpened, useLocalPref } from '../utils/localPrefs';
 import { CreateProjectModal } from './modals/CreateProjectModal';
 import { DeleteProjectModal } from './modals/DeleteProjectModal';
+import { OpenShareLinkDialog } from './share/OpenShareLinkDialog';
 import { Toolbar, SortKey, ViewKey } from './dashboard/Toolbar';
 import { FirstRun } from './dashboard/FirstRun';
 import { ProjectCard, ProjectRow, ProjectItemProps } from './dashboard/ProjectCard';
@@ -30,7 +36,10 @@ export default function Dashboard() {
   const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>(null);
+  // Stays a moment after it goes, to be seen leaving.
+  const banner = useExit(status, 150);
   const [exampleBusy, setExampleBusy] = useState(false);
+  const [openingLink, setOpeningLink] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -75,14 +84,18 @@ export default function Dashboard() {
 
   // ---------- actions ----------
 
-  const open = useCallback((id: string) => navigate(`/${id}`), [navigate]);
+  // The story's card grows into the editor.
+  const open = useCallback((id: string) => travel('open', () => navigate(`/${id}`), {
+    ready: () => !!document.querySelector('[data-story-canvas] .react-flow__node'),
+    morph: () => document.querySelector<HTMLElement>('[data-story-canvas]') ?? document.querySelector<HTMLElement>(`[data-story-card="${id}"]`),
+  }), [navigate]);
 
   const createBlank = async (name: string, coverImage: string | null): Promise<string | null> => {
     if (await checkProjectNameExists(name)) return 'You already have a story with that name.';
-    const boardId = crypto.randomUUID();
+    const boardId = createId('board');
     const project: Project = {
       ...INITIAL_PROJECT,
-      id: crypto.randomUUID(),
+      id: shortId(),
       name,
       boards: [{ ...INITIAL_PROJECT.boards[0], id: boardId }],
       activeBoardId: boardId,
@@ -142,7 +155,7 @@ export default function Dashboard() {
     if (!project) return;
     let name = `${project.name} (Copy)`;
     for (let n = 2; await checkProjectNameExists(name); n++) name = `${project.name} (Copy ${n})`;
-    await saveProject({ ...project, id: crypto.randomUUID(), name });
+    await saveProject({ ...project, id: shortId(), name });
     await reload();
     setStatus({ tone: 'success', text: `Duplicated as “${name}”.` });
   };
@@ -195,6 +208,8 @@ export default function Dashboard() {
     }
   };
 
+  useScrollReveal(listRef, [view, query, sort, projects]);
+
   // ---------- render ----------
 
   const hasProjects = !!projects && projects.length > 0;
@@ -217,20 +232,21 @@ export default function Dashboard() {
         sort={sort}
         onSort={setSort}
         view={view}
-        onView={setView}
+        onView={(next) => flipCards(() => setView(next))}
         showCollectionControls={hasProjects}
         onImport={importFile}
         onNewBlank={() => setCreating(true)}
         onNewExample={addExample}
         exampleBusy={exampleBusy}
+        onOpenLink={() => setOpeningLink(true)}
       />
 
       <div role="status" aria-live="polite" className="mx-auto max-w-7xl px-4 sm:px-6">
-        {status && (
-          <div className={`mt-4 flex items-center gap-3 rounded-md border px-3 py-2 text-sm ${
-            status.tone === 'error' ? 'border-nt-danger/50 bg-nt-danger/10 text-nt-ink' : 'border-nt-line bg-nt-surface text-nt-ink-2'
+        {banner.shown && (
+          <div data-banner data-closing={banner.closing || undefined} className={`mt-4 flex items-center gap-3 rounded-md border px-3 py-2 text-sm ${
+            banner.shown.tone === 'error' ? 'border-nt-danger/50 bg-nt-danger/10 text-nt-ink' : 'border-nt-line bg-nt-surface text-nt-ink-2'
           }`}>
-            <span className="flex-1">{status.text}</span>
+            <span className="flex-1">{banner.shown.text}</span>
             <button type="button" onClick={() => setStatus(null)} aria-label="Dismiss" className={`rounded p-1 text-nt-ink-3 hover:text-nt-ink ${focusRing}`}>
               <X size={14} />
             </button>
@@ -261,7 +277,7 @@ export default function Dashboard() {
         </main>
       ) : (
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-          <div className="mb-5 flex items-baseline gap-3">
+          <div className="nt-arrive mb-5 flex items-baseline gap-3">
             <h1 className="text-lg font-semibold text-nt-ink">Stories</h1>
             <span className="text-sm text-nt-ink-3">
               {query ? `${visible.length} of ${projects.length}` : projects.length}
@@ -297,6 +313,7 @@ export default function Dashboard() {
       )}
 
       <CreateProjectModal open={creating} onClose={() => setCreating(false)} onCreate={createBlank} />
+      <OpenShareLinkDialog open={openingLink} onClose={() => setOpeningLink(false)} onOpen={(code) => navigate('/share', { state: { code } })} />
       <DeleteProjectModal projectName={deleteTarget?.name ?? null} onClose={() => setDeleteTarget(null)} onConfirm={confirmDelete} />
     </div>
   );

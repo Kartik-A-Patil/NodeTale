@@ -1,12 +1,13 @@
 import React, { useCallback } from 'react';
 import { 
-    ArrowRightCircle, Trash2, PlusCircle, 
+    Trash2, PlusCircle, 
     MessageSquare, Layout, Info, ArrowUpLeft, ArrowUpRight, 
     ArrowDownLeft, ArrowDownRight, MoveUpLeft, CornerDownRight, Spline, Image as ImageIcon, Play, Film, Music,
-    LocateFixed, Plus, CopyPlus
+    LocateFixed, Plus, CopyPlus,
+  Variable as VariableIcon,
 } from 'lucide-react';
 import { ContextMenuAction, ContextMenuOption } from '../components/ContextMenu';
-import { Asset, isAnnotationNode, isConditionNode, isElementNode, isJumpNode } from '../models/story';
+import { Asset, isAnnotationNode, isConditionNode, isElementNode, isJumpNode, isSetNode } from '../models/story';
 import { DEFAULT_BRANCHES, withNewCase } from '../core/branch';
 import { createId } from '../utils/id';
 import { KEYS } from '../editor/shortcuts/keymap';
@@ -15,7 +16,7 @@ import { Edge, ReactFlowInstance } from 'reactflow';
 import { MenuState } from './useContextMenu';
 import type { ShortcutKeys } from '../editor/shortcuts/types';
 import { AlignMode } from '../core/layout/arrange';
-import { autoEdgeLabel } from '../utils/edgeLabel';
+import { autoEdgeLabel, toggleLabelMode } from '../utils/edgeLabel';
 import {
     GitFork as BranchIcon, Wand2, AlignStartVertical, AlignCenterVertical, AlignEndVertical,
     AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal, AlignHorizontalSpaceAround, AlignVerticalSpaceAround,
@@ -39,6 +40,10 @@ export interface BoardMenuActions {
     snap: boolean;
     toggleSnap: () => void;
     duplicate: (ids: string[]) => void;
+    linkTo: (id: string) => void;
+    otherBoards: { id: string; name: string }[];
+    transfer: (ids: string[], toBoardId: string | null, copy: boolean) => void;
+    wrap: (ids: string[]) => void;
     addConnected: (id: string) => void;
     /** Select and centre a node, switching board if needed. */
     focusNode: (id: string) => void;
@@ -79,9 +84,7 @@ interface UseMenuOptionsProps {
     edges: Edge[];
     updateNodeData: (id: string, data: any) => void;
     deleteNode: (id: string, deleteChildren?: boolean) => void;
-    setJumpClipboard: (data: { id: string; label: string } | null) => void;
-    jumpClipboard: { id: string; label: string } | null;
-    updateEdgeLabel: (id: string, label: string) => void;
+    updateEdge: (id: string, applyPatch: (edge: Edge) => Edge) => void;
     updateEdgeColor: (id: string, color: string) => void;
     updateEdgeData: (id: string, data: any) => void;
     deleteEdge: (id: string) => void;
@@ -100,9 +103,7 @@ export function useMenuOptions({
     edges,
     updateNodeData,
     deleteNode,
-    setJumpClipboard,
-    jumpClipboard,
-    updateEdgeLabel,
+    updateEdge,
     updateEdgeColor,
     updateEdgeData,
     deleteEdge,
@@ -117,6 +118,27 @@ export function useMenuOptions({
 
   const getMenuOptions = useCallback((): ContextMenuOption[] => {
     if (!menu) return [];
+
+    // A locked board (or a view-only guest): nothing that edits.
+    if (board.locked && menu.type !== 'pane') {
+        const node = menu.type === 'node' ? nodes.find((n) => n.id === menu.id) : undefined;
+        const items: ContextMenuOption[] = [{ label: 'Unlock the board', icon: <Unlock size={14} />, onClick: board.onUnlock }];
+        if (node && isElementNode(node)) items.push({ label: 'Play from here', icon: <Play size={14} />, onClick: () => startPlayFromNode(node.id) });
+        const target = node && isJumpNode(node) ? node.data.jumpTargetId : undefined;
+        if (target) items.push({ label: 'Go to the target scene', icon: <LocateFixed size={14} />, onClick: () => board.focusNode(target) });
+        return items;
+    }
+
+    /** "Move to board" and "Copy to board", each listing the other boards. */
+    const boardItems = (ids: string[]): ContextMenuOption[] => ([false, true] as const).map((copy) => ({
+        label: copy ? 'Copy to board' : 'Move to board',
+        type: 'submenu' as const,
+        icon: <Layout size={14} />,
+        submenu: [
+            ...board.otherBoards.map((b) => ({ label: b.name, onClick: () => board.transfer(ids, b.id, copy) })),
+            { label: 'A new board', icon: <PlusCircle size={14} />, onClick: () => board.transfer(ids, null, copy) },
+        ],
+    }));
 
     if (menu.type === 'node') {
         const colorRow = (ids: string[], current?: string): ContextMenuOption => ({
@@ -138,25 +160,8 @@ export function useMenuOptions({
                 colorRow(ids),
                 divider,
                 { label: 'Duplicate', icon: <CopyPlus size={14} />, shortcut: KEYS.duplicate, onClick: () => board.duplicate(ids) },
-                {
-                    label: 'Group into a section',
-                    icon: <Layout size={14} />,
-                    onClick: () => {
-                        if (!reactFlowInstance) return;
-                        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-                        selectedNodes.forEach(node => {
-                            minX = Math.min(minX, node.position.x);
-                            minY = Math.min(minY, node.position.y);
-                            maxX = Math.max(maxX, node.position.x + (node.width || 250));
-                            maxY = Math.max(maxY, node.position.y + (node.height || 150));
-                        });
-                        const padding = 40;
-                        addNode('sectionNode', { x: minX - padding, y: minY - padding }, {
-                            label: 'New section',
-                            style: { width: maxX - minX + 2 * padding, height: maxY - minY + 2 * padding }
-                        });
-                    }
-                },
+                { label: 'Group into a section', icon: <Layout size={14} />, onClick: () => board.wrap(ids) },
+                ...boardItems(ids),
                 divider,
                 { type: 'label', label: 'Arrange' },
                 { label: 'Tidy up the selection', icon: <Wand2 size={14} />, onClick: board.tidySelection },
@@ -219,7 +224,22 @@ export function useMenuOptions({
                 ] },
                 colorRow([id], node.data.color),
                 divider,
+                ...boardItems([id]),
                 remove('annotation'),
+            ];
+        }
+
+        const linkItem = { label: 'Link to a scene…', icon: <CornerDownRight size={16} />, shortcut: KEYS.linkTo, onClick: () => board.linkTo(id) };
+
+        if (isSetNode(node)) {
+            return [
+                header('Set values'),
+                ...quick([duplicate]),
+                { ...linkItem, dataAction: 'menu-link' },
+                colorRow([id], node.data.color),
+                divider,
+                ...boardItems([id]),
+                remove('node'),
             ];
         }
 
@@ -231,8 +251,10 @@ export function useMenuOptions({
                       onClick: () => updateNodeData(id, { branches: withNewCase(node.data.branches || DEFAULT_BRANCHES, createId('branch')) }) },
                     duplicate,
                 ]),
+                { ...linkItem, dataAction: 'menu-link' },
                 colorRow([id], node.data.color),
                 divider,
+                ...boardItems([id]),
                 remove('branch'),
             ];
         }
@@ -247,6 +269,7 @@ export function useMenuOptions({
                 ]),
                 colorRow([id], node.data.color),
                 divider,
+                ...boardItems([id]),
                 remove('jump'),
             ];
         }
@@ -281,12 +304,13 @@ export function useMenuOptions({
                     { label: 'Play from here', icon: <Play size={16} />, shortcut: KEYS.playFromHere, onClick: () => startPlayFromNode(id) },
                     { label: 'Add a connected scene', icon: <CirclePlus size={16} />, onClick: () => board.addConnected(id) },
                     duplicate,
-                    { label: 'Copy as a jump target', icon: <CornerDownRight size={16} />, onClick: () => setJumpClipboard({ id, label: title || 'Untitled' }) },
+                    { label: 'Link to a scene…', icon: <CornerDownRight size={16} />, shortcut: KEYS.linkTo, onClick: () => board.linkTo(id) },
                 ]),
                 colorRow([id], node.data.color),
                 divider,
                 { label: nodeAssets.length ? `Assets (${nodeAssets.length})` : 'Assets', type: 'submenu', icon: <ImageIcon size={14} />, submenu: assetItems },
                 divider,
+                ...boardItems([id]),
                 remove('scene'),
             ];
         }
@@ -298,6 +322,7 @@ export function useMenuOptions({
             ...quick([duplicate]),
             colorRow([id], node.data.color),
             divider,
+            ...boardItems([id]),
             remove('comment'),
         ];
     }
@@ -315,24 +340,17 @@ export function useMenuOptions({
                 label: isManual ? 'Use automatic label' : 'Use custom label',
                 preventClose: true,
                 onClick: () => {
-                    if (isManual) {
-                        updateEdgeData(menu.id!, { manualLabel: false });
-                        updateEdgeLabel(menu.id!, '');
-                    } else {
-                        // `edges` already carries the resolved-through-logic-nodes
-                        // label when this edge needed one (see resolvedEdgeLabels) —
-                        // reuse it so switching to manual pre-fills the exact same
-                        // text the canvas was just showing, not the raw target title.
-                        const autoText = typeof edge?.data?.autoResolvedLabel === 'string'
-                            ? edge.data.autoResolvedLabel
-                            : autoEdgeLabel(
-                                sourceNode ? { type: sourceNode.type, branches: (sourceNode.data as any)?.branches } : null,
-                                targetNode ? { label: (targetNode.data as any)?.label } : null,
-                                edge?.sourceHandle
-                              );
-                        updateEdgeData(menu.id!, { manualLabel: true });
-                        updateEdgeLabel(menu.id!, autoText);
-                    }
+                    // `edges` already carries the resolved-through-logic-nodes
+                    // label when this edge needed one (see resolvedEdgeLabels):
+                    // going custom pre-fills exactly what the canvas was showing.
+                    const autoText = typeof edge?.data?.autoResolvedLabel === 'string'
+                        ? edge.data.autoResolvedLabel
+                        : autoEdgeLabel(
+                            sourceNode ? { type: sourceNode.type, branches: (sourceNode.data as any)?.branches } : null,
+                            targetNode ? { label: (targetNode.data as any)?.label } : null,
+                            edge?.sourceHandle
+                          );
+                    updateEdge(menu.id!, (e) => toggleLabelMode(e, autoText));
                 }
             },
             { type: 'divider' } as ContextMenuOption,
@@ -370,6 +388,7 @@ export function useMenuOptions({
                 ]
             },
             { type: 'divider' } as ContextMenuOption,
+            { label: 'Show as a portal', icon: <CornerDownRight size={14}/>, onClick: () => updateEdgeData(menu.id!, { portal: true }) },
             { label: 'Delete connection', danger: true, icon: <Trash2 size={14}/>, shortcut: KEYS.delete, onClick: () => deleteEdge(menu.id!) }
         ];
     }
@@ -394,7 +413,7 @@ export function useMenuOptions({
             { type: 'label', label: 'Add here' },
             addHere('elementNode', 'Scene', <PlusCircle size={14} />, KEYS.addScene),
             addHere('conditionNode', 'Branch', <BranchIcon size={14} />, KEYS.addBranch),
-            addHere('jumpNode', 'Jump', <ArrowRightCircle size={14} />, KEYS.addJump),
+            addHere('setNode', 'Set values', <VariableIcon size={14} />, KEYS.addValues),
             addHere('commentNode', 'Comment', <MessageSquare size={14} />, KEYS.addComment),
             addHere('sectionNode', 'Section', <Layout size={14} />, KEYS.addSection),
             addHere('annotationNode', 'Annotation', <Info size={14} />, KEYS.addAnnotation),
@@ -404,26 +423,11 @@ export function useMenuOptions({
             ...view,
         ];
 
-        if (jumpClipboard) {
-            options.unshift({
-                label: `Paste jump to “${jumpClipboard.label}”`,
-                icon: <ArrowRightCircle size={14} />,
-                onClick: () => {
-                    if (reactFlowInstance) {
-                        const position = reactFlowInstance.screenToFlowPosition({ x: menu.x, y: menu.y });
-                        addNode('jumpNode', position, { 
-                            jumpTargetId: jumpClipboard.id,
-                            jumpTargetLabel: jumpClipboard.label
-                        });
-                    }
-                }
-            });
-        }
         return options;
     }
 
     return [];
-    }, [menu, nodes, edges, updateNodeData, deleteNode, setJumpClipboard, jumpClipboard, updateEdgeLabel, updateEdgeColor, updateEdgeData, deleteEdge, addNode, assets, reactFlowInstance, setShowAssetSelectorModal, setSelectedNodeForAsset, startPlayFromNode, board]);
+    }, [menu, nodes, edges, updateNodeData, deleteNode, updateEdge, updateEdgeColor, updateEdgeData, deleteEdge, addNode, assets, reactFlowInstance, setShowAssetSelectorModal, setSelectedNodeForAsset, startPlayFromNode, board]);
 
   return getMenuOptions;
 }

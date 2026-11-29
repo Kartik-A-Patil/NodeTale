@@ -10,26 +10,42 @@ import {
   SectionNodeData,
   AnnotationNodeData,
   Board,
+  DEFAULT_Z_INDEX,
+  SetNodeData,
   Variable,
 } from '../../models/story';
 import { CanvasNode } from '../../adapters/reactFlow';
-import { evaluateCondition } from '../../services/logicService';
+import { evaluateCondition, Rng, TraceLine } from '../runtime/scriptInterpreter';
 import { DEFAULT_BRANCHES } from '../branch';
 import ElementNode from '../../components/nodes/ElementNode';
 import ConditionNode from '../../components/nodes/ConditionNode';
 import JumpNode from '../../components/nodes/JumpNode';
+import SetNode from '../../components/nodes/SetNode';
+import { compileChanges } from '../valueChanges';
 import CommentNode from '../../components/nodes/CommentNode';
 import SectionNode from '../../components/nodes/SectionNode';
 import AnnotationNode from '../../components/nodes/AnnotationNode';
 
 export interface NodeExecutionContext {
   board: Board;
-  runtimeVars: Variable[];
+  /** Variable values by name. */
+  values: Record<string, unknown>;
+  /** Luck for chance()/random() in branch conditions. */
+  rng?: Rng;
+  onError?: (message: string) => void;
+  /** Collects what was evaluated and why, for the Play Mode debugger. */
+  trace?: TraceLine[];
+  /** The project's variables (types for "Set values"). */
+  variables?: Variable[];
+  /** "Set values": the player's answers, by change id. */
+  answers?: Record<string, unknown>;
 }
 
 export interface NodeExecutionResult {
   // HTML content to run as a script on entering this node, if any.
   scriptContent?: string;
+  // Plain script to run on entering this node (no HTML around it).
+  script?: string;
   // Auto-advance to this node id. Undefined/null means stay and wait for interaction.
   nextNodeId?: string | null;
 }
@@ -45,6 +61,7 @@ export type NodeTypeKey =
   | 'elementNode'
   | 'conditionNode'
   | 'jumpNode'
+  | 'setNode'
   | 'commentNode'
   | 'sectionNode'
   | 'annotationNode';
@@ -52,7 +69,7 @@ export type NodeTypeKey =
 export const nodeRegistry: Record<NodeTypeKey, NodeRegistryEntry<any>> = {
   elementNode: {
     component: ElementNode,
-    create: (extraFields = {}): ElementNodeData => ({ label: 'New Element', content: '', ...extraFields }),
+    create: (extraFields = {}): ElementNodeData => ({ label: 'New scene', content: '', ...extraFields }),
     execute: (node) => ({ scriptContent: node.data.content }),
   } satisfies NodeRegistryEntry<ElementNodeData>,
 
@@ -70,16 +87,30 @@ export const nodeRegistry: Record<NodeTypeKey, NodeRegistryEntry<any>> = {
       // and stops, instead of silently looking for a branch named "else".
       let targetHandleId: string | null = null;
 
+      let elseId: string | null = null;
       for (const branch of branches) {
         if (branch.label === 'Else') {
+          elseId = branch.id;
           targetHandleId = branch.id;
           continue;
         }
-        if (evaluateCondition(branch.condition, ctx.runtimeVars)) {
+        let failure: string | undefined;
+        const pass = evaluateCondition(branch.condition, ctx.values, {
+          rng: ctx.rng,
+          onError: (m) => { failure = m; ctx.onError?.(m); },
+        });
+        ctx.trace?.push({
+          source: 'branch',
+          text: `If ${branch.condition?.trim() || '(empty: always true)'}`,
+          note: failure ?? (pass ? 'true → taken' : 'false'),
+          ...(failure ? { error: true } : {}),
+        });
+        if (pass) {
           targetHandleId = branch.id;
           break;
         }
       }
+      if (ctx.trace && targetHandleId !== null && targetHandleId === elseId) ctx.trace.push({ source: 'branch', text: 'Else', note: 'taken' });
 
       const edge = targetHandleId
         ? ctx.board.edges.find((e) => e.source === node.id && e.sourceHandle === targetHandleId)
@@ -95,16 +126,26 @@ export const nodeRegistry: Record<NodeTypeKey, NodeRegistryEntry<any>> = {
     execute: (node) => ({ nextNodeId: node.data.jumpTargetId || null }),
   } satisfies NodeRegistryEntry<JumpNodeData>,
 
+  setNode: {
+    component: SetNode,
+    create: (extraFields = {}): SetNodeData => ({ label: 'Set values', changes: [], ...extraFields }),
+    // Its changes run, then the story moves on along its one connection.
+    execute: (node, ctx) => ({
+      script: compileChanges(node.data.changes, ctx.variables ?? [], ctx.answers),
+      nextNodeId: ctx.board.edges.find((e) => e.source === node.id)?.target ?? null,
+    }),
+  } satisfies NodeRegistryEntry<SetNodeData>,
+
   commentNode: {
     component: CommentNode,
     create: (extraFields = {}): CommentNodeData => ({ label: '', text: '', ...extraFields }),
-    defaultZIndex: -1,
+    defaultZIndex: DEFAULT_Z_INDEX.commentNode,
   } satisfies NodeRegistryEntry<CommentNodeData>,
 
   sectionNode: {
     component: SectionNode,
     create: (extraFields = {}): SectionNodeData => ({ label: 'New Section', ...extraFields }),
-    defaultZIndex: -10,
+    defaultZIndex: DEFAULT_Z_INDEX.sectionNode,
   } satisfies NodeRegistryEntry<SectionNodeData>,
 
   annotationNode: {

@@ -2,10 +2,11 @@ import { memo, useMemo, useCallback } from "react";
 import { Handle, Position, NodeProps, useStore, ReactFlowState } from "reactflow";
 import { ConditionNodeData, Branch, Variable } from "../../models/story";
 import { AlertCircle, X } from "lucide-react";
+import { ZoomedOut } from "./ZoomedOut";
 import { nodePropsEqual } from "./nodePropsEqual";
 import { useEditor } from "../../editor/EditorContext";
 import { DEFAULT_BRANCHES } from "../../core/branch";
-import { NodeFrame, accentStyle, nodeIconButton } from "./nodeChrome";
+import { NodeFrame, StatusBadge, accentStyle, nodeIconButton } from "./nodeChrome";
 
 const ConditionInput = ({
   value,
@@ -207,7 +208,7 @@ const ConditionNode = ({ id, data, selected }: NodeProps<ConditionNodeData>) => 
                 position={Position.Right}
                 id={branch.id}
                 // Connected cases keep a filled dot where their line starts.
-                className={`!-right-[5px] !h-3 !w-3 !border-nt-line-strong transition-colors hover:!border-nt-accent ${isConnected ? "!bg-nt-line-strong" : "!bg-nt-bg"}`}
+                className={`!-right-[7px] !h-3 !w-3 !border-nt-line-strong transition-colors hover:!border-nt-accent ${isConnected ? "!bg-nt-line-strong" : "!bg-nt-bg"}`}
               />
             </div>
           );
@@ -219,6 +220,7 @@ const ConditionNode = ({ id, data, selected }: NodeProps<ConditionNodeData>) => 
           <AlertCircle size={12} />
         </span>
       )}
+      <ZoomedOut title="Branch" status={hasError ? <StatusBadge status="error" hint="A condition uses an unknown variable" /> : `${branches.length} cases`} />
     </NodeFrame>
   );
 };

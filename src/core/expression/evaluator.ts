@@ -1,8 +1,37 @@
+import { isArrayValue, isObjectValue } from '../../models/story';
 import { Expr } from './ast';
 
 export interface EvalContext {
   resolveIdentifier: (name: string) => unknown;
   callFunction?: (name: string, args: unknown[]) => unknown;
+}
+
+// Variables keep lists/objects in their editor shapes ({elementType, elements}
+// and {keys: {name: {type, value}}}); reading into them unwraps to the item.
+function readKey(target: unknown, key: string | number): unknown {
+  if (isArrayValue(target)) {
+    if (key === 'length') return target.elements.length;
+    const i = Number(key);
+    if (Number.isInteger(i) && i >= 0 && i < target.elements.length) return target.elements[i];
+    throw new Error(`List has no item ${key}`);
+  }
+  if (isObjectValue(target)) {
+    if (String(key) in target.keys) return target.keys[String(key)].value;
+    throw new Error(`Object has no key "${key}"`);
+  }
+  if (typeof target === 'string' && key === 'length') return target.length;
+  if (target && typeof target === 'object' && String(key) in target) return (target as Record<string, unknown>)[String(key)];
+  throw new Error(`Cannot read "${key}" of ${target === undefined ? 'nothing' : JSON.stringify(target)}`);
+}
+
+// Authors aren't programmers: "5" == 5 should hold, and two lists with the
+// same items are the same list.
+export function looseEqual(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a === 'number' && typeof b === 'string') return b.trim() !== '' && Number(b) === a;
+  if (typeof a === 'string' && typeof b === 'number') return a.trim() !== '' && Number(a) === b;
+  if (a && b && typeof a === 'object' && typeof b === 'object') return JSON.stringify(a) === JSON.stringify(b);
+  return false;
 }
 
 export function evaluate(expr: Expr, ctx: EvalContext): unknown {
@@ -30,14 +59,26 @@ export function evaluate(expr: Expr, ctx: EvalContext): unknown {
         case '-': return (left as number) - (right as number);
         case '*': return (left as number) * (right as number);
         case '/': return (left as number) / (right as number);
-        case '==': return left === right;
-        case '!=': return left !== right;
+        case '%': return (left as number) % (right as number);
+        case '==': return looseEqual(left, right);
+        case '!=': return !looseEqual(left, right);
         case '>': return Number(left) > Number(right);
         case '<': return Number(left) < Number(right);
         case '>=': return Number(left) >= Number(right);
         case '<=': return Number(left) <= Number(right);
       }
       throw new Error(`Unsupported operator: ${(expr as any).op}`);
+    }
+
+    case 'ternary':
+      return evaluate(expr.test, ctx) ? evaluate(expr.then, ctx) : evaluate(expr.otherwise, ctx);
+
+    case 'member':
+      return readKey(evaluate(expr.object, ctx), expr.property);
+
+    case 'index': {
+      const key = evaluate(expr.index, ctx);
+      return readKey(evaluate(expr.object, ctx), typeof key === 'number' ? key : String(key));
     }
 
     case 'call': {

@@ -119,7 +119,7 @@ export function UsageMatrix({ graph, variables, analysis, onFocusNode }: { graph
               })}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="nt-rows">
             {rows.map((row) => (
               <tr key={row.name} className="group">
                 <th scope="row" className="sticky left-0 z-10 border-b border-r border-nt-line bg-nt-bg px-4 py-2 text-left font-normal group-hover:bg-nt-surface">

@@ -1,20 +1,19 @@
-import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
+import { useCallback, useEffect, useRef, useMemo } from 'react';
 import {
   useNodesState,
   useEdgesState,
-  MarkerType,
   Connection,
   Edge,
   Node
 } from 'reactflow';
-import { CanvasNode } from '../adapters/reactFlow';
+import { CanvasNode, EDGE_DEFAULTS } from '../adapters/reactFlow';
 import { useProjectState } from './useProjectState';
 import { nodeRegistry, NodeTypeKey } from '../core/nodes/nodeRegistry';
 import { useCommandHistory } from '../editor/history/useCommandHistory';
 import { CommandContext } from '../editor/commands/types';
 import { addElementsCommand } from '../editor/commands/addElementsCommand';
 import { deleteNodeCommand } from '../editor/commands/deleteNodeCommand';
-import { connectEdgeCommand } from '../editor/commands/connectEdgeCommand';
+import { alreadyLinked, connectEdgeCommand } from '../editor/commands/connectEdgeCommand';
 import { reconnectEdgeCommand } from '../editor/commands/reconnectEdgeCommand';
 import { deleteEdgeCommand } from '../editor/commands/deleteEdgeCommand';
 import { updateNodeCommand } from '../editor/commands/updateNodeCommand';
@@ -44,8 +43,6 @@ export function useFlowLogic(projectIdOrName?: string) {
   // whose identity changes whenever canUndo/canRedo flip.
   const { execute } = history;
 
-  const [jumpClipboard, setJumpClipboard] = useState<{ id: string; label: string } | null>(null);
-
   // Records every dragged node's transform (position/parentNode/extent) at drag
   // start — ReactFlow reports all nodes actually being dragged (the whole
   // selection, not just the one under the cursor) as the drag handler's third
@@ -62,7 +59,9 @@ export function useFlowLogic(projectIdOrName?: string) {
     }));
   }, []);
 
-    const { project, setProject, isInitializing, lastSaved, saveNow, getLiveProject } = useProjectState(nodes, edges, setNodes, setEdges, projectIdOrName);
+    const { project, setProject, isInitializing, notFound, lastSaved, saveNow, getLiveProject, upgraded } = useProjectState(nodes, edges, setNodes, setEdges, projectIdOrName);
+    const clearHistory = history.clear;
+    useEffect(() => clearHistory(), [project.activeBoardId, clearHistory]);
 
     // Clipboard for copy/paste (stores nodes + edges snapshot)
     const clipboardRef = useRef<{ nodes: CanvasNode[]; edges: Edge[] } | null>(null);
@@ -147,10 +146,7 @@ export function useFlowLogic(projectIdOrName?: string) {
             id: `e-${sourceId}-${id}`,
             source: sourceId,
             target: id,
-            type: 'floating',
-            animated: false,
-            markerEnd: { type: MarkerType.ArrowClosed, width: 20, height: 20 },
-            style: { stroke: '#71717a' },
+            ...EDGE_DEFAULTS,
         };
         execute(addElementsCommand(ctx, [newNode], [edge], true));
     }, [ctx, execute]);
@@ -177,10 +173,6 @@ export function useFlowLogic(projectIdOrName?: string) {
       execute(updateEdgeCommand(ctx, id, (e) => ({ ...e, style: { ...e.style, stroke: color } })));
   }, [ctx, execute]);
 
-  const updateEdgeLabel = useCallback((id: string, label: string) => {
-      execute(updateEdgeCommand(ctx, id, (e) => ({ ...e, label })));
-  }, [ctx, execute]);
-
   const onConnect = useCallback((params: Connection) => {
     // ReactFlow's Connection type allows null endpoints mid-drag; onConnect is
     // only ever called once both are resolved, but narrows for strict mode.
@@ -188,12 +180,7 @@ export function useFlowLogic(projectIdOrName?: string) {
     if (params.source === params.target) return;
 
     const edges = edgesRef.current;
-    const isDuplicate = edges.some(edge =>
-      (edge.source === params.source && edge.target === params.target) ||
-      (edge.source === params.target && edge.target === params.source)
-    );
-
-    if (isDuplicate) return;
+    if (alreadyLinked(nodesRef.current, edges, params.source, params.target, params.sourceHandle ?? null)) return;
 
     const sourceNode = nodesRef.current.find(n => n.id === params.source);
     let existingBranchEdge: Edge | undefined;
@@ -203,6 +190,9 @@ export function useFlowLogic(projectIdOrName?: string) {
             e.source === params.source &&
             e.sourceHandle === params.sourceHandle
         );
+    } else if (sourceNode?.type === 'setNode') {
+        // One way out: a new line replaces the old one.
+        existingBranchEdge = edges.find(e => e.source === params.source);
     }
 
     const edge: Edge = {
@@ -214,11 +204,8 @@ export function useFlowLogic(projectIdOrName?: string) {
         target: params.target,
         sourceHandle: params.sourceHandle,
         targetHandle: params.targetHandle,
-        type: 'floating',
         id: createId('edge'),
-        animated: false,
-        markerEnd: { type: MarkerType.ArrowClosed, width: 20, height: 20 },
-        style: { stroke: '#71717a'}
+        ...EDGE_DEFAULTS,
     };
     execute(connectEdgeCommand(ctx, edge, existingBranchEdge));
   }, [ctx, execute]);
@@ -264,10 +251,10 @@ export function useFlowLogic(projectIdOrName?: string) {
     updateEdge,
     updateEdgeData,
     updateEdgeColor,
-    updateEdgeLabel,
     project,
     setProject,
     isInitializing,
+    notFound,
     lastSaved,
     saveNow,
     getLiveProject,
@@ -276,8 +263,7 @@ export function useFlowLogic(projectIdOrName?: string) {
     hasClipboard,
     duplicateNodes,
     addConnectedScene,
-    jumpClipboard,
-    setJumpClipboard,
+    upgraded,
     undo: history.undo,
     redo: history.redo,
     canUndo: history.canUndo,

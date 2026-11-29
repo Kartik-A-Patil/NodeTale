@@ -19,3 +19,11 @@ export function connectEdgeCommand(ctx: CommandContext, edgeToAdd: Edge, edgeToR
     },
   };
 }
+
+/** Would connecting these add nothing? A branch case and a Set values node have
+ *  one way out each, so they replace theirs rather than count as a repeat. */
+export function alreadyLinked(nodes: { id: string; type?: string }[], edges: Edge[], source: string, target: string, sourceHandle: string | null): boolean {
+  const branch = nodes.find((n) => n.id === source)?.type === 'conditionNode';
+  return edges.some((e) => (e.source === source && e.target === target && (!branch || e.sourceHandle === sourceHandle))
+    || (!branch && e.source === target && e.target === source));
+}

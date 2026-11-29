@@ -2,15 +2,18 @@
   "name": "nodetale",
   "private": true,
   "version": "1.0.0",
+  "license": "MIT",
   "description": "NodeTale is a visually programmable story and logic engine.",
   "author": "NodeTale",
   "type": "module",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "vite --config configs/vite.web.config.ts",
+    "prebuild": "npm run typecheck && npm test",
     "build": "vite build --config configs/vite.web.config.ts",
     "preview": "vite preview --config configs/vite.web.config.ts",
     "dev:electron": "electron-vite dev --config configs/electron.vite.config.ts -- --no-sandbox",
+    "prebuild:electron": "npm run typecheck && npm test",
     "build:electron": "electron-vite build --config configs/electron.vite.config.ts",
     "preview:electron": "electron-vite preview --config configs/electron.vite.config.ts -- --no-sandbox",
     "clean": "node scripts/clean.js",
@@ -18,7 +21,10 @@
     "dist:linux": "npm run build:electron && electron-builder --linux",
     "dist:win": "npm run build:electron && electron-builder --win",
     "dist:mac": "npm run build:electron && electron-builder --mac",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e/run.mjs",
+    "typecheck": "tsc --noEmit -p .",
+    "check": "npm run typecheck && npm run lint && npm test && npm run test:e2e",
     "lint": "eslint ."
   },
   "devDependencies": {
@@ -35,7 +41,6 @@
     "@types/d3-shape": "^3.2.0",
     "@types/d3-transition": "^3.0.9",
     "@types/d3-zoom": "^3.0.8",
-    "@types/file-saver": "^2.0.7",
     "@types/node": "^22.14.0",
     "@types/prismjs": "^1.26.5",
     "@types/react": "^19.3.0",
@@ -55,7 +60,6 @@
     "electron-vite": "^5.0.0",
     "eslint": "^10.11.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "file-saver": "^2.0.5",
     "globals": "^17.12.0",
     "jsdom": "^29.1.1",
     "jszip": "^3.10.1",
@@ -74,6 +78,7 @@
     "vitest": "^3.2.4"
   },
   "dependencies": {
+    "@dagrejs/dagre": "3.1.3",
     "@floating-ui/dom": "^1.7.0",
     "@tiptap/core": "3.31.3",
     "@tiptap/extension-text-style": "3.31.3",
@@ -81,6 +86,8 @@
     "@tiptap/pm": "3.31.3",
     "@tiptap/react": "^3.31.3",
     "@tiptap/starter-kit": "^3.31.3",
-    "@tiptap/suggestion": "3.31.3"
+    "@tiptap/suggestion": "3.31.3",
+    "gsap": "3.15.1",
+    "qrcode-generator": "1.4.4"
   }
 }

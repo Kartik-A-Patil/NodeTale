@@ -1,126 +1,37 @@
 import { Project } from '../models/story';
-import JSZip from 'jszip';
-import { saveAs } from 'file-saver';
+import { compactProject } from '../services/storageService';
+import { EXTENSION_MIME } from '../services/projectImport';
 import { getStorageAdapter } from '../services/storage';
 
-// Keep a narrow set of node data keys to avoid bloated JSON exports
-const pickNodeData = (data: any) => {
-    const {
-        label,
-        content,
-        assets,
-        branches,
-        jumpTargetId,
-        jumpTargetLabel,
-        text,
-        color,
-        date,
-        arrowDirection
-    } = data || {};
-
-    // Always include required NodeData fields with safe fallbacks
-    return {
-        label: typeof label === 'string' ? label : '',
-        content: typeof content === 'string' ? content : '',
-        ...(Array.isArray(assets) ? { assets } : {}),
-        ...(Array.isArray(branches) ? { branches } : {}),
-        ...(jumpTargetId ? { jumpTargetId } : {}),
-        ...(jumpTargetLabel ? { jumpTargetLabel } : {}),
-        ...(text ? { text } : {}),
-        ...(color ? { color } : {}),
-        ...(date ? { date } : {}),
-        ...(arrowDirection ? { arrowDirection } : {}),
-    };
+const sanitizeProjectForExport = (project: Project, includeAssets: boolean): Project => {
+    // Deep copy: the zip export rewrites asset urls and node content in place.
+    const cloned: Project = structuredClone(compactProject(project));
+    cloned.assets = cloned.assets.map((asset) => ({ ...asset, url: includeAssets ? asset.url : '' }));
+    // The exporter writes the cover as its own file.
+    if (!includeAssets && cloned.coverImage?.startsWith('data:')) cloned.coverImage = '';
+    return cloned;
 };
 
-const sanitizeProjectForExport = (project: Project, includeAssets: boolean) => {
-    // Shallow clone first
-    const cloned: Project = JSON.parse(JSON.stringify(project));
-
-    // Sanitize boards -> nodes
-    cloned.boards = cloned.boards.map((board) => ({
-        ...board,
-        // Only keep minimal node fields required to restore the flow
-        nodes: board.nodes.map((node) => {
-            const width =
-                typeof node.width === 'number'
-                    ? node.width
-                    : typeof (node as any)?.style?.width === 'number'
-                        ? (node as any).style.width
-                        : undefined;
-            const height =
-                typeof node.height === 'number'
-                    ? node.height
-                    : typeof (node as any)?.style?.height === 'number'
-                        ? (node as any).style.height
-                        : undefined;
-            const zIndex =
-                typeof (node as any).zIndex === 'number'
-                    ? (node as any).zIndex
-                    : typeof (node as any)?.style?.zIndex === 'number'
-                        ? (node as any).style.zIndex
-                        : undefined;
-
-            const style: Record<string, number> = {};
-            if (typeof width === 'number') style.width = width;
-            if (typeof height === 'number') style.height = height;
-            if (typeof zIndex === 'number') style.zIndex = zIndex;
-
-            return {
-                id: node.id,
-                type: node.type,
-                position: node.position,
-                data: pickNodeData(node.data),
-                // Preserve user sizing/z-order so layout stays intact after import
-                ...(typeof width === 'number' ? { width } : {}),
-                ...(typeof height === 'number' ? { height } : {}),
-                ...(typeof zIndex === 'number' ? { zIndex } : {}),
-                ...(Object.keys(style).length ? { style } : {}),
-                // Keep parentNode to restore nesting; drop layout-calculated props
-                ...(node.parentNode ? { parentNode: node.parentNode } : {}),
-            };
-        }),
-        // Keep edges lean
-        edges: board.edges.map((edge) => ({
-            id: edge.id,
-            source: edge.source,
-            target: edge.target,
-            sourceHandle: edge.sourceHandle,
-            targetHandle: edge.targetHandle,
-            type: edge.type,
-        })),
-    }));
-
-    // Assets: if not including assets, clear urls; otherwise they will be rewritten later
-    cloned.assets = cloned.assets.map((asset) => ({
-        ...asset,
-        url: includeAssets ? asset.url : '',
-    }));
-
-    // Drop cover image in JSON (exporter handles file separately)
-    if (!includeAssets && cloned.coverImage && cloned.coverImage.startsWith('data:')) {
-        cloned.coverImage = '';
-    }
-
-    return cloned;
+// A plain <a download>: every browser and Electron support it, no library needed.
+const downloadBlob = (blob: Blob, fileName: string) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 
 export const exportProject = (project: Project) => {
     const sanitized = sanitizeProjectForExport(project, false);
     const jsonString = JSON.stringify(sanitized); // no pretty print
-    const blob = new Blob([jsonString], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    
-    const downloadAnchorNode = document.createElement('a');
-    downloadAnchorNode.setAttribute('href', url);
-    downloadAnchorNode.setAttribute('download', project.name.replace(/\s+/g, '_') + '.json');
-    document.body.appendChild(downloadAnchorNode);
-    downloadAnchorNode.click();
-    downloadAnchorNode.remove();
-    URL.revokeObjectURL(url);
+    downloadBlob(new Blob([jsonString], { type: 'application/json' }), project.name.replace(/\s+/g, '_') + '.json');
 };
 
 export const exportProjectAsZip = async (project: Project, includeAssets: boolean) => {
+    const { default: JSZip } = await import('jszip');
     const zip = new JSZip();
     
     // Sanitize upfront to drop bulky or unused fields
@@ -140,27 +51,8 @@ export const exportProjectAsZip = async (project: Project, includeAssets: boolea
         return { type, data };
     };
 
-    // Helper to get extension from mime type
-    const getExtension = (mimeType: string) => {
-        switch (mimeType) {
-            case 'image/jpeg': return 'jpg';
-            case 'image/png': return 'png';
-            case 'image/gif': return 'gif';
-            case 'image/webp': return 'webp';
-            case 'image/svg+xml': return 'svg';
-            case 'audio/mpeg': return 'mp3';
-            case 'audio/wav': return 'wav';
-            case 'audio/ogg': return 'ogg';
-            case 'audio/webm': return 'webm';
-            case 'audio/opus': return 'opus';
-            case 'audio/mp4': return 'm4a';
-            case 'video/mp4': return 'mp4';
-            case 'video/webm': return 'webm';
-            case 'video/ogg': return 'ogv';
-            case 'video/quicktime': return 'mov';
-            default: return 'bin';
-        }
-    };
+    const getExtension = (mimeType: string) =>
+        Object.keys(EXTENSION_MIME).find((ext) => EXTENSION_MIME[ext] === mimeType.split(';')[0]) ?? 'bin';
 
     // 1. Handle Cover Image (always strip from JSON, optionally export as file)
     if (projectToSave.coverImage && projectToSave.coverImage.startsWith('data:')) {
@@ -200,7 +92,6 @@ export const exportProjectAsZip = async (project: Project, includeAssets: boolea
                 // If it has a Blob URL (modern), fetch via ID.
                 
                 let blob: Blob | null = null;
-                const ext = getExtension(asset.type);
 
                 if (asset.url && asset.url.startsWith('data:')) {
                      // Fallback for non-migrated assets?
@@ -214,6 +105,7 @@ export const exportProjectAsZip = async (project: Project, includeAssets: boolea
                 }
 
                 if (blob) {
+                    const ext = getExtension(blob.type);
                     const folderPath = getFolderPath(asset.parentId);
                     const fileName = asset.name; 
                     const hasExt = fileName.includes('.');
@@ -304,5 +196,5 @@ export const exportProjectAsZip = async (project: Project, includeAssets: boolea
 
     // Generate ZIP
     const content = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
-    saveAs(content, `${project.name.replace(/\s+/g, "_")}.zip`);
+    downloadBlob(content, `${project.name.replace(/\s+/g, '_')}.zip`);
 };

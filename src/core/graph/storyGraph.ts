@@ -1,9 +1,11 @@
-import { Project, isConditionNode, isElementNode, isJumpNode } from '../../models/story';
+import { Project, isStartNode, isSetNode, isConditionNode, isElementNode, isJumpNode } from '../../models/story';
 import { parseExpression, parseScript } from '../expression/parser';
 import { collectExprIdentifiers } from '../validation/identifierCollector';
-import { extractScriptCode } from '../runtime/htmlScript';
+import { extractScriptCode } from '../../utils/html';
 import { Stmt } from '../expression/ast';
 import { DEFAULT_BRANCHES, branchLabel } from '../branch';
+import { choiceRulesOf } from '../../utils/edgeLabel';
+import { decodeEntities, VARIABLE_PATTERN } from '../../utils/html';
 
 // One analysis of a project's story structure, shared by the story views
 // (branch map, timeline, path flow, variable tracker) and dashboard stats.
@@ -11,7 +13,7 @@ import { DEFAULT_BRANCHES, branchLabel } from '../branch';
 // choices, a condition node's edges are keyed by branch id (sourceHandle), and
 // a jump node continues at jumpTargetId, which may be on another board.
 
-export type FlowNodeType = 'elementNode' | 'conditionNode' | 'jumpNode';
+export type FlowNodeType = 'elementNode' | 'conditionNode' | 'jumpNode' | 'setNode';
 
 export interface GraphNode {
   id: string;
@@ -68,7 +70,6 @@ export interface StoryGraph {
   variableUse: Map<string, VariableUse>;
 }
 
-const VARIABLE_MENTION = /\{\{\s*([A-Za-z_$][\w$]*)\s*\}\}/g;
 
 const tryParse = <T>(parse: () => T): T | null => {
   try {
@@ -91,18 +92,19 @@ function collectVariableUse(project: Project, nodes: Map<string, GraphNode>): Ma
       if (!nodes.has(node.id)) continue;
       if (isElementNode(node)) {
         const content = node.data.content || '';
-        for (const m of content.matchAll(VARIABLE_MENTION)) usageOf(node.id).shown.add(m[1]);
+        for (const m of content.matchAll(VARIABLE_PATTERN)) {
+          const expr = tryParse(() => parseExpression(decodeEntities(m[1])));
+          if (expr) collectExprIdentifiers(expr, new Set(), usageOf(node.id).shown);
+        }
         const code = content.includes('<pre') ? extractScriptCode(content) : '';
         const statements: Stmt[] = (code && tryParse(() => parseScript(code))) || [];
-        for (const stmt of statements) {
-          if (stmt.kind === 'assign') {
-            usageOf(node.id).set.add(stmt.name);
-            // `x += 1` reads x too
-            if (stmt.op !== '=') usageOf(node.id).checked.add(stmt.name);
-            collectExprIdentifiers(stmt.value, new Set(), usageOf(node.id).checked);
-          } else {
-            collectExprIdentifiers(stmt.expr, new Set(), usageOf(node.id).checked);
-          }
+        walkScript(statements, usageOf(node.id));
+      } else if (isSetNode(node)) {
+        for (const c of node.data.changes ?? []) {
+          if (!c.variable) continue;
+          usageOf(node.id).set.add(c.variable);
+          // add / flip / add to end... read the old value too.
+          if (c.op !== 'set' && c.op !== 'clear') usageOf(node.id).checked.add(c.variable);
         }
       } else if (isConditionNode(node)) {
         for (const b of node.data.branches || DEFAULT_BRANCHES) {
@@ -112,8 +114,34 @@ function collectVariableUse(project: Project, nodes: Map<string, GraphNode>): Ma
         }
       }
     }
+    // A choice's own condition/effect counts as its scene using those variables.
+    for (const edge of board.edges) {
+      if (!nodes.has(edge.source)) continue;
+      const { condition, effect } = choiceRulesOf(edge);
+      const expr = condition?.trim() && tryParse(() => parseExpression(condition));
+      if (expr) collectExprIdentifiers(expr, new Set(), usageOf(edge.source).checked);
+      const stmts = effect?.trim() && tryParse(() => parseScript(effect));
+      if (stmts) walkScript(stmts, usageOf(edge.source));
+    }
   }
   return uses;
+}
+
+function walkScript(statements: Stmt[], u: { set: Set<string>; checked: Set<string> }) {
+  for (const stmt of statements) {
+    if (stmt.kind === 'assign') {
+      u.set.add(stmt.name);
+      // `x += 1` reads x too
+      if (stmt.op !== '=') u.checked.add(stmt.name);
+      collectExprIdentifiers(stmt.value, new Set(), u.checked);
+    } else if (stmt.kind === 'if') {
+      collectExprIdentifiers(stmt.test, new Set(), u.checked);
+      walkScript(stmt.then, u);
+      if (stmt.otherwise) walkScript(stmt.otherwise, u);
+    } else {
+      collectExprIdentifiers(stmt.expr, new Set(), u.checked);
+    }
+  }
 }
 
 export function buildStoryGraph(project: Project): StoryGraph {
@@ -123,7 +151,7 @@ export function buildStoryGraph(project: Project): StoryGraph {
 
   for (const board of project.boards) {
     for (const node of board.nodes) {
-      if (node.type !== 'elementNode' && node.type !== 'conditionNode' && node.type !== 'jumpNode') continue;
+      if (node.type !== 'elementNode' && node.type !== 'conditionNode' && node.type !== 'jumpNode' && node.type !== 'setNode') continue;
       // Node IDs are generated globally; keep the first node if imported data has duplicates.
       if (nodes.has(node.id)) continue;
       nodes.set(node.id, {
@@ -140,7 +168,6 @@ export function buildStoryGraph(project: Project): StoryGraph {
   }
 
   for (const board of project.boards) {
-    const boardNodes = new Map(board.nodes.map((n) => [n.id, n]));
     for (const node of board.nodes) {
       if (!nodes.has(node.id)) continue;
       const links = out.get(node.id)!;
@@ -150,7 +177,14 @@ export function buildStoryGraph(project: Project): StoryGraph {
         else deadEnds.push({ nodeId: node.id, what: 'jump' });
         continue;
       }
-      const edges = board.edges.filter((e) => e.source === node.id && nodes.has(e.target) && boardNodes.has(e.target));
+      // A target on another board is a portal; the story simply continues there.
+      const edges = board.edges.filter((e) => e.source === node.id && nodes.has(e.target));
+      // "Set values" passes straight through to its one connection.
+      if (isSetNode(node)) {
+        if (edges[0]) links.push({ source: node.id, target: edges[0].target, kind: 'branch' });
+        else deadEnds.push({ nodeId: node.id, what: 'next' });
+        continue;
+      }
       if (isConditionNode(node)) {
         for (const b of node.data.branches || DEFAULT_BRANCHES) {
           const edge = edges.find((e) => e.sourceHandle === b.id);
@@ -164,7 +198,7 @@ export function buildStoryGraph(project: Project): StoryGraph {
   }
 
   const activeBoard = project.boards.find((b) => b.id === project.activeBoardId) || project.boards[0];
-  const startNode = activeBoard?.nodes.find((n) => nodes.has(n.id) && n.data?.label?.toLowerCase() === 'start');
+  const startNode = activeBoard?.nodes.find((n) => nodes.has(n.id) && isStartNode(n));
   const startId = startNode?.id ?? null;
 
   // Iterative DFS: preorder (story order), back-edges (loops).

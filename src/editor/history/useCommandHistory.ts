@@ -59,9 +59,17 @@ export function useCommandHistory() {
     forceRender();
   }, []);
 
+  /** Commands act on the open board; on another board they'd be wrong. */
+  const clear = useCallback(() => {
+    if (!pastRef.current.length && !futureRef.current.length) return;
+    pastRef.current = [];
+    futureRef.current = [];
+    forceRender();
+  }, []);
+
   const canUndo = pastRef.current.length > 0;
   const canRedo = futureRef.current.length > 0;
   // Memoized so consumers can depend on the object without re-creating their
   // callbacks every render.
-  return useMemo(() => ({ execute, undo, redo, canUndo, canRedo }), [execute, undo, redo, canUndo, canRedo]);
+  return useMemo(() => ({ execute, undo, redo, clear, canUndo, canRedo }), [execute, undo, redo, clear, canUndo, canRedo]);
 }

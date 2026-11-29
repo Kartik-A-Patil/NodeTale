@@ -1,6 +1,6 @@
 import { useCallback, useReducer, useRef } from "react";
 import { Project } from "../models/story";
-import { StoryRuntime } from "../core/runtime/StoryRuntime";
+import { StoryRuntime, PlaySnapshot } from "../core/runtime/StoryRuntime";
 
 // Thin React wrapper around StoryRuntime (src/core/runtime/StoryRuntime.ts),
 // which holds all the actual play-mode logic and has no React dependency. This
@@ -18,8 +18,8 @@ export const usePlayModeLogic = (
 
   const [, forceRender] = useReducer((x: number) => x + 1, 0);
 
-  const handleOptionClick = useCallback((targetId: string) => {
-    runtime.choose(targetId);
+  const handleOptionClick = useCallback((edgeId: string) => {
+    runtime.choose(edgeId);
     forceRender();
   }, [runtime]);
 
@@ -28,8 +28,29 @@ export const usePlayModeLogic = (
     forceRender();
   }, [runtime]);
 
-  const restart = useCallback(() => {
-    runtime.restart();
+  const answer = useCallback((answers: Record<string, unknown>) => {
+    runtime.answer(answers);
+    forceRender();
+  }, [runtime]);
+
+  const setValue = useCallback((name: string, value: unknown) => {
+    runtime.setValue(name, value);
+    forceRender();
+  }, [runtime]);
+
+  const rewindTo = useCallback((index: number) => {
+    runtime.rewindTo(index);
+    forceRender();
+  }, [runtime]);
+
+  const restore = useCallback((snapshot: PlaySnapshot) => {
+    const ok = runtime.restore(snapshot);
+    forceRender();
+    return ok;
+  }, [runtime]);
+
+  const restart = useCallback((overrides?: Record<string, unknown>) => {
+    runtime.restart(overrides);
     forceRender();
   }, [runtime]);
 
@@ -42,11 +63,23 @@ export const usePlayModeLogic = (
   return {
     currentNode: state.currentNode,
     runtimeVars: state.runtimeVars,
+    values: state.values,
     getOptions,
     handleOptionClick,
     restart,
     goBack,
+    rewindTo,
+    restore,
+    getLog: () => runtime.getLog(),
+    snapshot: () => runtime.snapshot(),
     canGoBack: state.canGoBack,
     projectAssets: state.projectAssets,
+    errors: state.errors,
+    changes: state.changes,
+    turn: state.turn,
+    trace: state.trace,
+    setValue,
+    asking: state.asking,
+    answer,
   };
 };

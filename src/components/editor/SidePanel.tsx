@@ -3,9 +3,11 @@ import { X } from 'lucide-react';
 import { Project } from '../../models/story';
 import { Diagnostic } from '../../core/validation/types';
 import { BoardsList } from '../sidebar/BoardsList';
-import { VariablesList } from '../sidebar/VariablesList';
+import { VariablesList, VariablesEditor } from '../sidebar/VariablesList';
 import { AssetsList } from '../sidebar/AssetsList';
 import { ProblemsList } from '../sidebar/ProblemsList';
+import { PanelHeader } from '../ui/panel';
+import { SHEET_HEIGHT, sidePanelWidth, useNarrow, useWindowWidth } from '../ui/useWindowWidth';
 import { island, toolButton } from './editorStyles';
 import { PanelId } from './EditorTopBar';
 
@@ -13,15 +15,25 @@ interface SidePanelProps {
   panel: PanelId;
   project: Project;
   setProject: React.Dispatch<React.SetStateAction<Project>>;
+  getLiveProject: () => Project;
+  onDuplicateBoard: (boardId: string) => void;
+  /** A view-only guest: boards can be opened, not changed. */
+  readOnly: boolean;
   diagnostics: Diagnostic[];
+  variablesEditor: VariablesEditor;
   onClose: () => void;
+  /** On its way out: still drawn, no longer usable. */
+  closing?: boolean;
 }
 
 const TITLES: Record<PanelId, string> = { boards: 'Boards', variables: 'Variables', assets: 'Assets', problems: 'Problems' };
 
-// One floating panel over the canvas's left side for the story's lists.
-// Escape closes it (unless focus is in one of its fields).
-export function SidePanel({ panel, project, setProject, diagnostics, onClose }: SidePanelProps) {
+// One floating panel for the story's lists: down the canvas's left side, or a
+// bottom sheet in a narrow window. Escape closes it (unless focus is in one of
+// its fields).
+export function SidePanel({ panel, project, setProject, getLiveProject, onDuplicateBoard, readOnly, diagnostics, variablesEditor, onClose, closing }: SidePanelProps) {
+  const narrow = useNarrow();
+  const windowWidth = useWindowWidth();
   // Registered once, reading the latest onClose from a ref. Re-registering on
   // every render (onClose is a new function each time) lost Escape presses: the
   // shortcut handler's state update committed between document listeners, and
@@ -38,18 +50,15 @@ export function SidePanel({ panel, project, setProject, diagnostics, onClose }: 
   }, []);
 
   return (
-    <aside aria-label={TITLES[panel]}
-      className={`absolute bottom-3 left-3 top-[4.25rem] z-20 flex w-80 max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden ${island}`}>
-      <header className="flex items-center justify-between border-b border-nt-line py-1.5 pl-4 pr-1.5">
-        <h2 className="text-sm font-semibold text-nt-ink">
-          {TITLES[panel]}
-          {panel === 'problems' && diagnostics.length > 0 && <span className="ml-2 font-normal text-nt-ink-3">{diagnostics.length}</span>}
-        </h2>
+    <aside data-side-panel={panel} data-sheet={narrow || undefined} data-closing={closing || undefined} inert={closing || undefined} aria-label={TITLES[panel]}
+      style={narrow ? { height: SHEET_HEIGHT } : { width: sidePanelWidth(windowWidth) }}
+      className={`absolute bottom-3 left-3 z-20 flex flex-col overflow-hidden ${narrow ? 'right-3' : 'top-[3.875rem]'} ${island}`}>
+      <PanelHeader title={TITLES[panel]}>
         <button type="button" onClick={onClose} className={toolButton} aria-label={`Close ${TITLES[panel]}`}><X size={16} /></button>
-      </header>
+      </PanelHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {panel === 'boards' && <BoardsList project={project} setProject={setProject} />}
-        {panel === 'variables' && <VariablesList project={project} setProject={setProject} />}
+        {panel === 'boards' && <BoardsList project={project} setProject={setProject} getLiveProject={getLiveProject} onDuplicate={onDuplicateBoard} readOnly={readOnly} />}
+        {panel === 'variables' && <VariablesList project={project} setProject={setProject} editor={variablesEditor} />}
         {panel === 'assets' && <AssetsList project={project} setProject={setProject} />}
         {panel === 'problems' && <ProblemsList diagnostics={diagnostics} />}
       </div>

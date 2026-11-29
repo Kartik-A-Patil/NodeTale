@@ -54,7 +54,7 @@ export function NodeAudioList({
             >
               <Music size={12} className="shrink-0 text-nt-ink-3 transition-colors group-hover:text-nt-accent" />
               <span className="min-w-0 truncate">{asset.name}</span>
-              {meta && <span className="shrink-0 text-[10px] text-nt-ink-3">{meta}</span>}
+              {meta && <span className="shrink-0 text-[11px] text-nt-ink-3">{meta}</span>}
             </button>
             <button type="button" onClick={() => onDetach(asset)} aria-label={`Detach ${asset.name}`} title="Detach from scene" className={detachButton}>
               <X size={12} />

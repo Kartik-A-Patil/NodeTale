@@ -1,4 +1,5 @@
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
+import { shortId } from '../utils/id';
 import { Project } from '../models/story';
 import { getStorageAdapter } from './storage';
 import { saveProject, checkProjectNameExists } from './storageService';
@@ -16,9 +17,9 @@ const uniqueName = async (base: string, suffix: (n: number) => string): Promise<
 };
 
 export async function createExampleProject(): Promise<Project> {
-  // Use document.baseURI for reliable resolution in all environments
-  // (file:// in Electron prod, http:// in dev/web)
-  const baseUrl = new URL('./', document.baseURI).href;
+  // The app's base ("/" on the web, "./" in Electron's file://), not the
+  // page's own path, which is now /<project id> on the web.
+  const baseUrl = new URL(import.meta.env.BASE_URL, document.baseURI).href;
 
   const res = await fetch(`${baseUrl}assets/Example_Project/Project.json`);
   if (!res.ok) throw new Error('Could not load Example Project');
@@ -88,7 +89,7 @@ export async function createExampleProject(): Promise<Project> {
 
   const newProject: Project = {
     ...project,
-    id: crypto.randomUUID(),
+    id: shortId(),
     name: await uniqueName(project.name || 'Example Project', (n) => `Example Project (${n})`),
   };
   await saveProject(newProject);
@@ -102,7 +103,9 @@ export async function importProjectFile(file: File): Promise<Project> {
   return finalizeAndSaveImportedProject(importedProject);
 }
 
-const EXTENSION_MIME: Record<string, string> = {
+// File extension <-> media type, for assets going into and out of .zip exports.
+// Listed preferred-extension first, so reverse lookups pick jpg over jpeg.
+export const EXTENSION_MIME: Record<string, string> = {
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
   png: 'image/png',
@@ -112,10 +115,13 @@ const EXTENSION_MIME: Record<string, string> = {
   mp3: 'audio/mpeg',
   wav: 'audio/wav',
   ogg: 'audio/ogg',
-  webm: 'video/webm',
-  mp4: 'video/mp4',
-  mov: 'video/quicktime',
+  opus: 'audio/opus',
   m4a: 'audio/mp4',
+  weba: 'audio/webm',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  ogv: 'video/ogg',
+  mov: 'video/quicktime',
 };
 
 const getMimeFromPath = (path: string) => {
@@ -183,7 +189,9 @@ const rehydrateEmbeddedImages = async (project: Project, zip: JSZip) => {
 };
 
 const importZipProject = async (file: File): Promise<Project> => {
-  const zip = await JSZip.loadAsync(file);
+  // Loaded on demand: zip support is ~30 KB gzipped that most visits never use.
+  const { default: JSZipLib } = await import('jszip');
+  const zip = await JSZipLib.loadAsync(file);
   const projectFile = zip.file('Project.json');
   if (!projectFile) throw new Error('Project.json not found in ZIP');
 
@@ -203,7 +211,8 @@ const importZipProject = async (file: File): Promise<Project> => {
   return finalizeAndSaveImportedProject(importedProject);
 };
 
-const finalizeAndSaveImportedProject = async (importedProject: Project): Promise<Project> => {
+/** Saves an imported story (file or share link) as a new project with a unique name. */
+export const finalizeAndSaveImportedProject = async (importedProject: Project): Promise<Project> => {
   // Unique name without losing board/node references
   const newName = await uniqueName(importedProject.name, (n) =>
     n === 1 ? `${importedProject.name} (Imported)` : `${importedProject.name} (Imported ${n})`
@@ -211,7 +220,7 @@ const finalizeAndSaveImportedProject = async (importedProject: Project): Promise
 
   const newProject: Project = {
     ...importedProject,
-    id: crypto.randomUUID(),
+    id: shortId(),
     name: newName,
   };
 

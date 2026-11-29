@@ -18,11 +18,40 @@ export interface ObjectValue {
   }>;
 }
 
+export const isArrayValue = (v: unknown): v is ArrayValue =>
+  !!v && typeof v === 'object' && Array.isArray((v as ArrayValue).elements);
+export const isObjectValue = (v: unknown): v is ObjectValue =>
+  !!v && typeof v === 'object' && !isArrayValue(v) && !!(v as ObjectValue).keys && typeof (v as ObjectValue).keys === 'object';
+
+/** The scene a story starts from: the one titled "Start". */
+export const isStartNode = (node: { type?: string; data?: { label?: unknown } }): boolean =>
+  node.type !== 'commentNode' && typeof node.data?.label === 'string' && node.data.label.trim().toLowerCase() === 'start';
+
+/** Does `value` fit what this variable was declared as (lists: every item of
+ *  the list's type; objects: every key of its own type)? Scripts can break
+ *  this at play time; the debugger shows it and refuses to add to it. */
+export function matchesType(variable: Pick<Variable, 'type' | 'value'>, value: unknown): boolean {
+  const prim = (t: VariableType, v: unknown) =>
+    t === VariableType.NUMBER ? typeof v === 'number' && Number.isFinite(v) : t === VariableType.BOOLEAN ? typeof v === 'boolean' : typeof v === 'string';
+  switch (variable.type) {
+    case VariableType.ARRAY:
+      return isArrayValue(value) && value.elements.every((e) => prim(value.elementType, e));
+    case VariableType.OBJECT:
+      return isObjectValue(value) && Object.values(value.keys).every((k) => prim(k.type, k.value));
+    default:
+      return prim(variable.type, value);
+  }
+}
+
 export interface Variable {
   id: string;
   name: string;
   type: VariableType;
   value: string | number | boolean | ArrayValue | ObjectValue;
+  /** Shown to the player in Play Mode's status bar. */
+  showInPlay?: boolean;
+  /** Variables with the same group are listed together in the panel. */
+  group?: string;
 }
 
 export interface Folder {
@@ -71,6 +100,26 @@ export interface JumpNodeData extends BaseNodeData {
   jumpTargetLabel?: string;
 }
 
+export type ValueOp = 'set' | 'add' | 'subtract' | 'multiply' | 'divide' | 'append' | 'clear' | 'flip' | 'push' | 'remove' | 'setKey';
+
+/** One change in a "Set values" node. */
+export interface ValueChange {
+  id: string;
+  /** Variable name. */
+  variable: string;
+  op: ValueOp;
+  /** Objects: which key "set key" changes. */
+  key?: string;
+  /** Fixed value, of the variable's type (a list's item type, an object key's type). */
+  value?: string | number | boolean;
+  /** Present: the player is asked this, and the answer is the value. */
+  ask?: string;
+}
+
+export interface SetNodeData extends BaseNodeData {
+  changes?: ValueChange[];
+}
+
 export interface CommentNodeData extends BaseNodeData {
   text?: string;
 }
@@ -86,6 +135,7 @@ export type NodeData =
   | ElementNodeData
   | ConditionNodeData
   | JumpNodeData
+  | SetNodeData
   | CommentNodeData
   | SectionNodeData
   | AnnotationNodeData;
@@ -94,6 +144,7 @@ export type StoryNodeType =
   | 'elementNode'
   | 'conditionNode'
   | 'jumpNode'
+  | 'setNode'
   | 'commentNode'
   | 'sectionNode'
   | 'annotationNode';
@@ -109,55 +160,47 @@ interface StoryNodeBase<T extends StoryNodeType, D extends NodeData> {
   height?: number | null;
   zIndex?: number;
   style?: Record<string, string | number | undefined>;
-  hidden?: boolean;
-  draggable?: boolean;
-  selectable?: boolean;
-  connectable?: boolean;
-  deletable?: boolean;
-  focusable?: boolean;
-  dragHandle?: string;
-  expandParent?: boolean;
-  className?: string;
 }
+
+/** Stacking a node type gets unless it says otherwise: sections behind comments behind everything. */
+export const DEFAULT_Z_INDEX: Partial<Record<StoryNodeType, number>> = { commentNode: -1, sectionNode: -10 };
 
 /** Persisted story content and authored position, without canvas runtime state. */
 export type StoryNode =
   | StoryNodeBase<'elementNode', ElementNodeData>
   | StoryNodeBase<'conditionNode', ConditionNodeData>
   | StoryNodeBase<'jumpNode', JumpNodeData>
+  | StoryNodeBase<'setNode', SetNodeData>
   | StoryNodeBase<'commentNode', CommentNodeData>
   | StoryNodeBase<'sectionNode', SectionNodeData>
   | StoryNodeBase<'annotationNode', AnnotationNodeData>;
 
-/** Persisted graph connection fields; selection and measured canvas state are transient. */
+/** Colour of a connection the author hasn't recoloured. */
+export const DEFAULT_EDGE_STROKE = '#71717a';
+
+/** A connection as stored: only what the author chose. Canvas defaults (edge
+ *  type, arrow, default colour) are filled in on load by toCanvasEdge. */
 export interface StoryEdge {
   id: string;
   source: string;
   target: string;
+  /** Which branch of a condition node this leaves from. */
   sourceHandle?: string | null;
   targetHandle?: string | null;
   type?: string;
+  /** Custom choice text (when data.manualLabel). */
   label?: string;
-  animated?: boolean;
-  markerStart?: { type: string; width?: number; height?: number; color?: string };
-  markerEnd?: { type: string; width?: number; height?: number; color?: string };
+  /** Custom colour. */
   style?: Record<string, string | number | undefined>;
+  /** manualLabel, pathType, and the choice rules (see ChoiceRules). */
   data?: Record<string, unknown>;
-  hidden?: boolean;
-  deletable?: boolean;
-  focusable?: boolean;
-  reconnectable?: boolean | 'source' | 'target';
-  interactionWidth?: number;
-  labelStyle?: Record<string, string | number | undefined>;
-  labelBgStyle?: Record<string, string | number | undefined>;
-  labelBgPadding?: [number, number];
-  labelBgBorderRadius?: number;
-  className?: string;
 }
 
 export interface Board {
   id: string;
   name: string;
+  /** Boards sharing a folder name are shown together. */
+  folder?: string;
   nodes: StoryNode[];
   edges: StoryEdge[];
 }
@@ -172,6 +215,8 @@ export interface Project {
   folders: Folder[];
   coverImage?: string;
   modifiedAt?: number;
+  /** A copy kept from before portals: its jumps stay as they were. */
+  keepJumps?: boolean;
   simulationPresets?: SimulationPreset[];
 }
 
@@ -186,6 +231,7 @@ type NodeShape = { type?: string; data: NodeData };
 export const isElementNode = <T extends NodeShape>(node: T): node is T & { type: 'elementNode'; data: ElementNodeData } => node.type === 'elementNode';
 export const isConditionNode = <T extends NodeShape>(node: T): node is T & { type: 'conditionNode'; data: ConditionNodeData } => node.type === 'conditionNode';
 export const isJumpNode = <T extends NodeShape>(node: T): node is T & { type: 'jumpNode'; data: JumpNodeData } => node.type === 'jumpNode';
+export const isSetNode = <T extends NodeShape>(node: T): node is T & { type: 'setNode'; data: SetNodeData } => node.type === 'setNode';
 export const isAnnotationNode = <T extends NodeShape>(node: T): node is T & { type: 'annotationNode'; data: AnnotationNodeData } => node.type === 'annotationNode';
 
 // Lightweight metadata for listing UI without loading a project's boards.

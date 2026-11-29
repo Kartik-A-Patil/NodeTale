@@ -3,7 +3,9 @@ import { Project } from '../models/story';
 import { CanvasNode } from '../adapters/reactFlow';
 import { INITIAL_PROJECT } from '../constants';
 import { saveProject, loadProject } from '../services/storageService';
-import { Node, Edge, MarkerType } from 'reactflow';
+import { upgradeToPortals } from '../services/backups';
+import { liveSession } from '../services/liveSession';
+import { Node, Edge } from 'reactflow';
 import { withDefaultZIndex } from '../core/nodes/nodeRegistry';
 import { computeBoardHash, hashString } from '../utils/contentHash';
 import { toCanvasEdge, toCanvasNode, toStoryEdge, toStoryNode } from '../adapters/reactFlow';
@@ -18,7 +20,9 @@ const normalizeNodeDimensions = (node: Node): Node => {
   const styleHasHeight = typeof style.height === 'number';
 
   if (hasWidth && !styleHasWidth) style.width = (node as any).width;
-  if (hasHeight && !styleHasHeight) style.height = (node as any).height;
+  // A scene fits its text: only a height set with the resize grip (kept in
+  // style.height) holds it, never one measured on a past save.
+  if (hasHeight && !styleHasHeight && node.type !== 'elementNode') style.height = (node as any).height;
 
   const z = (node as any).zIndex ?? style.zIndex;
   if (typeof z === 'number') style.zIndex = z;
@@ -51,11 +55,7 @@ export const migrateEdgeLabel = (e: Edge): Edge => {
 // to be enforced by per-node mount effects and a forever-running edge effect).
 const normalizeBoard = (nodes: Project['boards'][number]['nodes'], edges: Project['boards'][number]['edges']): { nodes: Node[]; edges: Edge[] } => ({
   nodes: stripContext(nodes.map(toCanvasNode)).map(n => normalizeNodeDimensions(withDefaultZIndex(n as CanvasNode))),
-  edges: edges.map(toCanvasEdge).map(e => migrateEdgeLabel(
-    e.type === 'floating' && (e.animated || !e.markerEnd)
-      ? { ...e, animated: false, markerEnd: { type: MarkerType.ArrowClosed, width: 20, height: 20 } }
-      : e
-  )),
+  edges: edges.map(toCanvasEdge).map(migrateEdgeLabel),
 });
 
 const projectMetaHash = (project: Project): string =>
@@ -66,6 +66,9 @@ const projectMetaHash = (project: Project): string =>
     folders: project.folders,
     coverImage: project.coverImage,
     simulationPresets: project.simulationPresets,
+    // Board names, order and folders, and nodes arriving on a board that isn't
+    // open (the open one is hashed from the canvas).
+    boards: project.boards.map((b) => [b.id, b.name, b.folder, b.id === project.activeBoardId ? 0 : `${b.nodes.length}:${b.edges.length}`]),
   }));
 
 const computeDirtyHash = (nodes: Node[], edges: Edge[], project: Project): string =>
@@ -86,7 +89,10 @@ export function useProjectState(
   const edgesRef = useRef(edges);
   const prevActiveBoardIdRef = useRef<string | null>(null);
   const hasLoadedInitialDataRef = useRef(false);
+  const [notFound, setNotFound] = useState(false);
   const lastSavedHashRef = useRef<string>('');
+  /** What loading converted, to tell the author once. */
+  const [upgraded, setUpgraded] = useState<string | null>(null);
 
   useEffect(() => { nodesRef.current = nodes; }, [nodes]);
   useEffect(() => { edgesRef.current = edges; }, [edges]);
@@ -100,7 +106,20 @@ export function useProjectState(
 
       try {
         if (isDev) console.log('[useProjectState] Loading project:', projectIdOrName);
-        const savedProject = await loadProject(projectIdOrName);
+        let savedProject = await loadProject(projectIdOrName);
+        // A guest's copy mirrors the host's story; only its owner converts it.
+        const session = liveSession.get();
+        if (savedProject && !(session?.role === 'guest' && session.projectId === savedProject.id)) {
+          try {
+            const upgrade = await upgradeToPortals(savedProject);
+            if (upgrade) {
+              savedProject = upgrade.project;
+              setUpgraded(`${upgrade.converted === 1 ? '1 Jump node is now a portal' : `${upgrade.converted} Jump nodes are now portals`}. The story as it was is saved as “${upgrade.backupName}”.`);
+            }
+          } catch (error) {
+            console.error('[useProjectState] ✗ Could not back up, so jumps were left as they are:', error);
+          }
+        }
         if (savedProject) {
           if (isDev) console.log('[useProjectState] ✓ Project loaded:', savedProject.name);
           setProject(savedProject);
@@ -115,7 +134,9 @@ export function useProjectState(
           }
           prevActiveBoardIdRef.current = savedProject.activeBoardId;
         } else {
-            console.error('[useProjectState] ✗ Project not found:', projectIdOrName);
+            // A link to a story that isn't here (wrong, or deleted): the
+            // editor shows "not found" rather than an empty starter story.
+            setNotFound(true);
         }
       } catch (error) {
         console.error('[useProjectState] ✗ Failed to load project:', error);
@@ -140,7 +161,11 @@ export function useProjectState(
 
         setProject(prev => {
             const boardIndex = prev.boards.findIndex(b => b.id === oldBoardId);
-            if (boardIndex === -1) return prev;
+            // The board being left was deleted: nothing to carry over, but the deletion must be saved.
+            if (boardIndex === -1) {
+              saveProject(prev);
+              return prev;
+            }
 
             const newBoards = [...prev.boards];
             newBoards[boardIndex] = {
@@ -252,5 +277,5 @@ export function useProjectState(
     };
   }, []);
 
-  return { project, setProject, isInitializing, lastSaved, saveNow, getLiveProject };
+  return { project, setProject, isInitializing, notFound, lastSaved, saveNow, getLiveProject, upgraded };
 }

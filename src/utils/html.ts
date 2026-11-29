@@ -25,8 +25,33 @@ export const sanitizeHtml = (html: string): string => sanitizeDocument(parse(htm
 /** Plain text of an HTML fragment, without ever attaching it to the live DOM. */
 export const htmlToText = (html: string): string => parse(html).body.textContent || '';
 
-/** `{{ name }}` references in story text. Global regex: reset lastIndex or use matchAll. */
-export const VARIABLE_PATTERN = /\{\{\s*[^{}]+?\s*\}\}/g;
+/** The first line of story text: a short name for something with no title. */
+export const firstLine = (html: string): string =>
+  htmlToText(html.replace(/<\/(p|h\d|li|pre|blockquote)>|<br\s*\/?>/g, '$&\n')).split('\n').map((l) => l.trim()).find(Boolean) ?? '';
+
+/** `{{ expression }}` in story text; group 1 is the expression. Global regex: use matchAll/replace. */
+export const VARIABLE_PATTERN = /\{\{\s*([^{}]+?)\s*\}\}/g;
+
+// Story text is HTML: `{{hp > 0}}` arrives as `{{hp &gt; 0}}`.
+const ENTITIES: Record<string, string> = { gt: '>', lt: '<', amp: '&', quot: '"', apos: "'", nbsp: '\u00a0' };
+export const decodeEntities = (s: string) =>
+  s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, e: string) =>
+    e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ENTITIES[e.toLowerCase()] ?? match);
+
+// <pre> blocks can't nest, and the editor writes them as plain <pre><code>…</code></pre>,
+// so a pattern finds them without building a DOM. That matters: this runs for
+// every scene on every validation, graph rebuild and simulator start, where
+// DOMParser was most of the cost.
+const PRE_BLOCK = /<pre\b[^>]*>([\s\S]*?)<\/pre>/gi;
+
+/** A scene's logic: the text of all its <pre> blocks, one after another. */
+export const extractScriptCode = (html: string): string => {
+  if (!html?.includes('<pre')) return '';
+  return Array.from(html.matchAll(PRE_BLOCK), (m) => decodeEntities(m[1].replace(/<[^>]*>/g, ''))).join('\n');
+};
+
+/** The player sees the story text, never the logic that drives it. */
+export const stripScriptBlocks = (html: string): string => (html?.includes('<pre') ? html.replace(PRE_BLOCK, '') : html || '');
 export const VARIABLE_TOKEN_CLASS = 'nt-variable-token';
 
 /** Elements holding blocks, not text: whitespace between their children is formatting. */

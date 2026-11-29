@@ -1,4 +1,5 @@
 import React, {
+  useEffect,
   memo,
   useState,
   useMemo,
@@ -20,21 +21,31 @@ import {
   validateCodeSyntax,
   validateTypeAssignments
 } from "../../services/logicService";
+import { extractScriptCode } from "../../utils/html";
+import { ZoomedOut } from "./ZoomedOut";
 import { nodePropsEqual } from "./nodePropsEqual";
+import { editingNode } from "../../editor/editingNode";
 import { useEditor } from "../../editor/EditorContext";
 import { useNodeStatus } from "../../editor/nodeStatusStore";
 import { EditableTitle, NodeFrame, NodeHeader, NodeResizeGrip, StatusBadge, nodeIconButton, useNodeEditRequest } from "./nodeChrome";
 
 const ElementNode = ({ id, data, selected }: NodeProps<ElementNodeData>) => {
   const { getNode } = useReactFlow();
-  const { variables, assets: projectAssets, updateNodeData, updateNode } = useEditor();
+  const { variables, assets: projectAssets, updateNodeData, updateNode, readOnly } = useEditor();
   const status = useNodeStatus(id);
   const [editingField, setEditingField] = useState<"content" | null>(null);
-  useNodeEditRequest(id, "content", () => { setEditStart(undefined); setEditingField("content"); });
+  useNodeEditRequest(id, "content", () => { if (!readOnly) { setEditStart(undefined); setEditingField("content"); } });
   const [selectedAudioForConfig, setSelectedAudioForConfig] = useState<Asset | null>(
     null
   );
   const [isExpanded, setIsExpanded] = useState(false);
+  // While typing here (inline or in the big editor), live changes to this node wait.
+  const typing = editingField === "content" || isExpanded;
+  useEffect(() => {
+    if (!typing) return;
+    editingNode.start(id);
+    return () => editingNode.stop(id);
+  }, [typing, id]);
   const [editStart, setEditStart] = useState<EditStart>();
   const [isAssetOver, setIsAssetOver] = useState(false);
 
@@ -108,35 +119,25 @@ const ElementNode = ({ id, data, selected }: NodeProps<ElementNodeData>) => {
   const hasError = useMemo(() => {
     // Only check for code syntax errors and type mismatches in <pre> blocks
     // Don't validate variable references in normal text (they're fine as {{var}})
-    if (!deferredContent || !deferredContent.includes("<pre")) return false;
-    try {
-      const doc = new DOMParser().parseFromString(deferredContent, "text/html");
-      for (const block of doc.querySelectorAll("pre")) {
-        const codeText = block.textContent || "";
-        if (!validateCodeSyntax(codeText).valid) return true;
-        if (!validateTypeAssignments(codeText, variables).valid) return true;
-      }
-    } catch (err) {
-      // Parser error - not critical for display
-      console.error("Parser error:", err);
-    }
-
-    return false;
+    const code = extractScriptCode(deferredContent);
+    return !!code && (!validateCodeSyntax(code).valid || !validateTypeAssignments(code, variables).valid);
   }, [deferredContent, variables]);
+
+  const badges = (status || hasError) && (
+    <>
+      {status && <StatusBadge status={status} />}
+      {hasError && <StatusBadge status="error" hint="A logic block has a syntax error or a type mismatch" />}
+    </>
+  );
 
   return (
     <>
       {selected && <NodeResizeGrip minWidth={250} minHeight={150} />}
-      <NodeFrame id={id} selected={selected} color={data.color} className="h-full w-full min-w-[250px] min-h-[150px] flex-col">
+      <NodeFrame rules id={id} selected={selected} color={data.color} className="h-full w-full min-w-[250px] min-h-[150px] flex-col">
         <NodeHeader
           icon={Clapperboard}
           title={<EditableTitle nodeId={id} value={data.label} placeholder="Untitled scene" onChange={(label) => handleChange("label", label)} />}
-          status={
-            <>
-              {status && <StatusBadge status={status} />}
-              {hasError && <StatusBadge status="error" hint="A logic block has a syntax error or a type mismatch" />}
-            </>
-          }
+          status={badges}
         >
           <JumpTargetBadge nodeId={id} />
           {/* Opening it blurs the inline editor first, which saves pending text. */}
@@ -151,7 +152,7 @@ const ElementNode = ({ id, data, selected }: NodeProps<ElementNodeData>) => {
         {/* Body */}
         <div
           className={clsx(
-            "relative flex min-h-[6rem] flex-1 flex-col rounded-b-[inherit] p-3 transition-shadow",
+            "relative flex min-h-[6rem] flex-1 flex-col rounded-b-[inherit] p-2 transition-shadow",
             isAssetOver && "ring-2 ring-inset ring-nt-accent/70"
           )}
           onDrop={handleDrop}
@@ -179,7 +180,7 @@ const ElementNode = ({ id, data, selected }: NodeProps<ElementNodeData>) => {
               <StoryText
                 html={data.content || ""}
                 placeholder="Double click to add content…"
-                onStartEdit={(start) => {
+                onStartEdit={readOnly ? undefined : (start) => {
                   setEditStart(start);
                   setEditingField("content");
                 }}
@@ -235,6 +236,7 @@ const ElementNode = ({ id, data, selected }: NodeProps<ElementNodeData>) => {
           <div key={side} className={clsx(getBorderClass(side), borderPositions[side])} />
         ))}
 
+        <ZoomedOut title={data.label || "Untitled scene"} status={badges} picture={visualAsset} />
       </NodeFrame>
 
       {isExpanded && (
