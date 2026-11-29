@@ -2,7 +2,7 @@ import { memo, useCallback } from 'react';
 import { useStore, getSmoothStepPath, EdgeProps, Node, Position, EdgeLabelRenderer, ReactFlowState } from 'reactflow';
 import { Pencil, Sparkles, Lock, Zap, Timer, SlidersHorizontal } from 'lucide-react';
 import { getEdgeParams, HandlePoint, NodeGeometry } from '../../utils/EdgeUtils';
-import { arrowPath, Curve, curveBetween, linePath, middle, OUT, straightCurve } from '../../core/canvas/curve';
+import { arrowPath, connectionCurve, Curve, linePath, middle, OUT, straightCurve } from '../../core/canvas/curve';
 import { useMorph } from '../../motion/useMorph';
 import { dotCentre, hasDots, measuredDots } from './handleDots';
 import { autoEdgeLabel, edgeLabelWidth, choiceRulesOf, ChoiceRules, toggleLabelMode } from '../../utils/edgeLabel';
@@ -78,9 +78,11 @@ function FloatingEdge({ id, source, target, sourceHandleId, style, selected, dat
   const ends = sourceNode && targetNode ? getEdgeParams(sourceNode, targetNode, getBranchHandle(sourceNode, sourceHandleId)) : null;
   const shape: Curve = !ends ? [0, 0, 0, 0, 0, 0, 0, 0]
     : pathType === 'straight' ? straightCurve(ends.sx, ends.sy, ends.tx, ends.ty)
-    : curveBetween(ends.sx, ends.sy, ends.sourcePos, ends.tx, ends.ty, ends.targetPos);
+    : connectionCurve(ends.sx, ends.sy, ends.sourcePos, ends.tx, ends.ty, ends.targetPos,
+      // A line from a dot goes round its node when its target is behind.
+      hasDots(sourceNode!.type) ? { top: sourceNode!.y, bottom: sourceNode!.y + sourceNode!.height } : undefined);
   // A change of side, shape or ends is a jump; the line flows across it.
-  const curve = useMorph(shape, ends ? `${source}:${sourceHandleId}>${target}:${ends.sourcePos}${ends.targetPos}:${pathType}` : '');
+  const curve = useMorph(shape, ends ? `${source}:${sourceHandleId}>${target}:${ends.sourcePos}${ends.targetPos}:${pathType}:${shape.length}` : '');
 
   if (!sourceNode || !targetNode || !ends) {
     return null;

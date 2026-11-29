@@ -38,6 +38,9 @@ export async function run({ base, shots, check }) {
     await b.shot('edges');
     const off = JSON.parse(await misses());
     check('every branch and Set values line starts in the middle of its dot', off.every((d) => d <= 1), off.join());
+    const under = await b.ev(`(() => { const g = document.querySelector('[data-testid="rf__edge-e3"] .react-flow__edge-path'); const m = g.getScreenCTM(); const r = ${node('c')}.getBoundingClientRect(); const all = g.getTotalLength();
+      return Array.from({ length: 200 }, (_, i) => { const p = g.getPointAtLength(all * i / 199); return [p.x * m.a + m.e, p.y * m.d + m.f]; }).filter(([x, y]) => x > r.left + 3 && x < r.right - 3 && y > r.top + 3 && y < r.bottom - 3).length; })()`);
+    check('a branch to a node behind it goes round, not under', under === 0, `${under} points under the node`);
     check('and has no second dot beside it', await b.ev(`!document.querySelector('[data-edge-dot]')`));
     // Arrowheads: one each, in the line's colour, tip on the node's edge.
     const arrows = await b.ev(`JSON.stringify(['e1','e2','e3','e4'].map((id) => { const g = document.querySelector('[data-testid="rf__edge-' + id + '"]'); const line = g.querySelector('.react-flow__edge-path'), arrow = g.querySelector('.nt-arrow');
@@ -56,13 +59,15 @@ export async function run({ base, shots, check }) {
     await sleep(450);
     await b.shot('edges-snap');
     check('over a node it snaps', await b.ev(`!!${q('.nt-connection[data-snapped]')}`));
-    const preview = await b.ev(`${q('.nt-connection path')}.getAttribute('d')`);
+    // Points along a drawn line: the same shape can be written as one curve or two.
+    const trace = (el) => b.ev(`(() => { const p = ${el}; if (!p) return ''; const all = p.getTotalLength(); return [0, 0.25, 0.5, 0.75, 1].map((k) => { const at = p.getPointAtLength(all * k); return Math.round(at.x) + ',' + Math.round(at.y); }).join(' '); })()`);
+    const preview = await trace(q('.nt-connection path'));
     await b.ev(`(() => { window.__fx = []; new MutationObserver((l) => { for (const m of l) if (m.target.dataset?.anim) window.__fx.push(m.target.dataset.anim); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-anim'] }); })()`);
     await b.mouse('mouseReleased', to.x, to.y);
     await sleep(900);
-    const made = await b.ev(`(() => { const g = [...document.querySelectorAll('.react-flow__edge')].find((x) => !['e1','e2','e3','e4'].some((id) => x.dataset.testid === 'rf__edge-' + id)); return g?.querySelector('.react-flow__edge-path').getAttribute('d') ?? ''; })()`);
-    const numbers = (d) => d.match(/-?[\d.]+/g)?.map(Number) ?? [];
-    check('the finished line is the one that was previewed', made && numbers(made).every((v, i) => Math.abs(v - numbers(preview)[i]) < 2), `${preview} / ${made}`);
+    const made = await trace(`[...document.querySelectorAll('.react-flow__edge')].find((x) => !['e1','e2','e3','e4'].some((id) => x.dataset.testid === 'rf__edge-' + id))?.querySelector('.react-flow__edge-path')`);
+    const numbers = (d) => d.match(/-?\d+/g)?.map(Number) ?? [];
+    check('the finished line is the one that was previewed', numbers(made).length === 10 && numbers(made).every((v, i) => Math.abs(v - numbers(preview)[i]) <= 2), `${preview} / ${made}`);
     check('and it clicks into place', await b.ev(`window.__fx.includes('snap') && !window.__fx.includes('draw')`), await b.ev(`window.__fx.join()`));
 
     // Move a node so a line changes sides: it flows there rather than jumping.

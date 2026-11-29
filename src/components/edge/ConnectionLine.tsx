@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { ConnectionLineComponentProps, Position, useStore } from 'reactflow';
 import gsap from 'gsap';
-import { arrowPath, Curve, curveBetween, linePath } from '../../core/canvas/curve';
+import { arrowPath, connectionCurve, Curve, linePath, split } from '../../core/canvas/curve';
 import { getEdgeParams } from '../../utils/EdgeUtils';
 import { dotCentre, hasDots, measuredDots } from './handleDots';
 
@@ -16,29 +16,34 @@ export function ConnectionLine({ fromNode, fromHandle, fromX: handleX, fromY: ha
   const over = useStore((s) => (s.connectionEndHandle ? s.nodeInternals.get(s.connectionEndHandle.nodeId) : undefined));
   const snapped = connectionStatus === 'valid' && !!over && !!fromNode && over.id !== fromNode.id;
 
+  const around = hasDots(fromNode?.type)
+    ? { top: fromNode!.positionAbsolute?.y ?? 0, bottom: (fromNode!.positionAbsolute?.y ?? 0) + (fromNode!.height ?? 0) }
+    : undefined;
   let goal: Curve;
   if (snapped) {
     const box = (n: NonNullable<typeof over>) => ({ x: n.positionAbsolute?.x ?? 0, y: n.positionAbsolute?.y ?? 0, width: n.width ?? 0, height: n.height ?? 0 });
     // A branch leaves from its own row; everything else floats to the side facing the target.
     const fixed = hasDots(fromNode!.type) ? { x: fromX, y: fromY, position: Position.Right } : undefined;
     const p = getEdgeParams(box(fromNode!), box(over!), fixed);
-    goal = curveBetween(p.sx, p.sy, p.sourcePos, p.tx, p.ty, p.targetPos);
-  } else goal = curveBetween(fromX, fromY, fromPosition, toX, toY, toPosition);
+    goal = connectionCurve(p.sx, p.sy, p.sourcePos, p.tx, p.ty, p.targetPos, around);
+  } else goal = connectionCurve(fromX, fromY, fromPosition, toX, toY, toPosition, around);
 
   const line = useRef<SVGPathElement>(null);
   const arrow = useRef<SVGPathElement>(null);
   const now = useRef<Record<number, number> | null>(null);
   const wasSnapped = useRef(false);
-  const key = goal.join();
+  // Always two curves while dragging, so it can ease between any two shapes.
+  const points = split(goal);
+  const key = points.join();
 
   useLayoutEffect(() => {
     const draw = () => {
-      const c = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => now.current![i]) as Curve;
+      const c = points.map((_, i) => now.current![i]);
       line.current?.setAttribute('d', linePath(c));
       arrow.current?.setAttribute('d', arrowPath(c));
     };
     const level = document.documentElement.dataset.motion;
-    const target = Object.fromEntries(goal.map((v, i) => [i, v])) as Record<number, number>;
+    const target = Object.fromEntries(points.map((v, i) => [i, v])) as Record<number, number>;
     const jumped = wasSnapped.current !== snapped;
     wasSnapped.current = snapped;
     if (!now.current || level !== 'full') {
@@ -56,7 +61,7 @@ export function ConnectionLine({ fromNode, fromHandle, fromX: handleX, fromY: ha
     if (jumped && snapped && arrow.current) {
       gsap.fromTo(arrow.current, { scale: 1.9, transformOrigin: '50% 50%' }, { scale: 1, duration: 0.34, ease: 'back.out(2)', overwrite: 'auto' });
     }
-    // `key` stands for the eight numbers of `goal`.
+    // `key` stands for the numbers of `points`.
   }, [key, snapped]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(() => () => { if (now.current) gsap.killTweensOf(now.current); }, []);
