@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Variable, isArrayValue } from "../../models/story";
 import type { VarChange } from "../../core/runtime/StoryRuntime";
 import { formatValue } from "../../core/sim/simulate";
@@ -30,13 +30,48 @@ function describe({ name, before, after }: VarChange): string {
   return `${name}: ${formatValue(after)}`;
 }
 
+type Note = { id: string; text: string; up: boolean };
+
+// Each note leaves on its own schedule, which stops while `held`.
+function Toast({ note, held, onGone }: { note: Note; held: boolean; onGone: () => void }) {
+  const [leaving, setLeaving] = useState(false);
+  const left = useRef(TOAST_MS);
+  const gone = useRef(onGone);
+  gone.current = onGone;
+  useEffect(() => {
+    if (held || leaving) return;
+    const from = Date.now();
+    const timer = setTimeout(() => setLeaving(true), left.current);
+    return () => {
+      clearTimeout(timer);
+      left.current -= Date.now() - from;
+    };
+  }, [held, leaving]);
+  useEffect(() => {
+    if (!leaving) return;
+    const timer = setTimeout(() => gone.current(), LEAVE_MS);
+    return () => clearTimeout(timer);
+  }, [leaving]);
+  return (
+    <div
+      data-toast data-closing={leaving || undefined}
+      className={`rounded-md border bg-black/70 px-3 py-1.5 font-mono text-sm backdrop-blur-sm ${note.up ? "border-emerald-500/30 text-emerald-300" : "border-rose-500/30 text-rose-300"}`}
+    >
+      {note.text}
+    </div>
+  );
+}
+
 // What the player sees of the story's numbers: a bar of the variables the
 // author chose to show, and a short note whenever a choice changes one. With
 // none chosen, every change is announced so authors still get feedback.
 export const PlayerStatus: React.FC<PlayerStatusProps> = ({ variables, changes, turn }) => {
   const shown = variables.filter((v) => v.showInPlay);
   const announce = shown.length ? new Set(shown.map((v) => v.name)) : null;
-  const [toasts, setToasts] = useState<{ id: string; text: string; up: boolean; leaving?: boolean }[]>([]);
+  const [toasts, setToasts] = useState<Note[]>([]);
+  const [held, setHeld] = useState(false);
+  // An emptied list can't report the pointer leaving.
+  if (held && !toasts.length) setHeld(false);
 
   useEffect(() => {
     if (!turn) return;
@@ -49,10 +84,6 @@ export const PlayerStatus: React.FC<PlayerStatusProps> = ({ variables, changes, 
       }));
     if (!fresh.length) return;
     setToasts((t) => [...t, ...fresh].slice(-MOST));
-    const ids = new Set(fresh.map((f) => f.id));
-    setTimeout(() => setToasts((t) => t.map((x) => (ids.has(x.id) ? { ...x, leaving: true } : x))), TOAST_MS);
-    // Not cleared on the next turn: each note leaves on its own schedule.
-    setTimeout(() => setToasts((t) => t.filter((x) => !ids.has(x.id))), TOAST_MS + LEAVE_MS);
     // Only a new turn is news; `changes` arrives with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turn]);
@@ -68,15 +99,10 @@ export const PlayerStatus: React.FC<PlayerStatusProps> = ({ variables, changes, 
           ))}
         </div>
       )}
-      <div className="absolute top-16 right-4 z-40 flex flex-col items-end gap-2" role="status" aria-live="polite">
+      <div className="absolute top-16 right-4 z-40 flex flex-col items-end gap-2" role="status" aria-live="polite"
+        onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)}>
         {toasts.map((t) => (
-          <div
-            key={t.id}
-            data-toast data-closing={t.leaving || undefined}
-            className={`rounded-md border bg-black/70 px-3 py-1.5 font-mono text-sm backdrop-blur-sm ${t.up ? "border-emerald-500/30 text-emerald-300" : "border-rose-500/30 text-rose-300"}`}
-          >
-            {t.text}
-          </div>
+          <Toast key={t.id} note={t} held={held} onGone={() => setToasts((all) => all.filter((x) => x.id !== t.id))} />
         ))}
       </div>
     </>

@@ -28,7 +28,7 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
 ) {
   const importRef = useRef<HTMLInputElement>(null);
   return (
-    <header className="sticky top-0 z-20 border-b border-nt-line bg-nt-bg/95">
+    <header className="nt-arrive sticky top-0 z-20 border-b border-nt-line bg-nt-bg/95">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3.5 sm:flex-nowrap sm:px-6">
         <div className="mr-auto flex items-center gap-2.5">
           <img src={nodetaleLogo} alt="" className="h-7 w-auto" />

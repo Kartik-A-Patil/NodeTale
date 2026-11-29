@@ -76,3 +76,13 @@ export function snapIn(path: SVGPathElement, level: MotionLevel) {
   const arrow = path.parentNode?.querySelector<SVGPathElement>('.nt-arrow');
   if (arrow) run(arrow, 'snap', { scale: 2.2, transformOrigin: '50% 50%' }, { scale: 1, duration: 0.45, ease: 'back.out(2.2)', clearProps: 'transform,transformOrigin' });
 }
+
+/** The bar's Layout button settles once, after the board has been rearranged. */
+export function settleLayoutButton() {
+  if (document.documentElement.dataset.motion !== 'full') return;
+  // The dock may only just be coming back from the preview bar.
+  setTimeout(() => {
+    const icon = document.querySelector('[data-action="layout-menu"] svg');
+    if (icon) gsap.fromTo(icon, { scale: 1 }, { scale: 1.2, duration: 0.17, yoyo: true, repeat: 1, ease: 'power2.out', clearProps: 'transform', overwrite: true });
+  }, 80);
+}

@@ -67,7 +67,7 @@ import { resolveJump } from '../core/boards/convertJumps';
 import { resolveJumpCommand } from '../editor/commands/resolveJumpCommand';
 import { alreadyLinked } from '../editor/commands/connectEdgeCommand';
 import { CanvasMotion, requestFlash } from '../motion/CanvasMotion';
-import { markDraggedConnection } from '../motion/animate';
+import { markDraggedConnection, settleLayoutButton } from '../motion/animate';
 import { ConnectionLine } from './edge/ConnectionLine';
 import { useGlide } from '../motion/useGlide';
 import { fadeToView, throughPortal, travel } from '../motion/travel';
@@ -433,10 +433,12 @@ function ProjectEditor() {
   const alignSelection = (mode: AlignMode) => {
     const boxes = selectionBoxes();
     applyPositions(align(boxes, mode, obstaclesFor(boxes)));
+    settleLayoutButton();
   };
   const distributeSelection = (axis: 'horizontal' | 'vertical') => {
     const boxes = selectionBoxes();
     applyPositions(distribute(boxes, axis, obstaclesFor(boxes)));
+    settleLayoutButton();
   };
 
   // From content only, so a drag doesn't hand BoardDock a new list each frame.

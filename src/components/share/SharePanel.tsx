@@ -65,7 +65,7 @@ export function SharePanel({ projectId, session, onInvite, onFocusNode }: { proj
     return (
       <button type="button" data-action="expand" onClick={() => setCollapsed(false)} aria-expanded={false} aria-label="Show sharing"
         className="flex h-8 items-center gap-2 rounded-full border border-nt-line bg-nt-surface/95 pl-3 pr-2 text-xs font-medium text-nt-ink shadow-lg backdrop-blur">
-        <span className={`h-2 w-2 rounded-full ${session ? 'animate-pulse bg-emerald-400' : 'bg-amber-400'}`} aria-hidden />
+        <span className={`h-2 w-2 rounded-full ${session ? `bg-emerald-400 ${session.receiving ? 'animate-pulse' : ''}` : 'bg-amber-400'}`} aria-hidden />
         {title}
         <ChevronDown size={14} className="text-nt-ink-3" aria-hidden />
       </button>
@@ -73,9 +73,9 @@ export function SharePanel({ projectId, session, onInvite, onFocusNode }: { proj
   }
 
   return (
-    <aside className="w-64 overflow-hidden rounded-xl border border-nt-line bg-nt-surface/95 text-nt-ink-2 shadow-lg backdrop-blur" aria-label="Sharing" data-live={session ? session.role : undefined} data-view-only={viewOnly || undefined}>
+    <aside data-share-panel className="w-64 overflow-hidden rounded-xl border border-nt-line bg-nt-surface/95 text-nt-ink-2 shadow-lg backdrop-blur" aria-label="Sharing" data-live={session ? session.role : undefined} data-view-only={viewOnly || undefined}>
       <header className="flex items-center gap-2 py-2 pl-3 pr-1.5">
-        <span className={`h-2 w-2 rounded-full ${session ? 'animate-pulse bg-emerald-400' : 'bg-amber-400'}`} aria-hidden />
+        <span className={`h-2 w-2 rounded-full ${session ? `bg-emerald-400 ${session.receiving ? 'animate-pulse' : ''}` : 'bg-amber-400'}`} aria-hidden />
         <span className="flex-1 text-xs font-semibold text-nt-ink">{session ? (viewOnly ? 'Watching live' : 'Editing together') : 'Sharing'}</span>
         {viewOnly && <span className="rounded bg-nt-raised px-1.5 py-0.5 text-[10px] font-medium text-nt-ink-2">View only</span>}
         <button type="button" data-action="collapse" onClick={() => setCollapsed(true)} className={iconButton} aria-expanded aria-label="Collapse sharing" title="Collapse">
@@ -106,7 +106,7 @@ export function SharePanel({ projectId, session, onInvite, onFocusNode }: { proj
                 <span className="min-w-0 flex-1 truncate">
                   {i.status === 'waiting' && <>{i.mode === 'live' ? 'Invite' : 'Copy'} link · <span className="text-nt-ink-3">waiting for reply</span></>}
                   {i.status === 'sending' && (i.mode === 'live' ? 'Connecting…' : 'Sending a copy…')}
-                  {i.status === 'sent' && <span className="text-emerald-400">{i.mode === 'live' ? 'Joined' : 'Copy sent'}</span>}
+                  {i.status === 'sent' && <span className="nt-done inline-block text-emerald-400">{i.mode === 'live' ? 'Joined' : 'Copy sent'}</span>}
                   {i.status === 'failed' && <span className="text-nt-danger">Couldn’t connect</span>}
                 </span>
                 {i.status === 'waiting' && (

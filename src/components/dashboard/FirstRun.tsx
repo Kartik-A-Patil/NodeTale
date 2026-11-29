@@ -25,7 +25,7 @@ const tile = `group relative flex w-full flex-col rounded-lg border border-nt-li
 
 export function FirstRun({ onExample, exampleBusy, onBlank, onImport }: FirstRunProps) {
   return (
-    <section className="mx-auto max-w-4xl px-4 py-14 sm:px-6 sm:py-20">
+    <section className="nt-arrive mx-auto max-w-4xl px-4 py-14 sm:px-6 sm:py-20">
       <h1 className="text-2xl font-semibold tracking-tight text-nt-ink [text-wrap:balance]">Start your first story</h1>
       <p className="mt-2 max-w-prose text-[15px] leading-relaxed text-nt-ink-2">
         NodeTale lays a branching story out as scenes and choices you can see, play and untangle. Pick a way in. You can always add more later.

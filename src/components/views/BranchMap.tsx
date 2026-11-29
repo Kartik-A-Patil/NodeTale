@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { assemble } from '../../motion/screens';
+import { useTreeMorph } from '../../motion/useTreeMorph';
 import { hierarchy, tree, HierarchyPointNode } from 'd3-hierarchy';
 import { linkHorizontal } from 'd3-shape';
 import { StoryGraph } from '../../core/graph/storyGraph';
@@ -112,13 +113,16 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
   }, [graph]);
   const endingSet = useMemo(() => new Set(graph.endings), [graph]);
 
-  const toggle = (key: string) =>
+  const morph = useTreeMorph(contentRef, layout);
+  const toggle = (key: string) => {
+    morph();
     setCollapsed((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
+  };
 
   const summary = graph.startId
     ? `${graph.reachable.size} reachable · ${graph.endings.length} ${graph.endings.length === 1 ? 'ending' : 'endings'} · ${graph.deadEnds.length} dead ${graph.deadEnds.length === 1 ? 'end' : 'ends'} · ${graph.backEdges.size} ${graph.backEdges.size === 1 ? 'loop' : 'loops'}`
@@ -134,7 +138,7 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
       <LegendItem swatch={<rect x="2" y="3" width="10" height="8" rx="4" fill="none" stroke="oklch(var(--nt-ink-3))" strokeDasharray="2 2" />}>joins / loops back</LegendItem>
       <LegendItem swatch={<rect x="1" y="3" width="12" height="8" rx="2" fill="none" stroke="oklch(var(--nt-danger))" strokeDasharray="3 2" />}>dead end</LegendItem>
       {collapsed.size > 0 && (
-        <button type="button" onClick={() => setCollapsed(new Set())} className="rounded-md border border-nt-line px-2 py-1 text-nt-ink-2 hover:bg-nt-raised hover:text-nt-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus">
+        <button type="button" onClick={() => { morph(); setCollapsed(new Set()); }} className="rounded-md border border-nt-line px-2 py-1 text-nt-ink-2 hover:bg-nt-raised hover:text-nt-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus">
           Expand all ({collapsed.size} folded)
         </button>
       )}
@@ -202,7 +206,8 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
             const stub = t.kind !== 'node';
             return (
               <g key={`${link.source.data.key}->${t.key}`}>
-                <path d={linkPath({ source: start, target: end }) ?? undefined} fill="none" stroke={stub ? 'oklch(var(--nt-line-strong))' : branchColor(graph.branchOf.get(t.nodeId))} strokeOpacity={stub ? 1 : 0.7} strokeWidth={1.5} strokeDasharray={stub ? '4 4' : undefined} />
+                <path data-morph={`${link.source.data.key}->${t.key}`} data-at={linkPath({ source: start, target: end }) ?? ''}
+                  d={linkPath({ source: start, target: end }) ?? undefined} fill="none" stroke={stub ? 'oklch(var(--nt-line-strong))' : branchColor(graph.branchOf.get(t.nodeId))} strokeOpacity={stub ? 1 : 0.7} strokeWidth={1.5} strokeDasharray={stub ? '4 4' : undefined} />
 
               </g>
             );
@@ -215,7 +220,7 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
             if (d.kind !== 'node') {
               const text = `${d.kind === 'loop' ? '⟲ loops to' : '↩ joins'} ${node.label}`;
               return (
-                <g key={d.key} transform={`translate(${x},${y + 4})`} {...itemProps(`${text}. Open on canvas`, () => onFocusNode(d.nodeId))}
+                <g key={d.key} transform={`translate(${x},${y + 4})`} data-morph={d.key} data-at={`translate(${x},${y + 4})`} {...itemProps(`${text}. Open on canvas`, () => onFocusNode(d.nodeId))}
                   onMouseMove={(e) => show(e, <NodeTooltip node={node} extra={d.kind === 'loop' ? 'This choice returns to an earlier scene.' : 'This path merges into a scene reached earlier.'} />)}
                   onMouseLeave={hide}>
                   <rect className="nt-focus-ring" x={-3} y={-3} width={BOX_W + 6} height={BOX_H - 2} rx={16} fill="none" stroke="oklch(var(--nt-focus))" strokeWidth={2} />
@@ -235,7 +240,7 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
             const isCollapsed = collapsed.has(d.key);
             const color = branchColor(tag);
             return (
-              <g key={d.key} transform={`translate(${x},${y})`}>
+              <g key={d.key} transform={`translate(${x},${y})`} data-morph={d.key} data-at={`translate(${x},${y})`}>
                 {caption}
                 <g {...itemProps(`${node.label}, ${branchName(tag, graph.branchRoots)}${isEnding ? ', ending' : ''}${dead ? ', dead end' : ''}. Open on canvas`, () => onFocusNode(d.nodeId))}
                   onMouseMove={(e) => show(e, <NodeTooltip node={node} extra={<span>{branchName(tag, graph.branchRoots)}{isEnding ? ' · Ending' : ''}{dead ? ` · Dead end (${dead.join(', ')})` : ''}</span>} />)}

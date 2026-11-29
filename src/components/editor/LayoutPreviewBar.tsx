@@ -4,6 +4,7 @@ import { DirectionChoice } from '../../core/layout/smartLayout';
 import { Spacing } from '../../core/layout/types';
 import { island, toolButton } from './editorStyles';
 import { useBarTop } from './useBarTop';
+import { settleLayoutButton } from '../../motion/animate';
 
 const DIRECTIONS: [DirectionChoice, string][] = [['auto', 'Auto'], ['LR', 'Left to right'], ['TB', 'Top to bottom']];
 const SPACINGS: [Spacing, string][] = [['compact', 'Compact'], ['normal', 'Normal'], ['roomy', 'Roomy']];
@@ -41,6 +42,11 @@ export function LayoutPreviewBar({ preview, minimapOffset }: { preview: LayoutPr
     // Only when the first result arrives: later changes must not steal focus from the options.
   }, [preview.ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const apply = () => {
+    preview.apply();
+    settleLayoutButton();
+  };
+
   const picked = preview.direction === 'auto' && preview.chosen ? (preview.chosen === 'LR' ? 'left to right' : 'top to bottom') : null;
   const note = !preview.ready ? 'Measuring the board…'
     : !preview.changed ? 'Already tidy.'
@@ -53,7 +59,7 @@ export function LayoutPreviewBar({ preview, minimapOffset }: { preview: LayoutPr
         if (!(e.target instanceof HTMLInputElement) || (e.key !== 'Escape' && e.key !== 'Enter')) return;
         e.preventDefault();
         if (e.key === 'Escape') preview.cancel();
-        else preview.apply();
+        else apply();
       }}
       className={`absolute bottom-3 left-1/2 z-30 flex w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 flex-col items-center gap-1 p-2 ${island}`}>
       <p role="status" className="px-2 text-xs text-nt-ink-3">{note || 'Preview: nothing has changed yet.'}</p>
@@ -63,7 +69,7 @@ export function LayoutPreviewBar({ preview, minimapOffset }: { preview: LayoutPr
         <Choice name="Spacing" options={SPACINGS} value={preview.spacing} onChange={preview.setSpacing} />
         {divider}
         <button ref={cancelRef} type="button" data-action="layout-cancel" onClick={preview.cancel} className={`${action} text-nt-ink-2 hover:bg-nt-raised hover:text-nt-ink`}>Cancel</button>
-        <button ref={applyRef} type="button" data-action="layout-apply" onClick={preview.apply} disabled={!preview.changed} className={`${action} bg-nt-accent text-nt-accent-ink hover:brightness-110`}>Apply</button>
+        <button ref={applyRef} type="button" data-action="layout-apply" onClick={apply} disabled={!preview.changed} className={`${action} bg-nt-accent text-nt-accent-ink hover:brightness-110`}>Apply</button>
       </div>
     </div>
   );

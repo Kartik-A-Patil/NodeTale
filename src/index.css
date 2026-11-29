@@ -555,3 +555,22 @@ html[data-motion="calm"]::view-transition-old(root), html[data-motion="calm"]::v
 .nt-rows > tr:nth-child(6) { animation-delay: 125ms !important; }
 .nt-rows > tr:nth-child(7) { animation-delay: 150ms !important; }
 .nt-rows > tr:nth-child(n + 8) { animation-delay: 175ms !important; }
+
+/* First paint: the toolbar and headings settle in. */
+[data-motion="full"] .nt-arrive { animation: nt-settle 190ms ease-out backwards; }
+[data-motion="calm"] .nt-arrive { animation: nt-fade-in 140ms ease-out backwards; }
+/* Stories below the fold wait, then rise once (useScrollReveal). */
+.nt-card[data-below] { opacity: 0; animation: none !important; }
+@keyframes nt-reveal-up { from { opacity: 0; translate: 0 7px; } }
+[data-motion="full"] .nt-card[data-revealed] { animation: nt-reveal-up 200ms ease-out backwards; animation-delay: 0ms !important; }
+[data-motion="calm"] .nt-card[data-revealed] { animation: nt-fade-in 140ms ease-out backwards; animation-delay: 0ms !important; }
+/* Sharing: the panel, recent changes, and a finished transfer. */
+[data-motion="full"] [data-share-panel] { animation: nt-from-right 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+[data-motion="calm"] [data-share-panel] { animation: nt-fade-in 120ms ease-out backwards; }
+[data-motion="full"] [data-activity] li { animation: nt-settle 200ms ease-out backwards; }
+[data-activity] li:nth-child(2) { animation-delay: 28ms !important; }
+[data-activity] li:nth-child(3) { animation-delay: 56ms !important; }
+[data-activity] li:nth-child(4) { animation-delay: 84ms !important; }
+[data-activity] li:nth-child(5) { animation-delay: 112ms !important; }
+[data-activity] li:nth-child(n + 6) { animation-delay: 140ms !important; }
+[data-motion="full"] .nt-done { animation: nt-grow-in 280ms cubic-bezier(0.2, 1.4, 0.35, 1) backwards; }

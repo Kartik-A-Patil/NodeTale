@@ -1,5 +1,6 @@
 import { useExit } from '../motion/useExit';
 import { flipCards } from '../motion/flipCards';
+import { useScrollReveal } from '../motion/useScrollReveal';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { travel } from '../motion/travel';
 import { shortId, createId } from '../utils/id';
@@ -207,6 +208,8 @@ export default function Dashboard() {
     }
   };
 
+  useScrollReveal(listRef, [view, query, sort, projects]);
+
   // ---------- render ----------
 
   const hasProjects = !!projects && projects.length > 0;
@@ -274,7 +277,7 @@ export default function Dashboard() {
         </main>
       ) : (
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-          <div className="mb-5 flex items-baseline gap-3">
+          <div className="nt-arrive mb-5 flex items-baseline gap-3">
             <h1 className="text-lg font-semibold text-nt-ink">Stories</h1>
             <span className="text-sm text-nt-ink-3">
               {query ? `${visible.length} of ${projects.length}` : projects.length}
