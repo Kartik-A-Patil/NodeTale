@@ -237,7 +237,7 @@ const SetNode = ({ id, data, selected }: NodeProps<SetNodeData>) => {
         type="source"
         position={Position.Right}
         id="out"
-        className="!-right-[5px] !h-3 !w-3 !border-nt-line-strong !bg-nt-bg transition-colors hover:!border-nt-accent"
+        className="!-right-[7px] !h-3 !w-3 !border-nt-line-strong !bg-nt-bg transition-colors hover:!border-nt-accent"
       />
       <ZoomedOut title={data.label || "Set values"} status={badge ?? `${changes.length} ${changes.length === 1 ? "change" : "changes"}`} />
     </NodeFrame>

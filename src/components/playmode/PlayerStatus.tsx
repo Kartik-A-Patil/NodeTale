@@ -11,6 +11,8 @@ interface PlayerStatusProps {
 }
 
 const TOAST_MS = 2600;
+const LEAVE_MS = 160;
+const MOST = 3;
 
 // "+10 gold", "has_key: yes", "inventory: +rope"
 function describe({ name, before, after }: VarChange): string {
@@ -34,7 +36,7 @@ function describe({ name, before, after }: VarChange): string {
 export const PlayerStatus: React.FC<PlayerStatusProps> = ({ variables, changes, turn }) => {
   const shown = variables.filter((v) => v.showInPlay);
   const announce = shown.length ? new Set(shown.map((v) => v.name)) : null;
-  const [toasts, setToasts] = useState<{ id: string; text: string; up: boolean }[]>([]);
+  const [toasts, setToasts] = useState<{ id: string; text: string; up: boolean; leaving?: boolean }[]>([]);
 
   useEffect(() => {
     if (!turn) return;
@@ -46,9 +48,11 @@ export const PlayerStatus: React.FC<PlayerStatusProps> = ({ variables, changes, 
         up: typeof c.after === "number" && typeof c.before === "number" ? c.after > c.before : c.after !== false,
       }));
     if (!fresh.length) return;
-    setToasts((t) => [...t, ...fresh].slice(-5));
+    setToasts((t) => [...t, ...fresh].slice(-MOST));
+    const ids = new Set(fresh.map((f) => f.id));
+    setTimeout(() => setToasts((t) => t.map((x) => (ids.has(x.id) ? { ...x, leaving: true } : x))), TOAST_MS);
     // Not cleared on the next turn: each note leaves on its own schedule.
-    setTimeout(() => setToasts((t) => t.filter((x) => !fresh.includes(x))), TOAST_MS);
+    setTimeout(() => setToasts((t) => t.filter((x) => !ids.has(x.id))), TOAST_MS + LEAVE_MS);
     // Only a new turn is news; `changes` arrives with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turn]);
@@ -68,7 +72,8 @@ export const PlayerStatus: React.FC<PlayerStatusProps> = ({ variables, changes, 
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`animate-in fade-in slide-in-from-right-4 duration-300 rounded-md border bg-black/70 px-3 py-1.5 font-mono text-sm backdrop-blur-sm ${t.up ? "border-emerald-500/30 text-emerald-300" : "border-rose-500/30 text-rose-300"}`}
+            data-toast data-closing={t.leaving || undefined}
+            className={`rounded-md border bg-black/70 px-3 py-1.5 font-mono text-sm backdrop-blur-sm ${t.up ? "border-emerald-500/30 text-emerald-300" : "border-rose-500/30 text-rose-300"}`}
           >
             {t.text}
           </div>

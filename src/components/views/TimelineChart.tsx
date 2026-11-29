@@ -1,3 +1,4 @@
+import { assemble } from '../../motion/screens';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { scaleTime } from 'd3-scale';
 import { ZoomTransform, zoomIdentity } from 'd3-zoom';
@@ -26,6 +27,14 @@ export default function TimelineChart({ graph, onFocusNode }: { graph: StoryGrap
   const svgRef = useRef<SVGSVGElement>(null);
   const noContent = useRef<SVGGElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
+  // Events arrive in time order, once per visit.
+  const assembled = useRef(false);
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (assembled.current || !svg || svg.childElementCount < 2) return;
+    assembled.current = true;
+    return assemble(svg);
+  });
   const [transform, setTransform] = useState<ZoomTransform>(zoomIdentity);
   // x-only: the zoom transform rescales the time axis; lanes stay put.
   const { fit, zoomBy } = useZoomPan(svgRef, noContent, { onZoom: setTransform, scaleExtent: [0.5, 5000] });

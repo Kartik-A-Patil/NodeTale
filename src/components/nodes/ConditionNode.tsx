@@ -208,7 +208,7 @@ const ConditionNode = ({ id, data, selected }: NodeProps<ConditionNodeData>) => 
                 position={Position.Right}
                 id={branch.id}
                 // Connected cases keep a filled dot where their line starts.
-                className={`!-right-[5px] !h-3 !w-3 !border-nt-line-strong transition-colors hover:!border-nt-accent ${isConnected ? "!bg-nt-line-strong" : "!bg-nt-bg"}`}
+                className={`!-right-[7px] !h-3 !w-3 !border-nt-line-strong transition-colors hover:!border-nt-accent ${isConnected ? "!bg-nt-line-strong" : "!bg-nt-bg"}`}
               />
             </div>
           );

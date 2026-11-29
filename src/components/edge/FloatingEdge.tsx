@@ -1,14 +1,16 @@
 import { memo, useCallback } from 'react';
-import { useStore, getBezierPath, getStraightPath, getSmoothStepPath, EdgeProps, Node, Position, EdgeLabelRenderer, ReactFlowState } from 'reactflow';
+import { useStore, getSmoothStepPath, EdgeProps, Node, Position, EdgeLabelRenderer, ReactFlowState } from 'reactflow';
 import { Pencil, Sparkles, Lock, Zap, Timer, SlidersHorizontal } from 'lucide-react';
 import { getEdgeParams, HandlePoint, NodeGeometry } from '../../utils/EdgeUtils';
+import { arrowPath, Curve, curveBetween, linePath, middle, OUT, straightCurve } from '../../core/canvas/curve';
+import { useMorph } from '../../motion/useMorph';
+import { dotCentre, hasDots, measuredDots } from './handleDots';
 import { autoEdgeLabel, edgeLabelWidth, choiceRulesOf, ChoiceRules, toggleLabelMode } from '../../utils/edgeLabel';
 import { ChoiceRulesPopover } from './ChoiceRulesPopover';
-import { DEFAULT_BRANCHES } from '../../core/branch';
 import { Branch } from '../../models/story';
 import { useEditor } from '../../editor/EditorContext';
 
-type EndpointGeometry = NodeGeometry & { type?: string; branches?: Branch[]; label?: string };
+type EndpointGeometry = NodeGeometry & { type?: string; branches?: Branch[]; label?: string; dots?: string };
 
 const toGeometry = (node: Node | undefined): EndpointGeometry | null =>
   node
@@ -18,8 +20,10 @@ const toGeometry = (node: Node | undefined): EndpointGeometry | null =>
         y: node.positionAbsolute?.y ?? 0,
         width: node.width ?? 0,
         height: node.height ?? 0,
-        // Only condition sources route by branch (see getBranchHandle)
+        // Only condition sources are labelled by branch.
         branches: node.type === 'conditionNode' ? node.data?.branches : undefined,
+        // Where its dots really are, as the browser laid them out.
+        dots: hasDots(node.type) ? measuredDots(node) : undefined,
         // The auto label reads the target's title (and, harmlessly, the
         // source's — never used since only conditionNode sources branch).
         label: node.data?.label,
@@ -29,25 +33,19 @@ const toGeometry = (node: Node | undefined): EndpointGeometry | null =>
 const sameGeometry = (a: EndpointGeometry | null, b: EndpointGeometry | null) =>
   a === b ||
   (!!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height &&
-    a.type === b.type && a.branches === b.branches && a.label === b.label);
+    a.type === b.type && a.branches === b.branches && a.label === b.label && a.dots === b.dots);
 
-// Condition nodes are the one source with fixed handles: one per branch row on
-// the right edge. Every other endpoint floats to whichever side faces the other node.
+// Branch and Set values nodes have visible dots on their right edge, and their
+// lines start there. Every other endpoint floats to the side facing the other.
 const getBranchHandle = (node: EndpointGeometry, handleId: string | null | undefined): HandlePoint | undefined => {
-  if (node.type !== 'conditionNode') return undefined;
+  if (!hasDots(node.type)) return undefined;
+  const dot = dotCentre(node.dots, handleId, node.type === 'setNode');
+  if (dot) return { x: node.x + dot.x, y: node.y + dot.y, position: Position.Right };
   const width = node.width > 0 ? node.width : 240;
-  const branches = node.branches || DEFAULT_BRANCHES;
-  const branchIndex = branches.findIndex((b) => b.id === handleId);
-  if (branchIndex !== -1) {
-    const headerHeight = 5;
-    const rowHeight = 47;
-    return { x: node.x + width, y: node.y + headerHeight + branchIndex * rowHeight + rowHeight / 2, position: Position.Right };
-  }
-  // Fallback if branch not found
   return { x: node.x + width, y: node.y + (node.height > 0 ? node.height : 100) / 2, position: Position.Right };
 };
 
-function FloatingEdge({ id, source, target, sourceHandleId, markerEnd, style, selected, data, label, labelStyle }: EdgeProps) {
+function FloatingEdge({ id, source, target, sourceHandleId, style, selected, data, label, labelStyle }: EdgeProps) {
   // ReactFlow rebuilds every node's internals object on each nodes update, so
   // selecting the node itself re-rendered every edge on every drag frame.
   // Selecting just the geometry (compared field-by-field) limits re-renders
@@ -76,40 +74,31 @@ function FloatingEdge({ id, source, target, sourceHandleId, markerEnd, style, se
 
   const measuredWidth = edgeLabelWidth(labelText);
 
-  if (!sourceNode || !targetNode) {
+  const pathType = data?.pathType || 'bezier';
+  const ends = sourceNode && targetNode ? getEdgeParams(sourceNode, targetNode, getBranchHandle(sourceNode, sourceHandleId)) : null;
+  const shape: Curve = !ends ? [0, 0, 0, 0, 0, 0, 0, 0]
+    : pathType === 'straight' ? straightCurve(ends.sx, ends.sy, ends.tx, ends.ty)
+    : curveBetween(ends.sx, ends.sy, ends.sourcePos, ends.tx, ends.ty, ends.targetPos);
+  // A change of side, shape or ends is a jump; the line flows across it.
+  const curve = useMorph(shape, ends ? `${source}:${sourceHandleId}>${target}:${ends.sourcePos}${ends.targetPos}:${pathType}` : '');
+
+  if (!sourceNode || !targetNode || !ends) {
     return null;
   }
 
-  const { sx, sy, tx, ty, sourcePos, targetPos } = getEdgeParams(
-      sourceNode,
-      targetNode,
-      getBranchHandle(sourceNode, sourceHandleId),
-  );
+  const [sx, sy] = curve;
+  let edgePath = linePath(curve);
+  let [labelX, labelY] = middle(curve);
+  let arrow = arrowPath(curve);
 
-  const pathType = data?.pathType || 'bezier';
-
-  let edgePath: string;
-  let labelX: number;
-  let labelY: number;
-
-  const params = {
-    sourceX: sx,
-    sourceY: sy,
-    sourcePosition: sourcePos,
-    targetX: tx,
-    targetY: ty,
-    targetPosition: targetPos,
-  };
-
-  if (pathType === 'straight') {
-      [edgePath, labelX, labelY] = getStraightPath({ sourceX: sx, sourceY: sy, targetX: tx, targetY: ty });
-  } else if (pathType === 'step') {
-      [edgePath, labelX, labelY] = getSmoothStepPath({ ...params, borderRadius: 0 });
-  } else if (pathType === 'smoothstep') {
-      [edgePath, labelX, labelY] = getSmoothStepPath(params);
-  } else {
-      [edgePath, labelX, labelY] = getBezierPath(params);
+  if (pathType === 'step' || pathType === 'smoothstep') {
+    const params = { sourceX: ends.sx, sourceY: ends.sy, sourcePosition: ends.sourcePos, targetX: ends.tx, targetY: ends.ty, targetPosition: ends.targetPos };
+    [edgePath, labelX, labelY] = getSmoothStepPath(pathType === 'step' ? { ...params, borderRadius: 0 } : params);
+    // These arrive square to the side.
+    const [ox, oy] = OUT[ends.targetPos];
+    arrow = arrowPath([ends.sx, ends.sy, 0, 0, ends.tx + ox, ends.ty + oy, ends.tx, ends.ty]);
   }
+  const colour = selected ? 'oklch(var(--nt-accent))' : (style?.stroke || 'oklch(var(--nt-ink-3))');
 
   const rules = choiceRulesOf({ data });
   const isChoice = sourceNode.type === 'elementNode';
@@ -135,17 +124,18 @@ function FloatingEdge({ id, source, target, sourceHandleId, markerEnd, style, se
         id={id}
         className="react-flow__edge-path"
         d={edgePath}
-        markerEnd={markerEnd}
         style={{
           ...style,
           strokeWidth: 2,
-          stroke: selected ? 'oklch(var(--nt-accent))' : (style?.stroke || 'oklch(var(--nt-ink-3))'),
+          stroke: colour,
           // No `d` transition: animating the path made edges trail behind a dragged
           // node (and split from the endpoint dot, which moves instantly).
           transition: 'stroke 0.1s ease, stroke-width 0.1s ease',
         }}
       />
-      <EdgeLabelRenderer>
+      {/* Drawn here, not as an SVG marker: it takes the line's colour and always points the way the line arrives. */}
+      <path className="nt-arrow" d={arrow} style={{ fill: colour, transition: 'fill 0.1s ease' }} />
+      {!hasDots(sourceNode.type) && <EdgeLabelRenderer>
         <div
           style={{
             position: 'absolute',
@@ -160,7 +150,7 @@ function FloatingEdge({ id, source, target, sourceHandleId, markerEnd, style, se
           className="nodrag nopan"
           data-edge-dot={id}
         />
-      </EdgeLabelRenderer>
+      </EdgeLabelRenderer>}
       <EdgeLabelRenderer>
         <div
           style={{
@@ -224,6 +214,6 @@ function FloatingEdge({ id, source, target, sourceHandleId, markerEnd, style, se
 // ReactFlow also passes its own computed sourceX/targetX/... and handler props,
 // which this edge ignores (it computes floating geometry itself). Compare only
 // the props actually used, so unrelated changes don't re-render it.
-const USED_PROPS = ['id', 'source', 'target', 'sourceHandleId', 'markerEnd', 'style', 'selected', 'data', 'label', 'labelStyle'] as const;
+const USED_PROPS = ['id', 'source', 'target', 'sourceHandleId', 'style', 'selected', 'data', 'label', 'labelStyle'] as const;
 
 export default memo(FloatingEdge, (a, b) => USED_PROPS.every((k) => a[k] === b[k]));

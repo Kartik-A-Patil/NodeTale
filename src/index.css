@@ -493,3 +493,65 @@ html[data-motion="calm"]::view-transition-old(root), html[data-motion="calm"]::v
 [data-motion="full"] [data-map-board]:nth-of-type(n + 4) { animation-delay: 180ms; }
 /* Portal tags grow out of their node. */
 [data-motion="full"] [data-portal] { animation: nt-grow-in 240ms cubic-bezier(0.2, 1.15, 0.35, 1) backwards; }
+
+/* Connections. While a line draws itself its arrowhead waits at the far end. */
+.react-flow__edge-path[data-anim="draw"] ~ .nt-arrow { opacity: 0; }
+.nt-arrow { transition: opacity 0.15s ease; pointer-events: none; }
+.react-flow:is([data-zoom-level="far"]) .nt-arrow { opacity: 0.8; }
+/* The loose line's dashes flow toward where it's going. */
+@keyframes nt-flow { to { stroke-dashoffset: -24; } }
+[data-motion="full"] .nt-connection-flow { animation: nt-flow 0.7s linear infinite; }
+/* The node you're about to connect to leans in. */
+.nt-node[data-target="true"] { transition: box-shadow 0.18s ease, border-color 0.18s ease; }
+
+/* ---- Dashboard ---- */
+@keyframes nt-settle { from { opacity: 0; translate: 0 10px; } }
+[data-motion="full"] .nt-card { animation: nt-settle 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards; transition: translate 140ms ease-out, scale 90ms ease-out; }
+[data-motion="calm"] .nt-card { animation: nt-fade-in 140ms ease-out backwards; }
+.nt-card:nth-child(2) { animation-delay: 30ms !important; }
+.nt-card:nth-child(3) { animation-delay: 60ms !important; }
+.nt-card:nth-child(4) { animation-delay: 90ms !important; }
+.nt-card:nth-child(5) { animation-delay: 120ms !important; }
+.nt-card:nth-child(6) { animation-delay: 150ms !important; }
+.nt-card:nth-child(7) { animation-delay: 180ms !important; }
+.nt-card:nth-child(n + 8) { animation-delay: 210ms !important; }
+[data-motion="full"] .nt-card:not(.nt-card-row):hover { translate: 0 -2px; }
+[data-motion="full"] .nt-card:active { scale: 0.99; }
+[data-motion="full"] [data-banner] { animation: nt-settle 200ms ease-out backwards; }
+[data-motion="calm"] [data-banner] { animation: nt-fade-in 140ms ease-out backwards; }
+:is([data-motion="full"], [data-motion="calm"]) [data-banner][data-closing] { animation: nt-fade-out 140ms ease-in forwards; }
+
+/* ---- Play mode: motion supports reading and never holds it back. ---- */
+@keyframes nt-from-right { from { opacity: 0; translate: 28px 0; } }
+@keyframes nt-to-right { to { opacity: 0; translate: 22px 0; } }
+[data-motion="full"] [data-play-panel] { animation: nt-from-right 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+[data-motion="full"] [data-leaving] [data-play-panel] { animation: nt-to-right 150ms ease-in forwards; }
+[data-motion="calm"] [data-play-panel] { animation: nt-fade-in 120ms ease-out backwards; }
+[data-motion="calm"] [data-leaving] [data-play-panel] { animation: nt-fade-out 120ms ease-in forwards; }
+[data-motion="full"] [data-toast] { animation: nt-settle 180ms ease-out backwards; }
+[data-motion="calm"] [data-toast] { animation: nt-fade-in 140ms ease-out backwards; }
+@keyframes nt-lift-away { to { opacity: 0; translate: 0 -6px; } }
+:is([data-motion="full"], [data-motion="calm"]) [data-toast][data-closing] { animation: nt-lift-away 150ms ease-in forwards; }
+@keyframes nt-last-call { 50% { opacity: 0.35; } }
+[data-motion="full"] .nt-last-seconds { animation: nt-last-call 600ms ease-in-out 1; }
+/* The ending is the one place with a soft bounce. */
+@keyframes nt-ending { from { opacity: 0; translate: 0 14px; scale: 0.97; } }
+[data-motion="full"] [data-ending] { animation: nt-ending 420ms cubic-bezier(0.25, 1.35, 0.45, 1) 120ms backwards; }
+[data-motion="full"] [data-endings-found] { animation: nt-grow-in 320ms cubic-bezier(0.22, 1, 0.36, 1) 420ms backwards; }
+[data-motion="calm"] [data-ending] { animation: nt-fade-in 160ms ease-out backwards; }
+[data-motion="full"] .nt-ask { animation: nt-settle 220ms ease-out backwards; }
+[data-motion="calm"] .nt-ask { animation: nt-fade-in 140ms ease-out backwards; }
+@keyframes nt-media-in { from { opacity: 0; scale: 1.02; } }
+[data-motion="full"] .nt-media { animation: nt-media-in 420ms ease-out backwards; }
+[data-motion="calm"] .nt-media { animation: nt-fade-in 220ms ease-out backwards; }
+
+/* ---- Story views and sharing: rows arrive in order. ---- */
+[data-motion="full"] .nt-rows > tr, [data-motion="full"] [data-peer] { animation: nt-settle 220ms ease-out backwards; }
+[data-motion="calm"] .nt-rows > tr, [data-motion="calm"] [data-peer] { animation: nt-fade-in 120ms ease-out backwards; }
+.nt-rows > tr:nth-child(2) { animation-delay: 25ms !important; }
+.nt-rows > tr:nth-child(3) { animation-delay: 50ms !important; }
+.nt-rows > tr:nth-child(4) { animation-delay: 75ms !important; }
+.nt-rows > tr:nth-child(5) { animation-delay: 100ms !important; }
+.nt-rows > tr:nth-child(6) { animation-delay: 125ms !important; }
+.nt-rows > tr:nth-child(7) { animation-delay: 150ms !important; }
+.nt-rows > tr:nth-child(n + 8) { animation-delay: 175ms !important; }

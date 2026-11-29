@@ -29,7 +29,7 @@ export const MediaDisplay: React.FC<MediaDisplayProps> = ({ asset }) => {
       <div className="w-full h-full relative bg-black/20">
         <img
           src={displayUrl}
-          className="w-full h-full object-cover animate-in fade-in duration-700"
+          className="nt-media w-full h-full object-cover"
           alt="Scene background"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black via-black/50 to-transparent w-full h-full" />
@@ -42,7 +42,7 @@ export const MediaDisplay: React.FC<MediaDisplayProps> = ({ asset }) => {
       <div className="w-full h-full relative bg-black/20">
         <video
           src={displayUrl}
-          className="w-full h-full object-cover animate-in fade-in duration-700"
+          className="nt-media w-full h-full object-cover"
           autoPlay
           loop
           muted

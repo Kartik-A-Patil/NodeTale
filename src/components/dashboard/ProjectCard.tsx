@@ -39,7 +39,7 @@ const OpenButton = ({ project, index, onOpen, rounded }: { project: ProjectSumma
 );
 
 export const ProjectCard = memo(({ project, index, renaming, onRenameSubmit, onRenameDone, actions }: ProjectItemProps) => (
-  <article className="group relative flex flex-col rounded-lg border border-nt-line bg-nt-surface transition-colors duration-150 hover:border-nt-line-strong">
+  <article className="nt-card group relative flex flex-col rounded-lg border border-nt-line bg-nt-surface transition-colors duration-150 hover:border-nt-line-strong">
     <OpenButton project={project} index={index} onOpen={actions.onOpen} rounded="rounded-lg" />
     <div data-story-card={project.id} className={`pointer-events-none relative aspect-[16/10] overflow-hidden rounded-t-[7px] border-b border-nt-line ${dotGrid}`}>
       {project.coverImage && <img src={project.coverImage} alt="" className="absolute inset-0 h-full w-full object-cover opacity-20" />}
@@ -64,7 +64,7 @@ export const ProjectCard = memo(({ project, index, renaming, onRenameSubmit, onR
 ));
 
 export const ProjectRow = memo(({ project, index, renaming, onRenameSubmit, onRenameDone, actions }: ProjectItemProps) => (
-  <li className="group relative grid grid-cols-[88px_minmax(0,1fr)_auto] items-center gap-4 border-b border-nt-line px-3 py-2.5 transition-colors duration-150 last:border-b-0 hover:bg-nt-surface md:grid-cols-[88px_minmax(0,2fr)_minmax(0,1.4fr)_9rem_auto]">
+  <li className="nt-card nt-card-row group relative grid grid-cols-[88px_minmax(0,1fr)_auto] items-center gap-4 border-b border-nt-line px-3 py-2.5 transition-colors duration-150 last:border-b-0 hover:bg-nt-surface md:grid-cols-[88px_minmax(0,2fr)_minmax(0,1.4fr)_9rem_auto]">
     <OpenButton project={project} index={index} onOpen={actions.onOpen} rounded="rounded-md" />
     <div data-story-card={project.id} className={`pointer-events-none relative h-[52px] overflow-hidden rounded border border-nt-line ${dotGrid}`}>
       {project.coverImage && <img src={project.coverImage} alt="" className="absolute inset-0 h-full w-full object-cover opacity-20" />}

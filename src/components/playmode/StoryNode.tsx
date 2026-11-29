@@ -105,8 +105,9 @@ export const StoryNode: React.FC<StoryNodeProps> = ({ label, content, options, o
           {auto && (
             <div className="h-1 overflow-hidden rounded-full bg-zinc-800" aria-hidden>
               <div
-                className="h-full bg-orange-500/70 transition-[width] duration-100 ease-linear"
-                style={{ width: `${Math.max(0, 100 - (elapsed / (auto.timeout! * 1000)) * 100)}%` }}
+                // Scaled, not resized, so the countdown never causes layout. One pulse near the end.
+                className={`h-full w-full origin-left bg-orange-500/70 transition-transform duration-100 ease-linear ${secondsLeft <= 3 ? "nt-last-seconds" : ""}`}
+                style={{ transform: `scaleX(${Math.max(0, 1 - elapsed / (auto.timeout! * 1000))})` }}
               />
             </div>
           )}
@@ -152,10 +153,10 @@ export const StoryNode: React.FC<StoryNodeProps> = ({ label, content, options, o
           })}
 
           {options.length === 0 && (
-            <div className="text-center p-8 border border-dashed border-zinc-800 rounded-lg">
+            <div data-ending className="text-center p-8 border border-dashed border-zinc-800 rounded-lg">
               <span className="text-zinc-500 italic font-serif">End of story</span>
               {endings && endings.total > 0 && (
-                <div className="mt-2 font-mono text-sm text-zinc-400">
+                <div data-endings-found className="mt-2 font-mono text-sm text-zinc-400">
                   {endings.found} of {endings.total} {endings.total === 1 ? "ending" : "endings"} found
                 </div>
               )}

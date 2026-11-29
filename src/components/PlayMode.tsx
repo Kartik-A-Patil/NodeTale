@@ -1,3 +1,4 @@
+import { useExit } from "../motion/useExit";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Project, ElementNodeData, Asset } from "../models/story";
 import { sanitizeHtml } from "../utils/html";
@@ -118,6 +119,8 @@ const PlayMode: React.FC<PlayModeProps> = ({
 
   const [muted, setMuted] = useState(false);
   const [panel, setPanel] = useState<"log" | "saves" | null>(null);
+  // A closed panel stays a moment, to be seen sliding away.
+  const shownPanel = useExit(panel, 150);
   const [slots, setSlots] = useLocalPref<(SaveSlot | null)[]>(`nodetale:saves:${project.id}`, []);
   const [foundEndings, setFoundEndings] = useLocalPref<string[]>(`nodetale:endings:${project.id}`, []);
   const endingIds = useMemo(() => buildStoryGraph(project).endings, [project]);
@@ -144,10 +147,11 @@ const PlayMode: React.FC<PlayModeProps> = ({
   };
   const panels = (
     <>
-      {panel === "log" && (
+      <div className="contents" data-leaving={shownPanel.closing || undefined}>
+      {shownPanel.shown === "log" && (
         <LogPanel entries={getLog()} endings={endings} onClose={() => setPanel(null)} onRewind={(i) => { rewindTo(i); setPanel(null); }} />
       )}
-      {panel === "saves" && (
+      {shownPanel.shown === "saves" && (
         <SavesPanel
           slots={slots}
           canSave={!!currentNode}
@@ -157,6 +161,7 @@ const PlayMode: React.FC<PlayModeProps> = ({
           onClose={() => setPanel(null)}
         />
       )}
+      </div>
     </>
   );
   const controls = {

@@ -63,3 +63,16 @@ export function pulse(path: SVGPathElement, level: MotionLevel) {
   run(bead, 'pulse', { strokeDasharray: `${size} ${length + size}`, strokeDashoffset: size },
     { strokeDashoffset: -length, duration: Math.min(0.9, 0.35 + length / 1400), ease: 'power1.inOut' }, () => bead.remove());
 }
+
+/** Set as a dragged connection is let go: that line was already seen. */
+let draggedAt = -Infinity;
+export const markDraggedConnection = () => { draggedAt = performance.now(); };
+export const wasJustDragged = () => performance.now() - draggedAt < 600;
+
+/** It clicks into place: the line thickens and settles, the arrow lands. */
+export function snapIn(path: SVGPathElement, level: MotionLevel) {
+  if (level !== 'full') return;
+  run(path, 'snap', { strokeWidth: 6 }, { strokeWidth: 2, duration: 0.45, ease: 'back.out(2.2)' });
+  const arrow = path.parentNode?.querySelector<SVGPathElement>('.nt-arrow');
+  if (arrow) run(arrow, 'snap', { scale: 2.2, transformOrigin: '50% 50%' }, { scale: 1, duration: 0.45, ease: 'back.out(2.2)', clearProps: 'transform,transformOrigin' });
+}

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Edge, ReactFlowState, useStore } from 'reactflow';
 import { CanvasNode } from '../adapters/reactFlow';
 import { arrivals, changedIds, MotionLevel } from '../core/motion/motion';
-import { drawLine, finishAll, flash, growIn, pulse } from './animate';
+import { drawLine, finishAll, flash, growIn, pulse, snapIn, wasJustDragged } from './animate';
 
 /** Ask the canvas to point out nodes (a live peer changed them, say). */
 export const FLASH_EVENT = 'nodetale:flash';
@@ -65,7 +65,7 @@ export function CanvasMotion({ level, nodes, edges, historyStep, paused }: Props
       }
       for (const id of lines) {
         const el = line(canvas, id);
-        if (el) drawLine(el, level);
+        if (el) (wasJustDragged() ? snapIn : drawLine)(el, level);
       }
       for (const id of touched) {
         const el = !added.includes(id) && card(canvas, id);

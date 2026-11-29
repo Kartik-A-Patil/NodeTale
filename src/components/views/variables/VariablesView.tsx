@@ -116,7 +116,7 @@ export default function VariablesView({ graph, project, onFocusNode, onUpdatePro
       {selected.error && <p className="mt-2 text-nt-danger">Script error: {selected.error}</p>}
       <table className="mt-3 w-full text-left">
         <caption className="sr-only">Variable values at this point</caption>
-        <tbody>
+        <tbody className="nt-rows">
           {sim.variables.map((v) => {
             const changed = selected.changed.includes(v.name);
             return (

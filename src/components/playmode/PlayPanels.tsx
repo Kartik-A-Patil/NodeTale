@@ -16,7 +16,7 @@ const rowButton = "rounded-md border border-zinc-800 px-2.5 py-1 text-xs text-zi
 
 function PanelFrame({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <aside className={panel} aria-label={title}>
+    <aside className={panel} aria-label={title} data-play-panel>
       <header className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
         <h2 className="font-serif text-lg text-zinc-100">{title}</h2>
         <button onClick={onClose} className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white" aria-label="Close" autoFocus>

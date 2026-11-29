@@ -1,3 +1,5 @@
+import { useExit } from '../motion/useExit';
+import { flipCards } from '../motion/flipCards';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { travel } from '../motion/travel';
 import { shortId, createId } from '../utils/id';
@@ -33,6 +35,8 @@ export default function Dashboard() {
   const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>(null);
+  // Stays a moment after it goes, to be seen leaving.
+  const banner = useExit(status, 150);
   const [exampleBusy, setExampleBusy] = useState(false);
   const [openingLink, setOpeningLink] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -225,7 +229,7 @@ export default function Dashboard() {
         sort={sort}
         onSort={setSort}
         view={view}
-        onView={setView}
+        onView={(next) => flipCards(() => setView(next))}
         showCollectionControls={hasProjects}
         onImport={importFile}
         onNewBlank={() => setCreating(true)}
@@ -235,11 +239,11 @@ export default function Dashboard() {
       />
 
       <div role="status" aria-live="polite" className="mx-auto max-w-7xl px-4 sm:px-6">
-        {status && (
-          <div className={`mt-4 flex items-center gap-3 rounded-md border px-3 py-2 text-sm ${
-            status.tone === 'error' ? 'border-nt-danger/50 bg-nt-danger/10 text-nt-ink' : 'border-nt-line bg-nt-surface text-nt-ink-2'
+        {banner.shown && (
+          <div data-banner data-closing={banner.closing || undefined} className={`mt-4 flex items-center gap-3 rounded-md border px-3 py-2 text-sm ${
+            banner.shown.tone === 'error' ? 'border-nt-danger/50 bg-nt-danger/10 text-nt-ink' : 'border-nt-line bg-nt-surface text-nt-ink-2'
           }`}>
-            <span className="flex-1">{status.text}</span>
+            <span className="flex-1">{banner.shown.text}</span>
             <button type="button" onClick={() => setStatus(null)} aria-label="Dismiss" className={`rounded p-1 text-nt-ink-3 hover:text-nt-ink ${focusRing}`}>
               <X size={14} />
             </button>

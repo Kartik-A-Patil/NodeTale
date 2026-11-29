@@ -67,6 +67,8 @@ import { resolveJump } from '../core/boards/convertJumps';
 import { resolveJumpCommand } from '../editor/commands/resolveJumpCommand';
 import { alreadyLinked } from '../editor/commands/connectEdgeCommand';
 import { CanvasMotion, requestFlash } from '../motion/CanvasMotion';
+import { markDraggedConnection } from '../motion/animate';
+import { ConnectionLine } from './edge/ConnectionLine';
 import { useGlide } from '../motion/useGlide';
 import { fadeToView, throughPortal, travel } from '../motion/travel';
 import { useMotionLevel } from '../motion/useMotionLevel';
@@ -792,10 +794,11 @@ function ProjectEditor() {
             edges={canvas.edges}
             onNodesChange={handleNodesChange}
             onEdgesChange={onEdgesChange}
-            onConnect={onConnect}
+            onConnect={(connection) => { markDraggedConnection(); onConnect(connection); }}
+            connectionLineComponent={ConnectionLine}
             onConnectStart={onConnectStart}
             onConnectEnd={onConnectEnd}
-            onReconnect={onReconnect}
+            onReconnect={(edge, connection) => { markDraggedConnection(); onReconnect(edge, connection); }}
             onNodeDragStop={onNodeDragStop}
             onNodeDragStart={onNodeDragStart}
             onNodeContextMenu={previewing ? undefined : onNodeContextMenu}
