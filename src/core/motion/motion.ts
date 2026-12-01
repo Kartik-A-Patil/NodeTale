@@ -30,8 +30,3 @@ export function changedIds(before: Placed[], now: Placed[]): string[] {
   }).map((n) => n.id);
   return changed.length > MANY ? [] : changed;
 }
-
-export const MAGNIFY = { most: 0.1, reach: 90 };
-
-/** How much a bar button grows with the pointer this far from its middle. */
-export const magnification = (distance: number) => 1 + MAGNIFY.most * Math.max(0, 1 - Math.abs(distance) / MAGNIFY.reach);

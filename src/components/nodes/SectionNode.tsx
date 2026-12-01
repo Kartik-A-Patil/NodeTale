@@ -26,7 +26,7 @@ const SectionNode = ({ id, data, selected }: NodeProps<SectionNodeData>) => {
           <JumpTargetBadge nodeId={id} />
         </div>
       </div>
-      {selected && <NodeResizeGrip minWidth={400} minHeight={300} />}
+      <NodeResizeGrip minWidth={400} minHeight={300} />
     </>
   );
 };

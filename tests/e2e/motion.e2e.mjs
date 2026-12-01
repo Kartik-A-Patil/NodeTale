@@ -126,15 +126,13 @@ export async function run({ base, shots, check }) {
     check('then is removed', await b.ev(`!${q('[data-side-panel]')}`));
 
     let bar = await hoverBar();
-    check('bar buttons swell toward the pointer without moving', bar.icon > 1.05 && bar.icon <= 1.101 && !bar.moved, JSON.stringify(bar));
+    check('the bar stays still under the pointer', bar.icon === 1 && !bar.moved, JSON.stringify(bar));
 
     await chooseMotion('calm');
     await effects();
     await click(`${node('s')}.querySelector('.nt-node')`);
     await sleep(400);
     check('Calm sends no thread', !(await effects()).includes('pulse'));
-    bar = await hoverBar();
-    check('and the bar stays still', bar.icon === 1, JSON.stringify(bar));
 
     await chooseMotion('off');
     await open();

@@ -173,10 +173,11 @@ export function StatusBadge({ status, label, hint }: { status: NodeStatus | 'err
   );
 }
 
-/** Bottom-right resize grip, shown while selected. */
+/** Bottom-right resize grip, shown on hover and while selected (see .nt-resize). */
 export function NodeResizeGrip({ minWidth, minHeight }: { minWidth: number; minHeight: number }) {
   return (
     <NodeResizeControl
+      className="nt-resize"
       style={{ background: 'transparent', border: 'none', position: 'absolute', right: 0, bottom: 0 }}
       minWidth={minWidth}
       minHeight={minHeight}

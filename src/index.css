@@ -75,7 +75,7 @@
 }
 .is-connecting .react-flow__handle-target {
     opacity: 0.4 !important;
-    background-color: #3b82f6 !important;
+    background-color: oklch(var(--nt-accent)) !important;
     transition: all 0.2s ease;
     z-index: 100 !important;
 }
@@ -469,11 +469,12 @@
   pointer-events: none;
 }
 
-/* The bar swells toward the pointer: contents only, so buttons stay put. */
-[data-motion="full"] [data-dock-group] button:not(:disabled) > * { scale: var(--nt-mag, 1); transition: scale 90ms ease-out; }
-[data-motion="full"] [data-dock-group] button:focus-visible > * { scale: 1.06; }
-
 /* Opening and closing a story (src/motion/travel.ts). */
+/* The toolbars get their own layers, which are drawn above the growing canvas;
+   without them the canvas covers the bars until the transition ends. */
+html[data-travel] [data-topbar="story"] { view-transition-name: nt-bar-story; }
+html[data-travel] [data-topbar="actions"] { view-transition-name: nt-bar-actions; }
+html[data-travel] [data-dock] { view-transition-name: nt-bar-dock; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 240ms; }
 ::view-transition-group(nt-story) { animation-duration: 480ms; animation-timing-function: cubic-bezier(0.65, 0, 0.2, 1); }
 ::view-transition-old(nt-story), ::view-transition-new(nt-story) { height: 100%; width: 100%; object-fit: cover; }
@@ -574,3 +575,15 @@ html[data-motion="calm"]::view-transition-old(root), html[data-motion="calm"]::v
 [data-activity] li:nth-child(5) { animation-delay: 112ms !important; }
 [data-activity] li:nth-child(n + 6) { animation-delay: 140ms !important; }
 [data-motion="full"] .nt-done { animation: nt-grow-in 280ms cubic-bezier(0.2, 1.4, 0.35, 1) backwards; }
+
+/* Dragging a box round several things. */
+.react-flow__selection {
+  background: oklch(var(--nt-accent) / 0.08);
+  border: 1px dashed oklch(var(--nt-accent) / 0.75);
+  border-radius: 4px;
+}
+/* The grip waits out of the way until its node is pointed at. A touch screen
+   can't hover, so there it shows once the node is selected. */
+.react-flow__resize-control.nt-resize { opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
+.react-flow__node:is(:hover, .selected) .nt-resize { opacity: 1; pointer-events: all; }
+.nt-resize:hover svg { color: oklch(var(--nt-accent)); }

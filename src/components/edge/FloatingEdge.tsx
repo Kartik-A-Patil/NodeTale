@@ -4,6 +4,7 @@ import { Pencil, Sparkles, Lock, Zap, Timer, SlidersHorizontal } from 'lucide-re
 import { getEdgeParams, HandlePoint, NodeGeometry } from '../../utils/EdgeUtils';
 import { arrowPath, connectionCurve, Curve, linePath, middle, OUT, straightCurve } from '../../core/canvas/curve';
 import { useMorph } from '../../motion/useMorph';
+import { useRestyle } from '../../motion/useRestyle';
 import { dotCentre, hasDots, measuredDots } from './handleDots';
 import { autoEdgeLabel, edgeLabelWidth, choiceRulesOf, ChoiceRules, toggleLabelMode } from '../../utils/edgeLabel';
 import { ChoiceRulesPopover } from './ChoiceRulesPopover';
@@ -82,24 +83,26 @@ function FloatingEdge({ id, source, target, sourceHandleId, style, selected, dat
       // A line from a dot goes round its node when its target is behind.
       hasDots(sourceNode!.type) ? { top: sourceNode!.y, bottom: sourceNode!.y + sourceNode!.height } : undefined);
   // A change of side, shape or ends is a jump; the line flows across it.
-  const curve = useMorph(shape, ends ? `${source}:${sourceHandleId}>${target}:${ends.sourcePos}${ends.targetPos}:${pathType}:${shape.length}` : '');
-
-  if (!sourceNode || !targetNode || !ends) {
-    return null;
-  }
+  const curve = useMorph(shape, ends ? `${source}:${sourceHandleId}>${target}:${ends.sourcePos}${ends.targetPos}:${shape.length}` : '');
 
   const [sx, sy] = curve;
   let edgePath = linePath(curve);
   let [labelX, labelY] = middle(curve);
   let arrow = arrowPath(curve);
 
-  if (pathType === 'step' || pathType === 'smoothstep') {
+  if (ends && (pathType === 'step' || pathType === 'smoothstep')) {
     const params = { sourceX: ends.sx, sourceY: ends.sy, sourcePosition: ends.sourcePos, targetX: ends.tx, targetY: ends.ty, targetPosition: ends.targetPos };
     [edgePath, labelX, labelY] = getSmoothStepPath(pathType === 'step' ? { ...params, borderRadius: 0 } : params);
     // These arrive square to the side.
     const [ox, oy] = OUT[ends.targetPos];
     arrow = arrowPath([ends.sx, ends.sy, 0, 0, ends.tx + ox, ends.ty + oy, ends.tx, ends.ty]);
   }
+  const drawn = useRestyle(ends ? edgePath : '', pathType);
+
+  if (!sourceNode || !targetNode || !ends) {
+    return null;
+  }
+
   const colour = selected ? 'oklch(var(--nt-accent))' : (style?.stroke || 'oklch(var(--nt-ink-3))');
 
   const rules = choiceRulesOf({ data });
@@ -116,7 +119,7 @@ function FloatingEdge({ id, source, target, sourceHandleId, style, selected, dat
   return (
     <>
       <path
-        d={edgePath}
+        d={drawn}
         fill="none"
         strokeOpacity={0}
         strokeWidth={20}
@@ -125,7 +128,7 @@ function FloatingEdge({ id, source, target, sourceHandleId, style, selected, dat
       <path
         id={id}
         className="react-flow__edge-path"
-        d={edgePath}
+        d={drawn}
         style={{
           ...style,
           strokeWidth: 2,

@@ -49,7 +49,7 @@ const CommentNode = ({ id, data, selected }: NodeProps<CommentNodeData>) => {
         </div>
         <ZoomedOut title={firstLine(data.text || '') || 'Comment'} />
       </NodeFrame>
-      {selected && <NodeResizeGrip minWidth={250} minHeight={200} />}
+      <NodeResizeGrip minWidth={250} minHeight={200} />
     </>
   );
 };

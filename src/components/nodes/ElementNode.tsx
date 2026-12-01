@@ -6,10 +6,11 @@ import React, {
   useDeferredValue
 } from "react";
 import { Handle, Position, NodeProps, useReactFlow } from "reactflow";
-import { Clapperboard, ImagePlus, Maximize2 } from "lucide-react";
+import { Calendar, Clapperboard, ImagePlus, Maximize2 } from "lucide-react";
 import { ElementNodeData, Asset } from "../../models/story";
 import clsx from "clsx";
 import { DatePicker } from "@/components/DatePicker";
+import { sceneTime } from "../../utils/sceneTime";
 import { LazyRichTextEditor } from "../editor/LazyRichTextEditor";
 import { EditStart, StoryText } from "../editor/StoryText";
 import JumpTargetBadge from "./JumpTargetBadge";
@@ -132,7 +133,6 @@ const ElementNode = ({ id, data, selected }: NodeProps<ElementNodeData>) => {
 
   return (
     <>
-      {selected && <NodeResizeGrip minWidth={250} minHeight={150} />}
       <NodeFrame rules id={id} selected={selected} color={data.color} className="h-full w-full min-w-[250px] min-h-[150px] flex-col">
         <NodeHeader
           icon={Clapperboard}
@@ -162,6 +162,13 @@ const ElementNode = ({ id, data, selected }: NodeProps<ElementNodeData>) => {
           {isAssetOver && (
             <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-b-[inherit] bg-nt-bg/70 text-xs font-medium text-nt-ink">
               <ImagePlus size={14} className="mr-1.5 text-nt-accent" /> Drop to attach
+            </div>
+          )}
+
+          {data.date && (
+            <div data-scene-time className="mb-1.5 flex w-fit max-w-full items-center gap-1.5 self-start rounded-full bg-nt-accent/15 px-2 py-0.5 text-[11px] font-medium leading-4 text-nt-accent">
+              <Calendar size={11} className="shrink-0" aria-hidden />
+              <span className="truncate">{sceneTime(data.date)}</span>
             </div>
           )}
 
@@ -238,6 +245,8 @@ const ElementNode = ({ id, data, selected }: NodeProps<ElementNodeData>) => {
 
         <ZoomedOut title={data.label || "Untitled scene"} status={badges} picture={visualAsset} />
       </NodeFrame>
+      {/* After the card: the canvas animates a node’s first element. */}
+      <NodeResizeGrip minWidth={250} minHeight={150} />
 
       {isExpanded && (
         <ExpandedEditor

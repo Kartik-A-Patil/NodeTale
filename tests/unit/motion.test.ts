@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { arrivals, changedIds, magnification, resolveMotion } from '../../src/core/motion/motion';
+import { arrivals, changedIds, resolveMotion } from '../../src/core/motion/motion';
 
 it('starts full, off when the device asks for less motion, and keeps the author’s choice', () => {
   expect(resolveMotion(null, false)).toBe('full');
@@ -38,11 +38,4 @@ it('finds what an undo or redo changed: moved, edited or brought back, not merel
     { id: 'd', position: { x: 0, y: 0 }, data },
   ];
   expect(changedIds(before, after)).toEqual(['a', 'b', 'd']);
-});
-
-it('magnifies the bar gently and only near the pointer', () => {
-  expect(magnification(0)).toBeCloseTo(1.1);
-  expect(magnification(45)).toBeCloseTo(1.05);
-  expect(magnification(90)).toBe(1);
-  expect(magnification(500)).toBe(1);
 });

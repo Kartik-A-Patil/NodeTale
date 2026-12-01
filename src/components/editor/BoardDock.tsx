@@ -25,7 +25,6 @@ import { KEYS } from '../../editor/shortcuts/keymap';
 import type { ShortcutKeys } from '../../editor/shortcuts/types';
 import { Hint } from './Hint';
 import { useBarTop } from './useBarTop';
-import { useBarMagnify } from '../../motion/useBarMagnify';
 import { MotionLevel } from '../../core/motion/motion';
 
 export interface FindableNode {
@@ -384,7 +383,6 @@ export const BoardDock = memo((p: BoardDockProps) => {
   const size: Size = room >= FULL_ROOM ? 'full' : room >= COMPACT_ROOM ? 'compact' : 'tiny';
   const tiny = size === 'tiny';
   const bar = useBarTop(p.minimapOffset, sheet);
-  useBarMagnify(bar);
 
   const find = (
     <Popover open={p.findOpen} onOpenChange={p.onFindOpen}>
@@ -407,7 +405,7 @@ export const BoardDock = memo((p: BoardDockProps) => {
   );
 
   return (
-    <div ref={bar} className="pointer-events-none absolute right-0 z-30 flex flex-wrap items-center justify-center gap-1 px-2 sm:gap-2"
+    <div ref={bar} data-dock className="pointer-events-none absolute right-0 z-30 flex flex-wrap items-center justify-center gap-1 px-2 sm:gap-2"
       style={{ left, bottom: sheet ? `calc(${SHEET_HEIGHT} + 20px)` : 12 }}>
       <Group name="Edit">
         {!tiny && <>

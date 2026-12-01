@@ -204,8 +204,8 @@ export function useMenuOptions({
                 header('Section'),
                 colorRow([id], node.data.color),
                 divider,
-                { label: 'Delete section only', danger: true, icon: <Trash2 size={14} />, onClick: () => deleteNode(id, false) },
-                { label: 'Delete section and what’s inside', danger: true, icon: <Trash2 size={14} />, onClick: () => deleteNode(id, true) },
+                { label: 'Delete frame', danger: true, icon: <Trash2 size={14} />, onClick: () => deleteNode(id, false) },
+                { label: 'Delete with contents', danger: true, icon: <Trash2 size={14} />, onClick: () => deleteNode(id, true) },
             ];
         }
 
