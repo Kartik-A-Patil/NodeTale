@@ -3,7 +3,7 @@ import { createId } from '../../../utils/id';
 import { ExternalLink } from 'lucide-react';
 import { Project, SimulationPreset } from '../../../models/story';
 import { StoryGraph } from '../../../core/graph/storyGraph';
-import { analyzeStates, createSimulator, formatValue, branchLabel, Values } from '../../../core/sim/simulate';
+import { createSimulator, formatValue, branchLabel, Values } from '../../../core/sim/simulate';
 import { buildStateTree, pathTo, DEFAULT_TREE_BUDGET } from '../../../core/sim/stateTree';
 import { findProblems } from '../../../core/sim/problems';
 import { useLocalPref } from '../../../utils/localPrefs';
@@ -14,6 +14,8 @@ import { StateTreeCanvas } from './StateTreeCanvas';
 import { ProblemsPanel } from './ProblemsPanel';
 import { ComparePaths } from './ComparePaths';
 import { UsageMatrix } from './UsageMatrix';
+import { useEngine } from '../../../hooks/useEngine';
+import { engineProject } from '../../../core/engine/jobs';
 
 type Tab = 'tree' | 'problems' | 'compare' | 'usage';
 
@@ -38,8 +40,13 @@ export default function VariablesView({ graph, project, onFocusNode, onUpdatePro
   const scenario = useDeferredValue(overrides);
   const sim = useMemo(() => createSimulator(project), [project]);
   const initial = useMemo(() => sim.initialValues(scenario), [sim, scenario]);
-  const analysis = useMemo(() => analyzeStates(project, scenario), [project, scenario]);
-  const problems = useMemo(() => findProblems(project, graph, analysis), [project, graph, analysis]);
+  // Exploring every route can take a while, so it runs in a worker; the last
+  // result stays on screen while the next is worked out.
+  const job = useMemo(() => ({ project: engineProject(project), overrides: scenario }), [project, scenario]);
+  const { output: analysis, pending } = useEngine('analysis', job);
+  // Matched to the story as it was when the analysis arrived, so a scene added
+  // since isn't reported as never reached.
+  const problems = useMemo(() => (analysis ? findProblems(project, graph, analysis) : []), [analysis]); // eslint-disable-line react-hooks/exhaustive-deps
   const tree = useMemo(() => (tab === 'tree' ? buildStateTree(sim, initial, budget) : null), [tab, sim, initial, budget]);
 
 
@@ -95,7 +102,7 @@ export default function VariablesView({ graph, project, onFocusNode, onUpdatePro
 
   const summary = tab === 'tree' && tree
     ? `${tree.size} ${tree.size === 1 ? 'state' : 'states'} from Start${tree.truncated ? ' so far' : ''}${watch.length ? ` · showing ${watch.join(', ')}` : ''}`
-    : tab === 'problems' ? `${problems.length} found with these starting values`
+    : tab === 'problems' ? (pending ? 'Checking every route…' : `${problems.length} found with these starting values`)
     : tab === 'compare' ? 'Two outcomes, side by side'
     : `${project.variables.length} ${project.variables.length === 1 ? 'variable' : 'variables'}`;
 
@@ -171,9 +178,10 @@ export default function VariablesView({ graph, project, onFocusNode, onUpdatePro
         <StateTreeCanvas tree={tree} sim={sim} graph={graph} watch={watch} selectedKey={selectedKey}
           onSelect={setSelectedKey} onShowMore={() => setBudget((b) => b + DEFAULT_TREE_BUDGET)} controlsRef={controlsRef} />
       )}
-      {tab === 'problems' && <ProblemsPanel problems={problems} analysis={analysis} onFocusNode={onFocusNode} onShowInTree={showInTree} />}
-      {tab === 'compare' && <ComparePaths sim={sim} graph={graph} analysis={analysis} initial={initial} onFocusNode={onFocusNode} />}
-      {tab === 'usage' && <UsageMatrix graph={graph} variables={project.variables} analysis={analysis} onFocusNode={onFocusNode} />}
+      {tab === 'problems' && analysis && <ProblemsPanel problems={problems} analysis={analysis} onFocusNode={onFocusNode} onShowInTree={showInTree} />}
+      {tab === 'compare' && analysis && <ComparePaths sim={sim} graph={graph} analysis={analysis} initial={initial} onFocusNode={onFocusNode} />}
+      {tab === 'usage' && analysis && <UsageMatrix graph={graph} variables={project.variables} analysis={analysis} onFocusNode={onFocusNode} />}
+      {tab !== 'tree' && !analysis && <p role="status" className="p-6 text-sm text-nt-ink-3">{pending ? 'Checking every route…' : 'The story couldn’t be checked.'}</p>}
     </ViewFrame>
   );
 }

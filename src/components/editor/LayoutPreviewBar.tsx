@@ -37,8 +37,11 @@ export function LayoutPreviewBar({ preview, minimapOffset }: { preview: LayoutPr
     const before = document.activeElement as HTMLElement | null;
     return () => { if (before?.isConnected) before.focus(); };
   }, []);
+  const focused = useRef(false);
   useEffect(() => {
-    if (preview.ready) (preview.changed ? applyRef : cancelRef).current?.focus();
+    if (!preview.ready || focused.current) return;
+    focused.current = true;
+    (preview.changed ? applyRef : cancelRef).current?.focus();
     // Only when the first result arrives: later changes must not steal focus from the options.
   }, [preview.ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -48,7 +51,7 @@ export function LayoutPreviewBar({ preview, minimapOffset }: { preview: LayoutPr
   };
 
   const picked = preview.direction === 'auto' && preview.chosen ? (preview.chosen === 'LR' ? 'left to right' : 'top to bottom') : null;
-  const note = !preview.ready ? 'Measuring the board…'
+  const note = !preview.ready ? (preview.measuring ? 'Measuring the board…' : 'Laying out…')
     : !preview.changed ? 'Already tidy.'
     : [picked && `Auto chose ${picked}.`, preview.skipped > 0 && `${preview.skipped} selected in other sections stay put.`].filter(Boolean).join(' ');
 
@@ -69,7 +72,7 @@ export function LayoutPreviewBar({ preview, minimapOffset }: { preview: LayoutPr
         <Choice name="Spacing" options={SPACINGS} value={preview.spacing} onChange={preview.setSpacing} />
         {divider}
         <button ref={cancelRef} type="button" data-action="layout-cancel" onClick={preview.cancel} className={`${action} text-nt-ink-2 hover:bg-nt-raised hover:text-nt-ink`}>Cancel</button>
-        <button ref={applyRef} type="button" data-action="layout-apply" onClick={apply} disabled={!preview.changed} className={`${action} bg-nt-accent text-nt-accent-ink hover:brightness-110`}>Apply</button>
+        <button ref={applyRef} type="button" data-action="layout-apply" onClick={apply} disabled={!preview.ready || !preview.changed} className={`${action} bg-nt-accent text-nt-accent-ink hover:brightness-110`}>Apply</button>
       </div>
     </div>
   );

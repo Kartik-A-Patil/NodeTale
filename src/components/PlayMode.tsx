@@ -204,6 +204,15 @@ const PlayMode: React.FC<PlayModeProps> = ({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, goBack, canGoBack, panel]);
 
+  // The scene's text as shown. Redone only when the text or the values change,
+  // not on every render. Imported projects can carry arbitrary HTML; never
+  // render it unsanitized.
+  const sceneHtml: string = currentNode?.type === "elementNode" ? (currentNode.data as ElementNodeData).content : "";
+  const processedContent = useMemo(
+    () => sanitizeHtml(interpolateText(stripScriptBlocks(sceneHtml), values)),
+    [sceneHtml, values]
+  );
+
   if (!currentNode) {
     return (
       <div className="fixed inset-0 z-50 bg-black text-white flex items-center justify-center font-mono text-sm">
@@ -251,13 +260,6 @@ const PlayMode: React.FC<PlayModeProps> = ({
     (a) => a.type === "image" || a.type === "video"
   );
   const audioAssets = assets.filter((a) => a.type === "audio");
-
-  // Content processing
-  // Imported projects can carry arbitrary HTML; never render it unsanitized.
-  const processedContent = sanitizeHtml(interpolateText(
-    stripScriptBlocks(elementData.content),
-    values
-  ));
 
   return (
     <div className="fixed inset-0 z-50 bg-black text-zinc-200 font-sans select-none">

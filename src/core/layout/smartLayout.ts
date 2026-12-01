@@ -63,12 +63,17 @@ export function scoreLayout(items: Item[], links: Link[], result: LayoutResult, 
   return overlaps * WEIGHTS.overlap + crossings * WEIGHTS.crossing + length * WEIGHTS.length + fit * WEIGHTS.fit;
 }
 
+/** Above this many items, laying out both ways takes too long to be worth it. */
+export const LARGE_BOARD = 250;
+
 export function smartLayout(
   items: Item[],
   links: Link[],
   opts: Omit<BoardOptions, 'direction'> & { direction: DirectionChoice; screen: { width: number; height: number } },
 ): LayoutResult & { direction: Direction } {
-  const directions: Direction[] = opts.direction === 'auto' ? ['LR', 'TB'] : [opts.direction];
+  // A large board's Auto goes the way the screen is longest.
+  const directions: Direction[] = opts.direction !== 'auto' ? [opts.direction]
+    : items.length > LARGE_BOARD ? [opts.screen.width >= opts.screen.height ? 'LR' : 'TB'] : ['LR', 'TB'];
   const tried = directions.map((direction) => {
     const result = layoutBoard(items, links, { ...opts, direction });
     return { ...result, direction, score: scoreLayout(items, links, result, opts.screen) };

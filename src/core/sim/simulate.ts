@@ -1,5 +1,5 @@
-import { Project, StoryNode, Board, Variable, Branch, isConditionNode, isStartNode, isSetNode, isArrayValue, isObjectValue } from '../../models/story';
-import { executeNode } from '../nodes/nodeRegistry';
+import { Project, StoryNode, Board, StoryEdge, Variable, Branch, isConditionNode, isStartNode, isSetNode, isArrayValue, isObjectValue } from '../../models/story';
+import { executeNode } from '../nodes/execute';
 import { runScript, evaluateCondition, firstOutcomeRng, Rng, TraceLine } from '../runtime/scriptInterpreter';
 import { extractScriptCode } from '../../utils/html';
 import { DEFAULT_BRANCHES, branchLabel } from '../branch';
@@ -75,6 +75,19 @@ export function createSimulator(project: Project): Simulator {
   const start = active?.nodes.find(isStartNode);
   const variables = project.variables;
 
+  // Each node's connections (those on its own board), looked up on every visit
+  // instead of searching the whole board.
+  const outgoing = new Map<string, StoryEdge[]>();
+  for (const board of project.boards) {
+    for (const e of board.edges) {
+      if (index.get(e.source)?.board !== board) continue;
+      const list = outgoing.get(e.source);
+      if (list) list.push(e);
+      else outgoing.set(e.source, [e]);
+    }
+  }
+  const from = (nodeId: string) => outgoing.get(nodeId) ?? [];
+
   // Extracting a scene's script parses its HTML; do it once per scene, not per visit.
   const scripts = new Map<string, string>();
   const scriptOf = (nodeId: string, html: string) => {
@@ -87,9 +100,9 @@ export function createSimulator(project: Project): Simulator {
 
   // A scene's choices. Conditions get no rng: a choice must not flicker
   // between locked and open each time it is looked at.
-  const choicesOf = (node: StoryNode, board: Board, values: Values, errors: string[]): Transition[] =>
-    board.edges
-      .filter((e) => e.source === node.id && index.has(e.target))
+  const choicesOf = (node: StoryNode, values: Values, errors: string[]): Transition[] =>
+    from(node.id)
+      .filter((e) => index.has(e.target))
       .map((e): Transition => {
         const rules = choiceRulesOf(e);
         const open = evaluateCondition(rules.condition, values, { onError: (m) => errors.push(m) });
@@ -127,9 +140,9 @@ export function createSimulator(project: Project): Simulator {
   const stepNode = (nodeId: string, values: Values, rng: Rng, trace?: TraceLine[], answers?: Record<string, unknown>): StepResult => {
     const ctx = index.get(nodeId);
     if (!ctx) return { after: values, changed: [], errors: ['Scene not found'], error: 'Scene not found', next: [] };
-    const { node, board } = ctx;
+    const { node } = ctx;
     const errors: string[] = [];
-    const result = executeNode(node, { board, values, rng, onError: (m) => errors.push(m), trace, variables, answers });
+    const result = executeNode(node, { outgoing: from(node.id), values, rng, onError: (m) => errors.push(m), trace, variables, answers });
 
     let after = values;
     if (result.scriptContent !== undefined || result.script) {
@@ -144,9 +157,9 @@ export function createSimulator(project: Project): Simulator {
     const done = (next: Transition[], branchTaken?: Branch): StepResult =>
       ({ after, changed, errors, error: errors.length ? errors.join('; ') : undefined, next, branchTaken });
 
-    if (node.type === 'elementNode') return done(choicesOf(node, board, after, errors));
+    if (node.type === 'elementNode') return done(choicesOf(node, after, errors));
     if (isConditionNode(node)) {
-      const edge = result.nextNodeId ? board.edges.find((e) => e.source === node.id && e.target === result.nextNodeId) : undefined;
+      const edge = result.nextNodeId ? from(node.id).find((e) => e.target === result.nextNodeId) : undefined;
       const branchTaken = edge ? (node.data.branches || DEFAULT_BRANCHES).find((b) => b.id === edge.sourceHandle) : undefined;
       const next = result.nextNodeId && index.has(result.nextNodeId)
         ? [{ target: result.nextNodeId, label: branchTaken ? branchLabel(branchTaken) : 'Branch', kind: 'branch' as const }]
@@ -182,7 +195,7 @@ export function createSimulator(project: Project): Simulator {
     follow,
     choices: (nodeId, values) => {
       const ctx = index.get(nodeId);
-      return ctx?.node.type === 'elementNode' ? choicesOf(ctx.node, ctx.board, values, []) : [];
+      return ctx?.node.type === 'elementNode' ? choicesOf(ctx.node, values, []) : [];
     },
   };
 }
@@ -290,6 +303,8 @@ export function analyzeStates(project: Project, overrides?: Values): StateAnalys
   const byNode = new Map<string, NodeStates>();
   const seen = new Set<string>();
   const expanded = new Set<string>();
+  /** `${nodeId}|${state}` for every state already kept. */
+  const kept = new Set<string>();
   let visits = 0;
   let incomplete = false;
 
@@ -307,16 +322,17 @@ export function analyzeStates(project: Project, overrides?: Values): StateAnalys
       break;
     }
     const { nodeId, values, result, route } = queue[head];
-    const visitKey = `${nodeId}|${keyOf(values)}|${keyOf(result.after)}`;
+    const afterKey = keyOf(result.after);
+    const visitKey = `${nodeId}|${result.after === values ? afterKey : keyOf(values)}|${afterKey}`;
     if (seen.has(visitKey)) continue;
     seen.add(visitKey);
     visits++;
 
     let entry = byNode.get(nodeId);
     if (!entry) byNode.set(nodeId, (entry = { states: [], truncated: false, routes: [], errors: [] }));
-    const afterKey = keyOf(result.after);
-    if (!entry.states.some((s) => keyOf(s) === afterKey)) {
+    if (!kept.has(`${nodeId}|${afterKey}`)) {
       if (entry.states.length < MAX_STATES_PER_NODE) {
+        kept.add(`${nodeId}|${afterKey}`);
         entry.states.push(result.after);
         entry.routes.push([...route, nodeId]);
       } else {
@@ -331,13 +347,15 @@ export function analyzeStates(project: Project, overrides?: Values): StateAnalys
       entry.branchCounts[id] = (entry.branchCounts[id] ?? 0) + 1;
     }
     // Keep routes short in memory: only the tail is needed to show "how you get here".
-    const nextRoute = route.length > 60 ? [...route.slice(-60), nodeId] : [...route, nodeId];
+    // Made only if something new follows: copying it on every visit was costly.
+    let nextRoute: string[] | undefined;
     for (const t of result.next) {
       if (t.locked) continue;
       // Taking the same way from the same state always fans out the same way.
       const wayKey = `${t.target}|${t.effect ?? ''}|${afterKey}`;
       if (expanded.has(wayKey)) continue;
       expanded.add(wayKey);
+      nextRoute ??= route.length > 60 ? [...route.slice(-60), nodeId] : [...route, nodeId];
       for (const o of stepOutcomes(sim, t, result.after)) {
         queue.push({ nodeId: t.target, values: o.before, result: o.result, route: nextRoute });
       }

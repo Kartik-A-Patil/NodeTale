@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Edge } from 'reactflow';
 import { CanvasNode } from '../adapters/reactFlow';
-import { DirectionChoice, smartLayout } from '../core/layout/smartLayout';
+import { DirectionChoice } from '../core/layout/smartLayout';
+import { useEngine } from './useEngine';
 import { layoutInput, sizeOf } from '../core/layout/layoutInput';
 import { Direction, Spacing } from '../core/layout/types';
 import { applyLayoutCommand, withLayout } from '../editor/commands/applyLayoutCommand';
@@ -58,17 +59,19 @@ export function useLayoutPreview({ nodes, edges, chips, startId, boardKey, scree
 
   // As a string, so only a change that can alter the layout recomputes it.
   const input = active && !measuring ? JSON.stringify(layoutInput(nodes, edges, (id) => chipsHeight(chips.get(id)?.length ?? 0))) : null;
-  const result = useMemo(() => {
+  const job = useMemo(() => {
     if (!input) return null;
     const { items, links } = JSON.parse(input) as ReturnType<typeof layoutInput>;
-    return smartLayout(items, links, { direction, spacing, startId, screen: screenRef.current(), only: request!.only ?? undefined });
+    return { items, links, options: { direction, spacing, startId, screen: screenRef.current(), only: request!.only ?? undefined } };
   }, [input, direction, spacing, startId, request]);
+  // While a changed option is worked out, the previous preview stays drawn.
+  const { output: result, pending } = useEngine('layout', job);
 
   const displayNodes = useMemo(() => (result ? withLayout(nodes, result) : nodes), [nodes, result]);
   const changed = displayNodes !== nodes;
 
-  const latest = useRef({ nodes, boardKey, result, changed, onCancel });
-  latest.current = { nodes, boardKey, result, changed, onCancel };
+  const latest = useRef({ nodes, boardKey, result, pending, changed, onCancel });
+  latest.current = { nodes, boardKey, result, pending, changed, onCancel };
 
   const start = useCallback((scope: 'board' | 'selection') => {
     const { nodes, boardKey } = latest.current;
@@ -81,8 +84,9 @@ export function useLayoutPreview({ nodes, edges, chips, startId, boardKey, scree
     latest.current.onCancel?.();
   }, []);
   const apply = useCallback(() => {
-    const { result, changed } = latest.current;
-    if (!result) return;
+    const { result, pending, changed } = latest.current;
+    // Only what is on screen can be applied.
+    if (!result || pending) return;
     if (changed) execute(applyLayoutCommand(ctx, result));
     setRequest(null);
   }, [execute, ctx]);
@@ -90,7 +94,7 @@ export function useLayoutPreview({ nodes, edges, chips, startId, boardKey, scree
   const skipped = request?.only ? skippedIn(nodes, request.only) : 0;
   const chosen: Direction | null = result?.direction ?? null;
 
-  return { active, measuring, ready: !!result, displayNodes, direction, setDirection, spacing, setSpacing, chosen, changed, skipped, start, apply, cancel };
+  return { active, measuring, ready: !!result && !pending, displayNodes, direction, setDirection, spacing, setSpacing, chosen, changed, skipped, start, apply, cancel };
 }
 
 export type LayoutPreview = ReturnType<typeof useLayoutPreview>;

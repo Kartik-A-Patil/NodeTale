@@ -155,14 +155,15 @@ export interface ScriptRunResult {
 
 /** Context for evaluating a condition/expression against variable values. */
 export function makeEvalContext(scope: Record<string, unknown>, rng?: Rng): EvalContext {
-  const fns = makeFunctions(rng);
+  // Built on the first call: most conditions call nothing, and this runs for every one.
+  let fns: ReturnType<typeof makeFunctions> | undefined;
   return {
     resolveIdentifier: (name) => {
       if (name in scope) return scope[name];
       throw new Error(`Unknown variable: ${name}`);
     },
     callFunction: (name, args) => {
-      const fn = fns[name];
+      const fn = (fns ??= makeFunctions(rng))[name];
       if (!fn) throw new Error(`Unknown function: ${name}`);
       return fn(...args);
     },
