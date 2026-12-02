@@ -1,0 +1,46 @@
+name: Check
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+# A newer push makes the older run pointless.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Types, lint and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      # Browser tests use the runner's Chrome. Two at a time: the animation
+      # checks are timing-sensitive and these machines are small.
+      - run: npm run check
+        env:
+          E2E_JOBS: 2
+
+  desktop:
+    name: Desktop storage (Rust)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      # Tauri wants the web build's folder to exist, even an empty one.
+      - run: mkdir -p dist
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
