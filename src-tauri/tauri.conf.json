@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "NodeTale",
+  "version": "1.0.0",
+  "identifier": "com.nodetale.app",
+  "build": {
+    "beforeDevCommand": "npm run dev -- --mode tauri --port 1420 --strictPort",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build -- --mode tauri",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "NodeTale",
+        "width": 1280,
+        "height": 800,
+        "backgroundColor": "#0f0f11",
+        "dragDropEnabled": false
+      }
+    ],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "category": "Utility",
+    "linux": { "deb": { "depends": [] } }
+  }
+}

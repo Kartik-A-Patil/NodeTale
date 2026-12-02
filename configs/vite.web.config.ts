@@ -6,7 +6,7 @@ import react from '@vitejs/plugin-react';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   root: path.resolve(__dirname, '..'),
   server: {
     port: 3000,
@@ -14,7 +14,8 @@ export default defineConfig({
   },
   plugins: [react()],
   define: {
-    'import.meta.env.VITE_PLATFORM': JSON.stringify('web'),
+    // `--mode tauri` builds the same app for the desktop.
+    'import.meta.env.VITE_PLATFORM': JSON.stringify(mode === 'tauri' ? 'tauri' : 'web'),
   },
   resolve: {
     alias: {
@@ -35,4 +36,4 @@ export default defineConfig({
     minify: 'esbuild',
     sourcemap: false,
   }
-});
+}));

@@ -104,6 +104,13 @@ export async function run({ base, shots, check }) {
     await b.shot('fixes-selection');
     await b.mouse('mouseReleased', 1110, 122);
 
+    // As in the Linux desktop app, whose web engine has no WebRTC.
+    await b.mouse('mouseMoved', 640, 700);
+    await b.ev(`delete window.RTCPeerConnection; window.RTCPeerConnection = undefined`);
+    await b.click(`[...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Share')`);
+    await sleep(600);
+    check('without WebRTC, sharing says it isn’t available', await b.ev(`document.body.textContent.includes('Sharing isn’t available here')`));
+
     check('no page errors', b.errors.length === 0, b.errors.join(' | '));
   } finally {
     await b.close();

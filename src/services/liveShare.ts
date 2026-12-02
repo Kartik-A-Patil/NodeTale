@@ -198,6 +198,9 @@ export interface Invite {
   close: () => void;
 }
 
+/** False where the web engine has no WebRTC (the Linux desktop app's lacks it). */
+export const canShareLive = () => typeof RTCPeerConnection === 'function';
+
 /** Your side: an invite for one person to receive this story, or with `live`, to edit it together. */
 export async function createInvite(project: Project | (() => Project), opts: { live?: boolean } = {}): Promise<Invite> {
   const current = () => (typeof project === 'function' ? project() : project);

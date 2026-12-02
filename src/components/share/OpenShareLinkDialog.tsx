@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { codeFromPasted } from '../../services/shareLink';
+import { canShareLive } from '../../services/liveShare';
+import { NoLiveSharing } from './NoLiveSharing';
 import { Dialog } from '../ui/NativeDialog';
 import { buttonPrimary, buttonSecondary } from '../ui/styles';
 
@@ -8,6 +10,7 @@ export function OpenShareLinkDialog({ open, onClose, onOpen }: { open: boolean; 
   const [text, setText] = useState('');
   useEffect(() => { if (open) setText(''); }, [open]);
   const code = codeFromPasted(text);
+  if (!canShareLive()) return <NoLiveSharing open={open} onClose={onClose} />;
   return (
     <Dialog
       open={open}

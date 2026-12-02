@@ -1,6 +1,7 @@
 import { StorageAdapter, FileOrBlob } from './StorageAdapter';
 import { Project, ProjectSummary } from '../../models/story';
 import { buildProjectSummary } from '../../utils/projectSummary';
+import { BlobUrls } from './blobUrls';
 
 const DB_NAME = 'NodeTaleDB';
 const DB_VERSION = 5; // v5: summaries gain stats + graph thumbnail (re-derived on upgrade)
@@ -14,26 +15,10 @@ const toSummary = (project: Project): ProjectSummary => buildProjectSummary(proj
 
 export class WebStorageAdapter implements StorageAdapter {
   private dbPromise: Promise<IDBDatabase> | null = null;
-  // Reference-counted blob URL cache: prevents premature revocation in React Strict Mode
-  private urlCache: Map<string, string> = new Map();
-  private urlRefCount: Map<string, number> = new Map();
-  // Unused URLs live a little longer: the canvas unmounts nodes that scroll
-  // out of view, and panning back would otherwise re-create and re-decode
-  // every image (a visible flash).
-  private revokeTimers: Map<string, ReturnType<typeof setTimeout>> = new Map();
-  private static readonly REVOKE_GRACE_MS = 30_000;
-
-  private retain(id: string) {
-    this.urlRefCount.set(id, (this.urlRefCount.get(id) || 0) + 1);
-    const timer = this.revokeTimers.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      this.revokeTimers.delete(id);
-    }
-  }
+  private urls = new BlobUrls();
 
   peekAssetUrl(id: string): string | null {
-    return this.urlCache.get(id) ?? null;
+    return this.urls.peek(id);
   }
 
   constructor() {
@@ -121,69 +106,12 @@ export class WebStorageAdapter implements StorageAdapter {
     });
   }
 
-  async loadAsset(id: string, _typeHint?: string): Promise<string> {
-    // Return cached URL and increment ref count
-    if (this.urlCache.has(id)) {
-      this.retain(id);
-      return this.urlCache.get(id)!;
-    }
-
-    const db = await this.initDB();
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction([ASSET_STORE], 'readonly');
-      const store = transaction.objectStore(ASSET_STORE);
-      const request = store.get(id);
-
-      request.onsuccess = () => {
-        const result = request.result;
-        if (!result) {
-          reject(new Error(`Asset not found: ${id}`));
-          return;
-        }
-        
-        // Check cache again (another call may have populated it while we awaited IDB)
-        if (this.urlCache.has(id)) {
-          this.retain(id);
-          resolve(this.urlCache.get(id)!);
-          return;
-        }
-
-        const blob = result.data as Blob;
-        const url = URL.createObjectURL(blob);
-        this.urlCache.set(id, url);
-        this.urlRefCount.set(id, 1);
-        resolve(url);
-      };
-      
-      request.onerror = () => reject('Error loading asset');
-    });
+  loadAsset(id: string, _typeHint?: string): Promise<string> {
+    return this.urls.take(id, () => this.getAssetData(id));
   }
 
   releaseAssetUrl(url: string): void {
-    // Find the ID for this URL
-    for (const [id, cachedUrl] of this.urlCache.entries()) {
-      if (cachedUrl === url) {
-        const count = (this.urlRefCount.get(id) || 1) - 1;
-        if (count <= 0) {
-          // Last reference: revoke after a grace period, unless taken again.
-          this.urlRefCount.set(id, 0);
-          if (!this.revokeTimers.has(id)) {
-            this.revokeTimers.set(id, setTimeout(() => {
-              this.revokeTimers.delete(id);
-              if ((this.urlRefCount.get(id) || 0) > 0) return;
-              URL.revokeObjectURL(url);
-              this.urlCache.delete(id);
-              this.urlRefCount.delete(id);
-            }, WebStorageAdapter.REVOKE_GRACE_MS));
-          }
-        } else {
-          this.urlRefCount.set(id, count);
-        }
-        return;
-      }
-    }
-    // URL not in cache (already released or external) — revoke directly
-    URL.revokeObjectURL(url);
+    this.urls.release(url);
   }
 
   async deleteAsset(id: string): Promise<void> {
@@ -194,12 +122,7 @@ export class WebStorageAdapter implements StorageAdapter {
       const request = store.delete(id);
       
       request.onsuccess = () => {
-        // Cleanup cache and ref counts
-        if (this.urlCache.has(id)) {
-            URL.revokeObjectURL(this.urlCache.get(id)!);
-            this.urlCache.delete(id);
-            this.urlRefCount.delete(id);
-        }
+        this.urls.drop(id);
         resolve();
       };
       request.onerror = () => reject('Error deleting asset');

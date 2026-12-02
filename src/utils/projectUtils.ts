@@ -12,8 +12,14 @@ const sanitizeProjectForExport = (project: Project, includeAssets: boolean): Pro
     return cloned;
 };
 
-// A plain <a download>: every browser and Electron support it, no library needed.
-const downloadBlob = (blob: Blob, fileName: string) => {
+// A plain <a download>: every browser supports it. The desktop webview has no
+// downloads, so there the app asks where to save and writes the file itself.
+const downloadBlob = async (blob: Blob, fileName: string) => {
+    if ('__TAURI_INTERNALS__' in window) {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('export_file', new Uint8Array(await blob.arrayBuffer()), { headers: { name: encodeURIComponent(fileName) } });
+        return;
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -27,7 +33,7 @@ const downloadBlob = (blob: Blob, fileName: string) => {
 export const exportProject = (project: Project) => {
     const sanitized = sanitizeProjectForExport(project, false);
     const jsonString = JSON.stringify(sanitized); // no pretty print
-    downloadBlob(new Blob([jsonString], { type: 'application/json' }), project.name.replace(/\s+/g, '_') + '.json');
+    return downloadBlob(new Blob([jsonString], { type: 'application/json' }), project.name.replace(/\s+/g, '_') + '.json');
 };
 
 export const exportProjectAsZip = async (project: Project, includeAssets: boolean) => {
@@ -196,5 +202,5 @@ export const exportProjectAsZip = async (project: Project, includeAssets: boolea
 
     // Generate ZIP
     const content = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
-    downloadBlob(content, `${project.name.replace(/\s+/g, '_')}.zip`);
+    await downloadBlob(content, `${project.name.replace(/\s+/g, '_')}.zip`);
 };

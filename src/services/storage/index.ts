@@ -2,6 +2,7 @@ import { StorageAdapter } from './StorageAdapter';
 import { WebStorageAdapter } from './WebStorageAdapter';
 // Conditional import - tree-shaken in web build when VITE_PLATFORM !== 'electron'
 import { ElectronStorageAdapter } from './ElectronStorageAdapter';
+import { TauriStorageAdapter } from './TauriStorageAdapter';
 
 let storageInstance: StorageAdapter | null = null;
 let migrationComplete = false;
@@ -22,7 +23,9 @@ export const getStorageAdapter = (): StorageAdapter => {
     return storageInstance;
   }
 
-  if (isElectron()) {
+  if ('__TAURI_INTERNALS__' in window) {
+    storageInstance = new TauriStorageAdapter();
+  } else if (isElectron()) {
     console.log('[Storage] Initializing Electron Adapter');
     storageInstance = new ElectronStorageAdapter();
   } else {
