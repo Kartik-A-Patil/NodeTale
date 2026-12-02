@@ -1,4 +1,5 @@
 import type JSZip from 'jszip';
+import { readProject } from '../core/readProject';
 import { shortId } from '../utils/id';
 import { Project } from '../models/story';
 import { getStorageAdapter } from './storage';
@@ -95,11 +96,19 @@ export async function createExampleProject(): Promise<Project> {
   return newProject;
 }
 
+const parseProject = (json: string): Project => {
+  let value: unknown;
+  try {
+    value = JSON.parse(json);
+  } catch {
+    throw new Error('This isn’t a NodeTale project: the file is not readable JSON.');
+  }
+  return readProject(value);
+};
+
 export async function importProjectFile(file: File): Promise<Project> {
   if (file.name.toLowerCase().endsWith('.zip')) return importZipProject(file);
-  const importedProject = JSON.parse(await file.text()) as Project;
-  if (!importedProject.boards || !importedProject.name) throw new Error('This file is not a NodeTale project');
-  return finalizeAndSaveImportedProject(importedProject);
+  return finalizeAndSaveImportedProject(parseProject(await file.text()));
 }
 
 // File extension <-> media type, for assets going into and out of .zip exports.
@@ -195,11 +204,7 @@ const importZipProject = async (file: File): Promise<Project> => {
   if (!projectFile) throw new Error('Project.json not found in ZIP');
 
   const projectJson = await projectFile.async('string');
-  const importedProject = JSON.parse(projectJson) as Project;
-
-  if (!importedProject.boards || !importedProject.name) {
-    throw new Error('Invalid project format');
-  }
+  const importedProject = parseProject(projectJson);
 
   await Promise.all([
     rehydrateAssetsFromZip(importedProject, zip),
@@ -211,7 +216,9 @@ const importZipProject = async (file: File): Promise<Project> => {
 };
 
 /** Saves an imported story (file or share link) as a new project with a unique name. */
-export const finalizeAndSaveImportedProject = async (importedProject: Project): Promise<Project> => {
+export const finalizeAndSaveImportedProject = async (received: Project): Promise<Project> => {
+  // Share links hand it over directly, from someone else's machine.
+  const importedProject = readProject(received);
   // Unique name without losing board/node references
   const newName = await uniqueName(importedProject.name, (n) =>
     n === 1 ? `${importedProject.name} (Imported)` : `${importedProject.name} (Imported ${n})`
