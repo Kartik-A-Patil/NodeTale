@@ -13,6 +13,7 @@ import { DirectionChoice } from '../../core/layout/smartLayout';
 import { Spacing } from '../../core/layout/types';
 import { htmlToText } from '../../utils/html';
 import { dropdownItem, dropdownLabel, dropdownPanel, island, menuItem, toolButton, toolButtonActive } from './editorStyles';
+import { DIRECTIONS, SPACINGS } from './layoutOptions';
 import { MenuSub } from '../ui/menu';
 import { SHEET_HEIGHT, sidePanelSpace, useNarrow, useWindowWidth } from '../ui/useWindowWidth';
 import {
@@ -113,9 +114,6 @@ const ALIGN: [AlignMode, string, typeof AlignStartVertical][] = [
   ['left', 'Left edges', AlignStartVertical], ['center', 'Centres (vertical line)', AlignCenterVertical], ['right', 'Right edges', AlignEndVertical],
   ['top', 'Top edges', AlignStartHorizontal], ['middle', 'Middles (horizontal line)', AlignCenterHorizontal], ['bottom', 'Bottom edges', AlignEndHorizontal],
 ];
-const DIRECTIONS: [DirectionChoice, string][] = [['auto', 'Auto'], ['LR', 'Left to right'], ['TB', 'Top to bottom']];
-const SPACINGS: [Spacing, string][] = [['compact', 'Compact'], ['normal', 'Normal'], ['roomy', 'Roomy']];
-
 const divider = <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-nt-line" />;
 
 function FindPopover({ findable, onFocusNode, onClose, startId }: { findable: FindableNode[]; onFocusNode: (id: string) => void; onClose: () => void; startId: string | null }) {

@@ -49,7 +49,7 @@ import { markProjectOpened, useLocalPref } from '../utils/localPrefs';
 import { linkProblems, validateProject } from '../core/validation/Validator';
 import { align, distribute, AlignMode, Box, Positions } from '../core/layout/arrange';
 import { nodeRegistry, NodeTypeKey } from '../core/nodes/nodeRegistry';
-import { SECTION_TITLE } from '../core/layout/boardLayout';
+import { SECTION_TITLE } from '../core/layout/frame';
 import { useLayoutPreview } from '../hooks/useLayoutPreview';
 import { LayoutPreviewBar } from './editor/LayoutPreviewBar';
 import { tracePath } from '../core/graph/pathTrace';

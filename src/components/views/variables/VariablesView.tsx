@@ -15,7 +15,7 @@ import { ProblemsPanel } from './ProblemsPanel';
 import { ComparePaths } from './ComparePaths';
 import { UsageMatrix } from './UsageMatrix';
 import { useEngine } from '../../../hooks/useEngine';
-import { engineProject } from '../../../core/engine/jobs';
+import { engineProject } from '../../../core/engine/project';
 
 type Tab = 'tree' | 'problems' | 'compare' | 'usage';
 

@@ -1,5 +1,5 @@
 // "Wrap in a section": a frame around the selection that its nodes become members of.
-import { footprint, SECTION_MIN, SECTION_PADDING } from './boardLayout';
+import { footprint, SECTION_MIN, SECTION_PADDING } from './frame';
 import { Item, Positions } from './types';
 
 export interface Wrap {

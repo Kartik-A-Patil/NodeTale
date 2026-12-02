@@ -1,6 +1,6 @@
 // One line to a worker. One job runs at a time; of the requests made while it
 // does, only the latest is run next, and answers nobody waits for are dropped.
-import { JobInput, JobKind, JobOutput, runJob } from './jobs';
+import type { JobInput, JobKind, JobOutput } from './jobs';
 
 export interface Request { id: number; kind: JobKind; input: unknown }
 export interface Reply { id: number; output?: unknown; error?: string }
@@ -28,16 +28,18 @@ export function createChannel<K extends JobKind>(
     done(request.input as JobInput<K>, reply.error ? null : (reply.output as JobOutput<K>));
   };
 
-  /** Without a worker the job still runs, just on this thread, after a paint. */
-  const here = (request: Request) => setTimeout(() => {
+  /** Without a worker the job still runs, just on this thread. The engine is
+   *  fetched only then: it is otherwise the worker's alone. */
+  const here = async (request: Request) => {
     let reply: Reply;
     try {
+      const { runJob } = await import('./jobs');
       reply = { id: request.id, output: runJob(kind, request.input as JobInput<K>) };
     } catch (error) {
       reply = { id: request.id, error: String(error) };
     }
     finish(reply);
-  });
+  };
 
   const start = (request: Request) => {
     running = request;

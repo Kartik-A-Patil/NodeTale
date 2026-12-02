@@ -2,17 +2,12 @@
 // and comments and annotations travel with the node they sit beside.
 import { layoutGraph } from './graphLayout';
 import { clearest, intersects, slide } from './clear';
+import { footprint, SECTION_MIN, SECTION_PADDING, SECTION_TITLE } from './frame';
 import { ArrowDirection, BoardOptions, Box, Item, LayoutResult, Link, Positions } from './types';
 
 export const NOTE_REACH = 300;
-export const SECTION_PADDING = 40;
-/** A section's title sits above its frame. */
-export const SECTION_TITLE = 40;
-export const SECTION_MIN = { width: 400, height: 300 };
 const NOTE_GAP = 16;
 const MAX_PASSES = 5;
-/** Kept around an annotation: with the note gap, room for its 45px arrow. */
-const ARROW_ROOM = 32;
 /** An attached note sits at most this far from its node. It must stay under the
  *  tightest node spacing, so the node stays its nearest and re-tidying agrees. */
 const NOTE_SNUG = 24;
@@ -21,12 +16,7 @@ const INWARD = ['right', 'down'] as const;
 
 export const isNote = (i: { type: string }) => i.type === 'commentNode' || i.type === 'annotationNode';
 
-/** The room an item takes up: a section's includes its title, an annotation's its arrow. */
-export const footprint = (i: Item): Box => {
-  const side = i.type === 'annotationNode' ? ARROW_ROOM : 0;
-  const top = i.type === 'sectionNode' ? SECTION_TITLE : side;
-  return { id: i.id, x: i.x - side, y: i.y - top, width: i.width + 2 * side, height: i.height + top + side };
-};
+export { footprint, SECTION_MIN, SECTION_PADDING, SECTION_TITLE };
 
 const union = (boxes: Box[]) => {
   const x = Math.min(...boxes.map((b) => b.x));

@@ -1,6 +1,7 @@
-import { Branch, Project, isConditionNode } from '../../models/story';
+import { Project, isConditionNode } from '../../models/story';
 import { StoryGraph } from '../graph/storyGraph';
 import { StateAnalysis, branchLabel } from './simulate';
+import { DEFAULT_BRANCHES } from '../branch';
 
 // Problems the simulation can see and the static graph can't: branches that
 // no reachable combination of values ever takes, conditions where nothing
@@ -16,11 +17,6 @@ export interface Problem {
   title: string;
   detail: string;
 }
-
-const DEFAULT_BRANCHES: Branch[] = [
-  { id: 'true', label: 'If', condition: 'true' },
-  { id: 'false', label: 'Else', condition: '' },
-];
 
 const ORDER: Record<ProblemKind, number> = { 'no-branch': 0, 'script-error': 1, 'branch-never': 2, unreached: 3 };
 

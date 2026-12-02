@@ -15,7 +15,3 @@ export type JobOutput<K extends JobKind> = ReturnType<(typeof JOBS)[K]>;
 
 export const runJob = <K extends JobKind>(kind: K, input: JobInput<K>): JobOutput<K> =>
   (JOBS[kind] as (i: JobInput<K>) => JobOutput<K>)(input);
-
-/** Only what the engine reads, so media and covers aren't copied to the worker. */
-export const engineProject = ({ variables, boards, activeBoardId }: Project): Project =>
-  ({ variables, activeBoardId, boards: boards.map(({ id, name, nodes, edges }) => ({ id, name, nodes, edges })) }) as Project;

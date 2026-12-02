@@ -1,13 +1,9 @@
 import { useEffect, useRef } from 'react';
 import type { LayoutPreview } from '../../hooks/useLayoutPreview';
-import { DirectionChoice } from '../../core/layout/smartLayout';
-import { Spacing } from '../../core/layout/types';
 import { island, toolButton } from './editorStyles';
+import { DIRECTIONS, SPACINGS } from './layoutOptions';
 import { useBarTop } from './useBarTop';
 import { settleLayoutButton } from '../../motion/animate';
-
-const DIRECTIONS: [DirectionChoice, string][] = [['auto', 'Auto'], ['LR', 'Left to right'], ['TB', 'Top to bottom']];
-const SPACINGS: [Spacing, string][] = [['compact', 'Compact'], ['normal', 'Normal'], ['roomy', 'Roomy']];
 
 function Choice<T extends string>({ name, options, value, onChange }: { name: string; options: [T, string][]; value: T; onChange: (v: T) => void }) {
   return (
