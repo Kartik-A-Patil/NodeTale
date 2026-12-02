@@ -4,9 +4,7 @@ node_modules
 # Build outputs
 dist
 dist-ssr
-dist-electron
 build
-out
 
 # Logs
 logs

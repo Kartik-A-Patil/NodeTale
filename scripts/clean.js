@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const rootDir = join(__dirname, '..');
 
-const dirs = ['dist', 'out', 'node_modules/.vite'];
+const dirs = ['dist', 'node_modules/.vite'];
 
 console.log('🧹 Cleaning build artifacts...\n');
 

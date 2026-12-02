@@ -21,7 +21,7 @@ A visual node-based story editor for creating interactive branching narratives. 
 | Category | Technologies |
 |---|---|
 | **Frontend** | React 19, TypeScript, Vite |
-| **Desktop** | Electron, electron-vite |
+| **Desktop** | Tauri 2 (Rust) |
 | **UI** | ReactFlow, Tailwind CSS, Lucide Icons |
 | **Routing** | React Router 7 |
 | **Storage** | IndexedDB (web), File System (desktop) |
@@ -31,6 +31,7 @@ A visual node-based story editor for creating interactive branching narratives. 
 ### Prerequisites
 
 - [Bun](https://bun.sh/) or [Node.js](https://nodejs.org/) (v18+)
+- Desktop app only: [Rust](https://rustup.rs/) and Tauri's [system libraries](https://v2.tauri.app/start/prerequisites/)
 
 ### Installation
 
@@ -44,8 +45,8 @@ bun install
 # Web
 bun run dev            # Start dev server at http://localhost:3000
 
-# Electron
-bun run dev:electron   # Start Electron dev mode
+# Desktop
+bun run dev:desktop    # Start the desktop app in dev mode
 ```
 
 ### Build
@@ -55,10 +56,13 @@ bun run dev:electron   # Start Electron dev mode
 bun run build          # Production build to dist/
 
 # Desktop
-bun run dist:linux     # Linux AppImage
-bun run dist:win       # Windows installer
-bun run dist:mac       # macOS DMG
+bun run dist:desktop   # Linux .deb in src-tauri/target/release/bundle/deb/
 ```
+
+On Linux the desktop app can't share live with another person: the system web
+engine it uses has no WebRTC. Sharing works in a browser, and export/import
+works everywhere.
+
 
 ### Checks
 
@@ -66,7 +70,8 @@ bun run dist:mac       # macOS DMG
 bun run check          # typecheck + lint + unit tests + browser tests (run after every change)
 bun run test           # unit tests (tests/unit, Vitest)
 bun run test:e2e       # browser tests (tests/e2e, headless Chrome/Chromium; CHROME_PATH to choose one)
-bun run clean          # Remove build artifacts (dist/, out/)
+bun run test:rust      # desktop storage tests (cargo)
+bun run clean          # Remove build artifacts (dist/)
 ```
 
 Every build runs the typecheck and unit tests first.
@@ -105,7 +110,7 @@ NodeTale/
 │   ├── hooks/           # Custom React hooks
 │   └── services/        # Storage, sharing and live sessions
 ├── tests/               # unit/ (Vitest) and e2e/ (browser) tests
-├── electron/            # Electron main/preload
+├── src-tauri/           # Desktop app (Rust): storage and window
 ├── configs/             # Build configurations
 ├── scripts/             # Build utilities
 └── public/              # Static assets

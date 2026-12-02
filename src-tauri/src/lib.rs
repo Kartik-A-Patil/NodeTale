@@ -111,7 +111,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            // ~/.config/nodetale on Linux: where the Electron app kept them.
+            // ~/.config/nodetale on Linux: stories made with the earlier desktop app are here.
             let root = app.path().config_dir()?.join("nodetale");
             app.manage(App(Mutex::new(Store::open(root)?)));
             Ok(())

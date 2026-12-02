@@ -6,7 +6,7 @@ import { useMotionLevel } from './motion/useMotionLevel';
 
 // Plain paths on the web (/k3x9q2ab7d). The desktop app loads from file://,
 // where only the hash works; nobody sees its address bar anyway.
-const Router = ['electron', 'tauri'].includes(import.meta.env.VITE_PLATFORM) ? HashRouter : BrowserRouter;
+const Router = import.meta.env.VITE_PLATFORM === 'tauri' ? HashRouter : BrowserRouter;
 
 // Links from before plain paths: /#/abc -> /abc.
 if (Router === BrowserRouter && window.location.hash.startsWith('#/')) {

@@ -17,8 +17,7 @@ const uniqueName = async (base: string, suffix: (n: number) => string): Promise<
 };
 
 export async function createExampleProject(): Promise<Project> {
-  // The app's base ("/" on the web, "./" in Electron's file://), not the
-  // page's own path, which is now /<project id> on the web.
+  // The app's base, not the page's own path, which is /<project id> on the web.
   const baseUrl = new URL(import.meta.env.BASE_URL, document.baseURI).href;
 
   const res = await fetch(`${baseUrl}assets/Example_Project/Project.json`);

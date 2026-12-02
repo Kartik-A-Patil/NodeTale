@@ -1,5 +1,5 @@
-//! Stories and media as files, in the same places and shapes the Electron app
-//! used, so stories made with it open unchanged:
+//! Stories and media as files. The places and shapes are those of the earlier
+//! desktop app, so its stories open unchanged:
 //!   projects/<id>.json, assets/<id> with assets/<id>.meta (its type),
 //!   project-summaries.json (the dashboard's list).
 

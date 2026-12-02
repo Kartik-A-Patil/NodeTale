@@ -106,7 +106,7 @@ export class WebStorageAdapter implements StorageAdapter {
     });
   }
 
-  loadAsset(id: string, _typeHint?: string): Promise<string> {
+  loadAsset(id: string): Promise<string> {
     return this.urls.take(id, () => this.getAssetData(id));
   }
 

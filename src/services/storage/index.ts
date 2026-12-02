@@ -1,15 +1,9 @@
 import { StorageAdapter } from './StorageAdapter';
 import { WebStorageAdapter } from './WebStorageAdapter';
-// Conditional import - tree-shaken in web build when VITE_PLATFORM !== 'electron'
-import { ElectronStorageAdapter } from './ElectronStorageAdapter';
 import { TauriStorageAdapter } from './TauriStorageAdapter';
 
 let storageInstance: StorageAdapter | null = null;
 let migrationComplete = false;
-
-const isElectron = (): boolean => {
-  return typeof window !== 'undefined' && !!(window as any).electron;
-};
 
 /**
  * Gets the singleton instance of the StorageAdapter.
@@ -23,15 +17,8 @@ export const getStorageAdapter = (): StorageAdapter => {
     return storageInstance;
   }
 
-  if ('__TAURI_INTERNALS__' in window) {
-    storageInstance = new TauriStorageAdapter();
-  } else if (isElectron()) {
-    console.log('[Storage] Initializing Electron Adapter');
-    storageInstance = new ElectronStorageAdapter();
-  } else {
-    console.log('[Storage] Initializing Web Adapter');
-    storageInstance = new WebStorageAdapter();
-  }
+  // The desktop app keeps files; a browser keeps IndexedDB.
+  storageInstance = '__TAURI_INTERNALS__' in window ? new TauriStorageAdapter() : new WebStorageAdapter();
 
   return storageInstance;
 };

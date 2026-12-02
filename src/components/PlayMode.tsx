@@ -53,7 +53,7 @@ const AudioPlayer: React.FC<{
   delay: number;
   muted: boolean;
 }> = ({ assetId, legacyUrl, loop, delay, muted }) => {
-  const { url: storageUrl } = useAssetUrl(assetId, 'audio');
+  const { url: storageUrl } = useAssetUrl(assetId);
   const src = storageUrl || legacyUrl || null;
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const mutedRef = useRef(muted);

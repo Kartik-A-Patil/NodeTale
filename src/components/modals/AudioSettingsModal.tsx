@@ -19,7 +19,7 @@ const formatTime = (time: number) => `${Math.floor(time / 60)}:${Math.floor(time
 // How a scene's sound plays: preview it, loop it, delay its start.
 // Portaled out of the canvas node so dragging the seek bar can't drag the node.
 export function AudioSettingsModal({ asset, settings, onSave, onClose }: AudioSettingsModalProps) {
-  const { url: storageUrl, isLoading } = useAssetUrl(asset.id, asset.type);
+  const { url: storageUrl, isLoading } = useAssetUrl(asset.id);
   const src = storageUrl || asset.url || null;
   const audioRef = useRef<HTMLAudioElement>(null);
 

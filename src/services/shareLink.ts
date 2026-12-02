@@ -10,7 +10,7 @@ export function codeFromPasted(text: string): string {
 /** Where share links point: this site on the web; the desktop app has no
  *  public address unless VITE_SHARE_ORIGIN names one, so it shares bare codes. */
 export const shareOrigin = (): string | null =>
-  import.meta.env.VITE_SHARE_ORIGIN || (['electron', 'tauri'].includes(import.meta.env.VITE_PLATFORM) ? null : window.location.origin);
+  import.meta.env.VITE_SHARE_ORIGIN || (import.meta.env.VITE_PLATFORM === 'tauri' ? null : window.location.origin);
 
 export const shareUrl = (code: string): string | null => {
   const origin = shareOrigin();

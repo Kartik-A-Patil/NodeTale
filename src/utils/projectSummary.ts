@@ -1,9 +1,6 @@
-// Builds the dashboard's lightweight ProjectSummary from a full project. Shared
-// by the web storage adapter and the Electron main process, so it must stay
-// pure (no DOM, no React) and cheap: it runs on every save.
-//
-// Types are structural (not imported from ../types) so the Electron main
-// bundle doesn't pull in renderer-side modules.
+// Builds the dashboard's lightweight ProjectSummary from a full project. Both
+// storage adapters use it on every save, so it stays pure (no DOM, no React)
+// and cheap.
 
 interface SummaryNode {
   id: string;

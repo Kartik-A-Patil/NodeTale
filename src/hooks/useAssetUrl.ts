@@ -4,13 +4,11 @@ import { getStorageAdapter } from '../services/storage';
 /**
  * Hook to load an asset URL from storage by ID.
  * @param assetId - The asset ID to load.
- * @param typeHint - Optional type hint ('image', 'audio', 'video', or MIME type)
- *   for platforms that need it (e.g., Electron's custom protocol for proper Content-Type).
  */
-export const useAssetUrl = (assetId: string | null | undefined, typeHint?: string) => {
+export const useAssetUrl = (assetId: string | null | undefined) => {
   // An asset already loaded elsewhere (or by this node before it scrolled out
   // of view) shows on the first frame; the effect below still takes its reference.
-  const [url, setUrl] = useState<string | null>(() => (assetId ? getStorageAdapter().peekAssetUrl(assetId, typeHint) : null));
+  const [url, setUrl] = useState<string | null>(() => (assetId ? getStorageAdapter().peekAssetUrl(assetId) : null));
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(() => !!assetId && url === null);
   const currentUrlRef = useRef<string | null>(null);
@@ -27,10 +25,10 @@ export const useAssetUrl = (assetId: string | null | undefined, typeHint?: strin
     const adapter = getStorageAdapter();
 
     const load = async () => {
-      if (!adapter.peekAssetUrl(assetId, typeHint)) setIsLoading(true);
+      if (!adapter.peekAssetUrl(assetId)) setIsLoading(true);
       setError(null);
       try {
-        const result = await adapter.loadAsset(assetId, typeHint);
+        const result = await adapter.loadAsset(assetId);
         if (cancelled) {
           adapter.releaseAssetUrl(result);
           return;
@@ -66,7 +64,7 @@ export const useAssetUrl = (assetId: string | null | undefined, typeHint?: strin
         currentUrlRef.current = null;
       }
     };
-  }, [assetId, typeHint]);
+  }, [assetId]);
 
   return { url, error, isLoading };
 };

@@ -5,7 +5,7 @@ import globals from 'globals';
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'out/**', 'src-tauri/**', 'dist-electron/**', 'node_modules/**', 'eslint.config.js'],
+    ignores: ['dist/**', 'src-tauri/**', 'node_modules/**', 'eslint.config.js'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -31,12 +31,6 @@ export default tseslint.config(
       // boundaries (see Phase 2-7 notes) — not worth blocking on repo-wide.
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
-    },
-  },
-  {
-    files: ['electron/**/*.ts'],
-    languageOptions: {
-      globals: globals.node,
     },
   },
   {

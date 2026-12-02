@@ -10,7 +10,7 @@ interface AssetPreviewProps {
 }
 
 export const AssetPreview: React.FC<AssetPreviewProps> = ({ asset, className, imgClassName }) => {
-  const { url: cachedUrl, error } = useAssetUrl(asset.id, asset.type);
+  const { url: cachedUrl, error } = useAssetUrl(asset.id);
   
   // Prefer cached URL (Storage), fallback to asset.url (Legacy/Remote)
   const displayUrl = cachedUrl || asset.url;

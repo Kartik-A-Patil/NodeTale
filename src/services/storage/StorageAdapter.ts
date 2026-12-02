@@ -3,7 +3,6 @@ import { Project, ProjectSummary } from '../../models/story';
 /**
  * Union type for file data handling.
  * - Browser uses File or Blob.
- * - Electron uses Buffer (bridged).
  */
 export type FileOrBlob = File | Blob;
 
@@ -31,10 +30,8 @@ export interface StorageAdapter {
    * - Caller should NOT persist these URLs to storage.
    * - Caller must assume the URL may be revoked if high memory usage occurs.
    * - **URL Ownership**: Caller owns the returned URL and is responsible for calling releaseAssetUrl when done.
-   * @param typeHint string - (Optional) Asset type hint ('image', 'audio', 'video', or MIME type)
-   *   for platforms that need it (e.g., Electron's custom protocol).
    */
-  loadAsset(id: string, typeHint?: string): Promise<string>;
+  loadAsset(id: string): Promise<string>;
 
   /**
    * Explicitly releases an asset URL to free memory.
@@ -48,7 +45,7 @@ export interface StorageAdapter {
    * reference (call loadAsset for that). Lets a remounting component show the
    * asset on its first frame instead of a loading state.
    */
-  peekAssetUrl(id: string, typeHint?: string): string | null;
+  peekAssetUrl(id: string): string | null;
 
   /**
    * Deletes an asset from storage.
@@ -61,7 +58,7 @@ export interface StorageAdapter {
    * Saves a project to storage.
    * Contract: 
    * - Overwrite semantics (replaces existing project with same ID).
-   * - Electron implementation must use atomic writes (write to temp then rename) to prevent corruption.
+   * - A file-based adapter must write atomically (temp file then rename).
    * @param project Project - The project object to save.
    */
   saveProject(project: Project): Promise<void>;
@@ -102,7 +99,7 @@ export interface StorageAdapter {
   /**
    * Retrieves raw asset data for export (e.g., ZIP creation).
    * @param id string - The Asset ID.
-   * @returns Promise<Blob> - The raw file data (Blob in browser, Buffer-wrapped Blob in Electron).
+   * @returns Promise<Blob> - The raw file data (a Blob on every platform).
    * @throws Error if asset missing.
    */
   getAssetData(id: string): Promise<Blob>;

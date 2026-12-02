@@ -7,7 +7,7 @@ interface MediaDisplayProps {
 }
 
 export const MediaDisplay: React.FC<MediaDisplayProps> = ({ asset }) => {
-  const { url: storageUrl, isLoading } = useAssetUrl(asset?.id, asset?.type);
+  const { url: storageUrl, isLoading } = useAssetUrl(asset?.id);
   
   if (!asset) return null;
   
