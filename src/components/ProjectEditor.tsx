@@ -1,6 +1,7 @@
 import React, { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { resolveProjectId } from '../services/storageService';
+import { useStable } from '../hooks/useStable';
 import ReactFlow, {
   Background,
   MiniMap,
@@ -81,6 +82,14 @@ import { CanvasNode, toStoryEdge, toStoryNode, withoutMissingParents } from '../
 // the story views (with d3) until one is opened.
 const PlayMode = React.lazy(() => import('./PlayMode'));
 const CULL_ABOVE = 150;
+// Outside the component: React Flow takes a new array or object as a change.
+const FIT_VIEW = { minZoom: 0.5 };
+const PRO_OPTIONS = { hideAttribution: true };
+const MULTI_SELECT_KEYS = ['Control', 'Meta'];
+const PAN_WITH_ANY = [0, 1, 2];
+const PAN_WITH_OTHERS = [1, 2];
+const SNAP_GRID: [number, number] = [20, 20];
+const NOTHING = () => {};
 const LINKS_OUT = new Set(['elementNode', 'conditionNode', 'setNode']);
 const StoryViews = React.lazy(() => import('./views/StoryViews'));
 
@@ -770,6 +779,24 @@ function ProjectEditor() {
 
   const leaving = useExit(panel, motion === 'off' ? 0 : 150);
 
+  // Stable, so the canvas and bars don't redraw whenever this component does.
+  const connect = useStable((connection: Parameters<typeof onConnect>[0]) => { markDraggedConnection(); onConnect(connection); });
+  const reconnect = useStable((...args: Parameters<typeof onReconnect>) => { markDraggedConnection(); onReconnect(...args); });
+  const dockAlign = useStable(alignSelection);
+  const dockDistribute = useStable(distributeSelection);
+  const dockPortal = useStable(startPortal);
+  const dockWrap = useStable(() => wrapNodes(selectedNodes.map((n) => n.id)));
+  // The same date object until the time changes, for the same reason.
+  const savedAt = useMemo(() => lastSaved ?? (project.modifiedAt ? new Date(project.modifiedAt) : null), [lastSaved, project.modifiedAt]);
+  const openPalette = useStable(() => setShowCommandPalette(true));
+  const openHelp = useStable(() => setHelpOpen(true));
+  const showView = useStable((mode: Parameters<typeof setViewMode>[0]) => fadeToView(() => setViewMode(mode)));
+  // The editor folds back into the story's card.
+  const goBack = useStable(() => travel('close', () => navigate('/'), {
+    ready: () => !!document.querySelector(`[data-story-card="${project.id}"]`),
+    morph: () => document.querySelector<HTMLElement>(`[data-story-card="${project.id}"]`) ?? reactFlowWrapper.current,
+  }));
+
   if (isInitializing) {
     return (
       <div className="flex h-screen w-screen items-center justify-center bg-[#121212] text-zinc-400 flex-col gap-4">
@@ -796,11 +823,11 @@ function ProjectEditor() {
             edges={canvas.edges}
             onNodesChange={handleNodesChange}
             onEdgesChange={onEdgesChange}
-            onConnect={(connection) => { markDraggedConnection(); onConnect(connection); }}
+            onConnect={connect}
             connectionLineComponent={ConnectionLine}
             onConnectStart={onConnectStart}
             onConnectEnd={onConnectEnd}
-            onReconnect={(edge, connection) => { markDraggedConnection(); onReconnect(edge, connection); }}
+            onReconnect={reconnect}
             onNodeDragStop={onNodeDragStop}
             onNodeDragStart={onNodeDragStart}
             onNodeContextMenu={previewing ? undefined : onNodeContextMenu}
@@ -816,13 +843,13 @@ function ProjectEditor() {
             nodeTypes={nodeTypes}
             fitView={!focusOnMount}
             // Opening a board still stops at 50%, so nodes stay readable.
-            fitViewOptions={{ minZoom: 0.5 }}
+            fitViewOptions={FIT_VIEW}
             edgeTypes={edgeTypes}
-            proOptions={{ hideAttribution: true }}
+            proOptions={PRO_OPTIONS}
             className={`bg-[#0f0f11] ${previewing ? 'nt-layout-preview' : ''}`}
-            multiSelectionKeyCode={['Control', 'Meta']}
+            multiSelectionKeyCode={MULTI_SELECT_KEYS}
             selectionOnDrag={!isPanMode}
-            panOnDrag={isPanMode ? [0, 1, 2] : [1, 2]}
+            panOnDrag={isPanMode ? PAN_WITH_ANY : PAN_WITH_OTHERS}
             panOnScroll={true}
             panOnScrollMode={PanOnScrollMode.Free}
             connectionRadius={40}
@@ -832,7 +859,7 @@ function ProjectEditor() {
             // A layout preview draws everything, to measure it.
             onlyRenderVisibleElements={nodes.length > CULL_ABOVE && !previewing}
             snapToGrid={snap}
-            snapGrid={[20, 20]}
+            snapGrid={SNAP_GRID}
             nodesDraggable={!boardLocked}
             nodesConnectable={!boardLocked}
             edgesUpdatable={!boardLocked}
@@ -871,25 +898,21 @@ function ProjectEditor() {
           projectName={project.name}
           boards={project.boards}
           activeBoardId={project.activeBoardId}
-          lastSaved={lastSaved ?? (project.modifiedAt ? new Date(project.modifiedAt) : null)}
+          lastSaved={savedAt}
           viewMode={viewMode}
           panel={panel}
           problemCount={diagnostics.length}
           canPlay={canPlay}
-          // The editor folds back into the story's card.
-          onBack={() => travel('close', () => navigate('/'), {
-            ready: () => !!document.querySelector(`[data-story-card="${project.id}"]`),
-            morph: () => document.querySelector<HTMLElement>(`[data-story-card="${project.id}"]`) ?? reactFlowWrapper.current,
-          })}
+          onBack={goBack}
           onSwitchBoard={switchBoard}
-          onAddBoard={readOnly ? () => {} : addBoard}
-          onViewMode={(mode) => fadeToView(() => setViewMode(mode))}
+          onAddBoard={readOnly ? NOTHING : addBoard}
+          onViewMode={showView}
           onPanel={setPanel}
           onExport={onToolbarExport}
           onShare={onToolbarShare}
           canShare={session?.role !== 'guest'}
-          onPalette={() => setShowCommandPalette(true)}
-          onHelp={() => setHelpOpen(true)}
+          onPalette={openPalette}
+          onHelp={openHelp}
           onSave={saveNow}
           onPlay={onToolbarPlay}
         />
@@ -911,8 +934,8 @@ function ProjectEditor() {
             onAdd={addAtCenter}
             selectionCount={selectedNodes.length}
             onArrange={layoutPreview.start}
-            onAlign={alignSelection}
-            onDistribute={distributeSelection}
+            onAlign={dockAlign}
+            onDistribute={dockDistribute}
             findOpen={findOpen}
             onFindOpen={setFindOpen}
             findable={findable}
@@ -924,7 +947,7 @@ function ProjectEditor() {
             onSnap={setSnap}
             locked={boardLocked}
             canUnlock={!readOnly}
-            onPortal={startPortal}
+            onPortal={dockPortal}
             minimapOffset={setDockTop}
             panelOpen={panel !== null}
             onLocked={setLocked}
@@ -932,7 +955,7 @@ function ProjectEditor() {
             onDirection={layoutPreview.setDirection}
             spacing={layoutPreview.spacing}
             onSpacing={layoutPreview.setSpacing}
-            onWrap={() => wrapNodes(selectedNodes.map((n) => n.id))}
+            onWrap={dockWrap}
             highlight={highlight}
             onHighlight={setHighlight}
             simplify={simplify}
