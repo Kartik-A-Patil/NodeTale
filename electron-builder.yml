@@ -7,6 +7,11 @@ files:
   - package.json
   - out/**/*
   - "!**/*.map"
+  # Everything the app needs is built into out/; packaging node_modules only added weight.
+  - "!node_modules/**"
+# The app is English only.
+electronLanguages:
+  - en-US
 asarUnpack:
   - resources/**
 compression: normal

@@ -1,4 +1,5 @@
 import { app, shell, BrowserWindow, ipcMain, protocol, net } from 'electron'
+import { fileResponse } from './fileResponse'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import fs from 'fs/promises'
@@ -40,7 +41,8 @@ function createWindow(): void {
   const mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
-    show: true, // Force show immediately for debugging
+    show: false,
+    backgroundColor: '#0f0f11',
     autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon: path.join(__dirname, '../../build/icon.png') } : {}),
     webPreferences: {
@@ -54,8 +56,8 @@ function createWindow(): void {
   mainWindow.on('ready-to-show', () => {
     console.log('[Main] Window ready to show');
     mainWindow.show()
-    // Open DevTools in dev mode or if explicitly requested
-    if (is.dev || process.env.DEBUG) {
+    // DevTools slow the app down a lot: only on request (F12 also opens them in dev).
+    if (process.env.DEBUG) {
         // Delay opening devTools slightly to prevent race condition in renderer initialization
         setTimeout(() => {
             mainWindow.webContents.openDevTools();
@@ -126,17 +128,9 @@ app.whenReady().then(() => {
       }
     }
 
-    // Use net.fetch for the file, then override headers if we know MIME
-    const response = await net.fetch('file://' + assetPath);
-    if (mimeType) {
-      // Return a new Response with correct Content-Type
-      const body = await response.arrayBuffer();
-      return new Response(body, {
-        status: 200,
-        headers: { 'Content-Type': mimeType },
-      });
-    }
-    return response;
+    // Unknown type: let Chromium read the file and work out what it is.
+    if (!mimeType) return net.fetch('file://' + assetPath);
+    return fileResponse(assetPath, mimeType, request.headers.get('range'));
   });
 
   app.on('browser-window-created', (_, window) => {
