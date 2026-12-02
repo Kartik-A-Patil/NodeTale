@@ -1,10 +1,8 @@
-import { Project, Board, StoryNode, isStartNode, isSetNode, isConditionNode, isJumpNode, isElementNode } from '../../models/story';
+import { Project, Board, StoryNode, isStartNode, isJumpNode, isElementNode } from '../../models/story';
 import { Diagnostic } from './types';
 import { parseExpression, parseScript, ExpressionSyntaxError } from '../expression/parser';
 import { collectExprIdentifiers, collectScriptIdentifiers } from './identifierCollector';
-import { extractScriptCode } from '../../utils/html';
-import { validateVariableReferences } from '../../services/logicService';
-import { choiceRulesOf } from '../../utils/edgeLabel';
+import { Code, edgeCode, nodeCode } from '../graph/storyCode';
 
 // Story-flow node types — the ones reachability/graph rules care about.
 // commentNode/sectionNode/annotationNode are editor-only decoration.
@@ -105,103 +103,49 @@ function ruleUnreachableNodes(project: Project, all: Project): Diagnostic[] {
   return diagnostics;
 }
 
+const SYNTAX_CODE = {
+  branch: 'condition-syntax-error', script: 'script-syntax-error', 'choice-condition': 'choice-syntax-error', 'choice-effect': 'choice-syntax-error',
+} as const;
+
+/** How a message names the piece of code it is about. */
+const codeName = (code: Code): string =>
+  code.kind === 'branch' ? `Condition "${code.source}"`
+    : code.kind === 'choice-condition' ? `Choice condition "${code.source}"`
+    : code.kind === 'choice-effect' ? 'Choice effect'
+    : code.kind === 'change' ? 'A change' : 'Script';
+
 function ruleUnknownVariables(project: Project): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
-  const variableNames = new Set(project.variables.map((v) => v.name));
+  const known = new Set(project.variables.map((v) => v.name));
 
-  const flagMissing = (names: Iterable<string>, board: Board, node: StoryNode, sourceLabel: string) => {
-    for (const name of names) {
-      if (!variableNames.has(name)) {
-        diagnostics.push({
-          severity: 'warning',
-          code: 'unknown-variable',
-          message: `${sourceLabel} on "${node.data.label}" references undefined variable "${name}".`,
-          boardId: board.id,
-          nodeId: node.id,
-        });
+  const check = (code: Code, board: Board, node: StoryNode) => {
+    const report = (severity: 'error' | 'warning', kind: string, message: string) =>
+      diagnostics.push({ severity, code: kind, message, boardId: board.id, nodeId: node.id });
+    try {
+      const names = code.kind === 'change' ? [code.variable]
+        : code.kind === 'script' || code.kind === 'choice-effect' ? collectScriptIdentifiers(parseScript(code.source))
+        : collectExprIdentifiers(parseExpression(code.source));
+      for (const name of names) {
+        if (known.has(name)) continue;
+        report('warning', 'unknown-variable', code.kind === 'text'
+          ? `Undefined variable: ${name} on "${node.data.label}".`
+          : `${codeName(code)} on "${node.data.label}" references undefined variable "${name}".`);
+      }
+    } catch (err) {
+      // A broken placeholder only leaves text on screen, so it is a warning.
+      if (code.kind === 'text') report('warning', 'unknown-variable', `Text expression {{${code.written}}} has a syntax error: ${(err as Error).message} on "${node.data.label}".`);
+      else if (err instanceof ExpressionSyntaxError && code.kind !== 'change') {
+        report('error', SYNTAX_CODE[code.kind], `${codeName(code)} on "${node.data.label}" has a syntax error: ${err.message}`);
       }
     }
   };
 
   for (const board of project.boards) {
     for (const node of board.nodes) {
-      if (isConditionNode(node)) {
-        for (const branch of node.data.branches || []) {
-          if (!branch.condition) continue;
-          try {
-            flagMissing(collectExprIdentifiers(parseExpression(branch.condition)), board, node, `Condition "${branch.condition}"`);
-          } catch (err) {
-            if (err instanceof ExpressionSyntaxError) {
-              diagnostics.push({
-                severity: 'error',
-                code: 'condition-syntax-error',
-                message: `Condition "${branch.condition}" on "${node.data.label}" has a syntax error: ${err.message}`,
-                boardId: board.id,
-                nodeId: node.id,
-              });
-            }
-          }
-        }
-      }
-
-      if (isSetNode(node)) {
-        flagMissing((node.data.changes ?? []).map((c) => c.variable).filter(Boolean), board, node, 'A change');
-      }
-
-      if (isElementNode(node)) {
-        const code = extractScriptCode(node.data.content);
-        if (code) {
-          try {
-            flagMissing(collectScriptIdentifiers(parseScript(code)), board, node, 'Script');
-          } catch (err) {
-            if (err instanceof ExpressionSyntaxError) {
-              diagnostics.push({
-                severity: 'error',
-                code: 'script-syntax-error',
-                message: `Script on "${node.data.label}" has a syntax error: ${err.message}`,
-                boardId: board.id,
-                nodeId: node.id,
-              });
-            }
-          }
-        }
-
-        // A scene's choices: their conditions and effects.
-        for (const edge of board.edges) {
-          if (edge.source !== node.id) continue;
-          const { condition, effect } = choiceRulesOf(edge);
-          const check = (src: string | undefined, what: string, parse: (s: string) => Set<string>) => {
-            if (!src?.trim()) return;
-            try {
-              flagMissing(parse(src), board, node, what);
-            } catch (err) {
-              if (!(err instanceof ExpressionSyntaxError)) return;
-              diagnostics.push({
-                severity: 'error',
-                code: 'choice-syntax-error',
-                message: `${what} on "${node.data.label}" has a syntax error: ${err.message}`,
-                boardId: board.id,
-                nodeId: node.id,
-              });
-            }
-          };
-          check(condition, `Choice condition "${condition}"`, (c) => collectExprIdentifiers(parseExpression(c)));
-          check(effect, 'Choice effect', (e) => collectScriptIdentifiers(parseScript(e)));
-        }
-
-        const textResult = validateVariableReferences(node.data.content, project.variables);
-        if (!textResult.valid) {
-          textResult.errors.forEach((e) => {
-            diagnostics.push({
-              severity: 'warning',
-              code: 'unknown-variable',
-              message: `${e.message} on "${node.data.label}".`,
-              boardId: board.id,
-              nodeId: node.id,
-            });
-          });
-        }
-      }
+      const own = nodeCode(node);
+      // A scene reads: its script, its choices, then its text.
+      const choices = isElementNode(node) ? board.edges.filter((e) => e.source === node.id).flatMap(edgeCode) : [];
+      for (const code of [...own.filter((c) => c.kind !== 'text'), ...choices, ...own.filter((c) => c.kind === 'text')]) check(code, board, node);
     }
   }
 

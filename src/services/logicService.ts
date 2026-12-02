@@ -1,8 +1,6 @@
 import { Variable, VariableType } from '../models/story';
-import { VARIABLE_PATTERN, decodeEntities } from '../utils/html';
-import { parseExpression, parseScript } from '../core/expression/parser';
+import { parseScript } from '../core/expression/parser';
 import type { Expr, Stmt } from '../core/expression/ast';
-import { collectExprIdentifiers } from '../core/validation/identifierCollector';
 
 /**
  * Syntax check for a logic block
@@ -33,32 +31,6 @@ export const validateCodeSyntax = (code: string): SyntaxError => {
     errors.push({ message, line: code.slice(0, pos).split('\n').length, column: 0 });
     return { valid: false, errors };
   }
-};
-
-/**
- * Validate variable references in text ({{variableName}} format)
- */
-export const validateVariableReferences = (text: string, variables: Variable[]): SyntaxError => {
-  const errors: SyntaxError['errors'] = [];
-
-  if (!text) {
-    return { valid: true, errors };
-  }
-
-  const known = new Set(variables.map((v) => v.name));
-
-  for (const match of text.matchAll(VARIABLE_PATTERN)) {
-    const line = text.substring(0, match.index).split('\n').length;
-    try {
-      for (const name of collectExprIdentifiers(parseExpression(decodeEntities(match[1])))) {
-        if (!known.has(name)) errors.push({ message: `Undefined variable: ${name}`, line, column: match.index });
-      }
-    } catch (err) {
-      errors.push({ message: `Text expression {{${match[1].trim()}}} has a syntax error: ${(err as Error).message}`, line, column: match.index });
-    }
-  }
-
-  return { valid: errors.length === 0, errors };
 };
 
 /**

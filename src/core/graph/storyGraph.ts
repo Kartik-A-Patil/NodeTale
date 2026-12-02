@@ -1,11 +1,9 @@
 import { Project, isStartNode, isSetNode, isConditionNode, isElementNode, isJumpNode } from '../../models/story';
 import { parseExpression, parseScript } from '../expression/parser';
 import { collectExprIdentifiers } from '../validation/identifierCollector';
-import { extractScriptCode } from '../../utils/html';
 import { Stmt } from '../expression/ast';
 import { DEFAULT_BRANCHES, branchLabel } from '../branch';
-import { choiceRulesOf } from '../../utils/edgeLabel';
-import { decodeEntities, VARIABLE_PATTERN } from '../../utils/html';
+import { Code, edgeCode, nodeCode } from './storyCode';
 
 // One analysis of a project's story structure, shared by the story views
 // (branch map, timeline, path flow, variable tracker) and dashboard stats.
@@ -86,43 +84,30 @@ function collectVariableUse(project: Project, nodes: Map<string, GraphNode>): Ma
     if (!u) uses.set(id, (u = { set: new Set(), checked: new Set(), shown: new Set() }));
     return u;
   };
+  // Code that doesn't parse is the checker's to report; here it uses nothing.
+  const read = (id: string, code: Code) => {
+    if (code.kind === 'change') {
+      usageOf(id).set.add(code.variable);
+      // add / flip / add to end... read the old value too.
+      if (code.op !== 'set' && code.op !== 'clear') usageOf(id).checked.add(code.variable);
+    } else if (code.kind === 'script' || code.kind === 'choice-effect') {
+      const statements = tryParse(() => parseScript(code.source));
+      if (statements) walkScript(statements, usageOf(id));
+    } else {
+      const expr = tryParse(() => parseExpression(code.source));
+      if (expr) collectExprIdentifiers(expr, new Set(), code.kind === 'text' ? usageOf(id).shown : usageOf(id).checked);
+    }
+  };
 
   for (const board of project.boards) {
     for (const node of board.nodes) {
       if (!nodes.has(node.id)) continue;
-      if (isElementNode(node)) {
-        const content = node.data.content || '';
-        for (const m of content.matchAll(VARIABLE_PATTERN)) {
-          const expr = tryParse(() => parseExpression(decodeEntities(m[1])));
-          if (expr) collectExprIdentifiers(expr, new Set(), usageOf(node.id).shown);
-        }
-        const code = content.includes('<pre') ? extractScriptCode(content) : '';
-        const statements: Stmt[] = (code && tryParse(() => parseScript(code))) || [];
-        walkScript(statements, usageOf(node.id));
-      } else if (isSetNode(node)) {
-        for (const c of node.data.changes ?? []) {
-          if (!c.variable) continue;
-          usageOf(node.id).set.add(c.variable);
-          // add / flip / add to end... read the old value too.
-          if (c.op !== 'set' && c.op !== 'clear') usageOf(node.id).checked.add(c.variable);
-        }
-      } else if (isConditionNode(node)) {
-        for (const b of node.data.branches || DEFAULT_BRANCHES) {
-          if (!b.condition || b.condition === 'true') continue;
-          const expr = tryParse(() => parseExpression(b.condition));
-          if (expr) collectExprIdentifiers(expr, new Set(), usageOf(node.id).checked);
-        }
-      }
+      // Every scene is listed, even one that uses nothing.
+      if (isElementNode(node)) usageOf(node.id);
+      nodeCode(node).forEach((c) => read(node.id, c));
     }
     // A choice's own condition/effect counts as its scene using those variables.
-    for (const edge of board.edges) {
-      if (!nodes.has(edge.source)) continue;
-      const { condition, effect } = choiceRulesOf(edge);
-      const expr = condition?.trim() && tryParse(() => parseExpression(condition));
-      if (expr) collectExprIdentifiers(expr, new Set(), usageOf(edge.source).checked);
-      const stmts = effect?.trim() && tryParse(() => parseScript(effect));
-      if (stmts) walkScript(stmts, usageOf(edge.source));
-    }
+    for (const edge of board.edges) if (nodes.has(edge.source)) edgeCode(edge).forEach((c) => read(edge.source, c));
   }
   return uses;
 }

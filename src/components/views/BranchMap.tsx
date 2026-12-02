@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { assemble } from '../../motion/screens';
-import { useTreeMorph } from '../../motion/useTreeMorph';
+import { FoldButton, linkPath, useFoldToggle } from './folding';
 import { hierarchy, tree, HierarchyPointNode } from 'd3-hierarchy';
-import { linkHorizontal } from 'd3-shape';
 import { StoryGraph } from '../../core/graph/storyGraph';
 import {
   EmptyView, FocusNode, itemProps, LegendItem, NodeTooltip, Tooltip, ViewFrame,
@@ -62,10 +61,6 @@ function buildTree(graph: StoryGraph): TreeDatum | null {
   return root;
 }
 
-const linkPath = linkHorizontal<{ source: [number, number]; target: [number, number] }, [number, number]>()
-  .source((d) => d.source)
-  .target((d) => d.target);
-
 export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; onFocusNode: FocusNode }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const contentRef = useRef<SVGGElement>(null);
@@ -113,16 +108,7 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
   }, [graph]);
   const endingSet = useMemo(() => new Set(graph.endings), [graph]);
 
-  const morph = useTreeMorph(contentRef, layout);
-  const toggle = (key: string) => {
-    morph();
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
+  const { toggle, morph } = useFoldToggle(contentRef, layout, setCollapsed);
 
   const summary = graph.startId
     ? `${graph.reachable.size} reachable · ${graph.endings.length} ${graph.endings.length === 1 ? 'ending' : 'endings'} · ${graph.deadEnds.length} dead ${graph.deadEnds.length === 1 ? 'end' : 'ends'} · ${graph.backEdges.size} ${graph.backEdges.size === 1 ? 'loop' : 'loops'}`
@@ -266,12 +252,7 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
                   )}
                 </g>
                 {hasChildren && (
-                  <g transform={`translate(${BOX_W + 10},${BOX_H / 2})`} {...itemProps(`${isCollapsed ? 'Expand' : 'Collapse'} ${d.descendants} scenes after ${node.label}`, () => toggle(d.key))}>
-                    <rect className="nt-focus-ring" x={-12} y={-12} width={24} height={24} rx={12} fill="none" stroke="oklch(var(--nt-focus))" strokeWidth={2} />
-                    <circle r={9} fill="oklch(var(--nt-raised))" stroke="oklch(var(--nt-line-strong))" />
-                    <text y={4} textAnchor="middle" fontSize="12" fill="oklch(var(--nt-ink-2))">{isCollapsed ? '+' : '−'}</text>
-                    {isCollapsed && <text x={14} y={4} fontSize="11" fill="oklch(var(--nt-ink-3))">{d.descendants} hidden</text>}
-                  </g>
+                  <FoldButton x={BOX_W + 10} y={BOX_H / 2} folded={isCollapsed} count={d.descendants} what="scenes" after={node.label} onToggle={() => toggle(d.key)} />
                 )}
               </g>
             );

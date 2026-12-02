@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useTreeMorph } from '../../../motion/useTreeMorph';
+import { FoldButton, linkPath, useFoldToggle } from '../folding';
 import { hierarchy, tree as d3tree, HierarchyPointNode } from 'd3-hierarchy';
-import { linkHorizontal } from 'd3-shape';
 import { StateTree, StateTreeNode, pathTo } from '../../../core/sim/stateTree';
 import { Simulator, formatValue, branchLabel, valuesEqual } from '../../../core/sim/simulate';
 import { StoryGraph } from '../../../core/graph/storyGraph';
@@ -78,10 +77,6 @@ function linesOf(d: StateTreeNode, isCondition: boolean, watch: string[]): Line[
 }
 
 const heightOf = (d: StateTreeNode, lines: Line[]) => (d.kind === 'scene' ? TITLE_H + lines.length * LINE_H + PAD_BOTTOM : STUB_H);
-
-const linkPath = linkHorizontal<{ source: [number, number]; target: [number, number] }, [number, number]>()
-  .source((d) => d.source)
-  .target((d) => d.target);
 
 export function StateTreeCanvas({ tree, sim, graph, watch, selectedKey, onSelect, onShowMore, controlsRef }: StateTreeCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null);
@@ -174,16 +169,7 @@ export function StateTreeCanvas({ tree, sim, graph, watch, selectedKey, onSelect
   const onRoute = useMemo(() => new Set(selectedKey ? pathTo(tree, selectedKey).map((n) => n.key) : []), [tree, selectedKey]);
 
   const hiddenCount = (n: StateTreeNode): number => n.children.reduce((sum, c) => sum + 1 + hiddenCount(c), 0);
-  const morph = useTreeMorph(contentRef, layout);
-  const toggle = (key: string) => {
-    morph();
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
+  const { toggle } = useFoldToggle(contentRef, layout, setCollapsed);
 
   // Hover card: every variable with its full value at this point.
   const card = (d: StateTreeNode) => {
@@ -304,12 +290,7 @@ export function StateTreeCanvas({ tree, sim, graph, watch, selectedKey, onSelect
                   ))}
                 </g>
                 {hasChildren && (
-                  <g transform={`translate(${BOX_W + 12},${h / 2})`} {...itemProps(`${isCollapsed ? 'Expand' : 'Collapse'} ${hiddenCount(d)} states after ${label(d.nodeId)}`, () => toggle(d.key))}>
-                    <rect className="nt-focus-ring" x={-12} y={-12} width={24} height={24} rx={12} fill="none" stroke="oklch(var(--nt-focus))" strokeWidth={2} />
-                    <circle r={9} fill="oklch(var(--nt-raised))" stroke="oklch(var(--nt-line-strong))" />
-                    <text y={4} textAnchor="middle" fontSize="12" fill="oklch(var(--nt-ink-2))">{isCollapsed ? '+' : '−'}</text>
-                    {isCollapsed && <text x={14} y={4} fontSize="11" fill="oklch(var(--nt-ink-3))">{hiddenCount(d)} hidden</text>}
-                  </g>
+                  <FoldButton x={BOX_W + 12} y={h / 2} folded={isCollapsed} count={hiddenCount(d)} what="states" after={label(d.nodeId)} onToggle={() => toggle(d.key)} />
                 )}
               </g>
             );
