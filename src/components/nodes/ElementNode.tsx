@@ -27,6 +27,7 @@ import { ZoomedOut } from "./ZoomedOut";
 import { nodePropsEqual } from "./nodePropsEqual";
 import { editingNode } from "../../editor/editingNode";
 import { useEditor } from "../../editor/EditorContext";
+import { useStable } from "../../hooks/useStable";
 import { useNodeStatus } from "../../editor/nodeStatusStore";
 import { EditableTitle, NodeFrame, NodeHeader, NodeResizeGrip, StatusBadge, nodeIconButton, useNodeEditRequest } from "./nodeChrome";
 
@@ -50,23 +51,17 @@ const ElementNode = ({ id, data, selected }: NodeProps<ElementNodeData>) => {
   const [editStart, setEditStart] = useState<EditStart>();
   const [isAssetOver, setIsAssetOver] = useState(false);
 
-  const [hoveredSide, setHoveredSide] = useState<
-    "top" | "right" | "bottom" | "left" | null
-  >(null);
-  const getBorderClass = (side: "top" | "right" | "bottom" | "left") => {
-    const color = hoveredSide === side ? "bg-nt-line-strong" : "bg-transparent";
-    return clsx(
-      "absolute transition-colors duration-200 pointer-events-none",
-      color
-    );
-  };
-
   const borderPositions = {
     top: "-top-[8px] left-[4px] right-[4px] h-[8px] rounded-t-lg",
     right: "top-[4px] -right-2 bottom-[4px] w-[8px] rounded-r-lg",
     bottom: "-bottom-[8px] left-[4px] right-[4px] h-[8px] rounded-b-lg",
     left: "top-[4px] -left-2 bottom-[4px] w-[8px] rounded-l-lg"
   };
+  const startEdit = useStable((start: EditStart) => {
+    setEditStart(start);
+    setEditingField("content");
+  });
+
   // Typing in the label/content merges into one undo step per burst.
   const handleChange = (field: "label" | "content" | "date", value: unknown) => {
     updateNodeData(id, { [field]: value }, field === "date" ? undefined : `${id}:${field}`);
@@ -187,10 +182,7 @@ const ElementNode = ({ id, data, selected }: NodeProps<ElementNodeData>) => {
               <StoryText
                 html={data.content || ""}
                 placeholder="Double click to add content…"
-                onStartEdit={readOnly ? undefined : (start) => {
-                  setEditStart(start);
-                  setEditingField("content");
-                }}
+                onStartEdit={readOnly ? undefined : startEdit}
               />
             )}
           </div>
@@ -210,37 +202,29 @@ const ElementNode = ({ id, data, selected }: NodeProps<ElementNodeData>) => {
           position={Position.Top}
           id="source-top"
           className="!opacity-0 !w-5/6 !h-3 !left-1/2 !-translate-x-1/2 !-top-3 !border-0 !rounded-none z-50 cursor-crosshair"
-          onMouseEnter={() => setHoveredSide("top")}
-          onMouseLeave={() => setHoveredSide(null)}
         />
         <Handle
           type="source"
           position={Position.Right}
           id="source-right"
           className="!opacity-0 !w-3 !h-full !-right-3 !top-1/2 !-translate-y-1/2 !border-0 !rounded-none z-50 cursor-crosshair"
-          onMouseEnter={() => setHoveredSide("right")}
-          onMouseLeave={() => setHoveredSide(null)}
         />
         <Handle
           type="source"
           position={Position.Bottom}
           id="source-bottom"
           className="!opacity-0 !w-full !h-3 !left-1/2 !-translate-x-1/2 !-bottom-3 !border-0 !rounded-none z-50 cursor-crosshair"
-          onMouseEnter={() => setHoveredSide("bottom")}
-          onMouseLeave={() => setHoveredSide(null)}
         />
         <Handle
           type="source"
           position={Position.Left}
           id="source-left"
           className="!opacity-0 !w-3 !h-full !-left-3 !top-1/2 !-translate-y-1/2 !border-0 !rounded-none z-50 cursor-crosshair"
-          onMouseEnter={() => setHoveredSide("left")}
-          onMouseLeave={() => setHoveredSide(null)}
         />
 
         {/* Hover indicator for the source handle under the cursor */}
         {(["top", "right", "bottom", "left"] as const).map((side) => (
-          <div key={side} className={clsx(getBorderClass(side), borderPositions[side])} />
+          <div key={side} data-side={side} className={clsx("nt-side-hint pointer-events-none absolute", borderPositions[side])} />
         ))}
 
         <ZoomedOut title={data.label || "Untitled scene"} status={badges} picture={visualAsset} />

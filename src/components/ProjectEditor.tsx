@@ -2,6 +2,10 @@ import React, { useState, useRef, useMemo, useCallback, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom';
 import { resolveProjectId } from '../services/storageService';
 import { useStable } from '../hooks/useStable';
+import { useBarBoards } from '../hooks/useBarBoards';
+import { TooltipProvider } from './ui/tooltip';
+import type { EditorAction } from '../editor/shortcuts/types';
+import type { FindableNode } from './editor/BoardDock';
 import { useEditorSession } from '../hooks/useEditorSession';
 import { useBoardActions } from '../hooks/useBoardActions';
 import { useArrange } from '../hooks/useArrange';
@@ -72,6 +76,8 @@ const PAN_WITH_ANY = [0, 1, 2];
 const PAN_WITH_OTHERS = [1, 2];
 const SNAP_GRID: [number, number] = [20, 20];
 const NOTHING = () => {};
+const NO_ACTIONS: EditorAction[] = [];
+const NOTHING_TO_FIND: FindableNode[] = [];
 const StoryViews = React.lazy(() => import('./views/StoryViews'));
 
 function ProjectEditor() {
@@ -588,6 +594,12 @@ function ProjectEditor() {
   const dockWrap = useStable(() => wrapNodes(selectedNodes.map((n) => n.id)));
   // The same date object until the time changes, for the same reason.
   const savedAt = useMemo(() => lastSaved ?? (project.modifiedAt ? new Date(project.modifiedAt) : null), [lastSaved, project.modifiedAt]);
+  const closeExport = useStable(() => setExporting(null));
+  const closeShare = useStable(() => setSharing(null));
+  const closeHelp = useStable(() => setHelpOpen(false));
+  const closePalette = useStable(() => setShowCommandPalette(false));
+  // A closed popup is given nothing that changes, so it doesn't redraw.
+  const barBoards = useBarBoards(project.boards);
   const openPalette = useStable(() => setShowCommandPalette(true));
   const openHelp = useStable(() => setHelpOpen(true));
   const showView = useStable((mode: Parameters<typeof setViewMode>[0]) => fadeToView(() => setViewMode(mode)));
@@ -610,6 +622,7 @@ function ProjectEditor() {
   if (notFound) return <NotFound what="story" />;
 
   return (
+    <TooltipProvider delayDuration={350} skipDelayDuration={150}>
     <EditorContext.Provider value={editorContext}>
     <PortalContext.Provider value={portalContext}>
     {/* Canvas-first: the board fills the window; everything else floats over it.
@@ -696,7 +709,7 @@ function ProjectEditor() {
 
         <EditorTopBar
           projectName={project.name}
-          boards={project.boards}
+          boards={barBoards}
           activeBoardId={project.activeBoardId}
           lastSaved={savedAt}
           viewMode={viewMode}
@@ -738,7 +751,7 @@ function ProjectEditor() {
             onDistribute={dockDistribute}
             findOpen={findOpen}
             onFindOpen={setFindOpen}
-            findable={findable}
+            findable={findOpen ? findable : NOTHING_TO_FIND}
             onFocusNode={focusNode}
             startId={startId}
             minimap={minimap}
@@ -774,8 +787,8 @@ function ProjectEditor() {
           </React.Suspense>
       )}
 
-      <ExportProjectModal project={exporting} onClose={() => setExporting(null)} />
-      <ShareDialog project={sharing} getProject={getLiveProject} onClose={() => setSharing(null)} />
+      <ExportProjectModal project={exporting} onClose={closeExport} />
+      <ShareDialog project={sharing} getProject={getLiveProject} onClose={closeShare} />
       {/* Sharing, top right under Play. It scrolls rather than reach down into the bottom bar. */}
       <div className="absolute right-3 top-[3.875rem] z-30 flex flex-col items-end gap-2 overflow-y-auto" style={{ maxHeight: `calc(100% - 3.875rem - ${dockTop + 8}px)` }}>
         {projectId && <SharePanel projectId={projectId} session={session} onInvite={onToolbarShare} onFocusNode={focusNode} />}
@@ -793,12 +806,12 @@ function ProjectEditor() {
         )}
       </div>
       {linking && <LinkSceneDialog request={linking} project={getLiveProject()} onPick={pickLink} onClose={() => setLinking(null)} />}
-      <HelpModal isOpen={helpOpen} onClose={() => setHelpOpen(false)} />
+      <HelpModal isOpen={helpOpen} onClose={closeHelp} />
 
       <CommandPalette
           isOpen={showCommandPalette}
-          onClose={() => setShowCommandPalette(false)}
-          actions={shortcutActions}
+          onClose={closePalette}
+          actions={showCommandPalette ? shortcutActions : NO_ACTIONS}
       />
 
       {showAssetSelectorModal && selectedNodeForAsset && (
@@ -828,6 +841,7 @@ function ProjectEditor() {
     </div>
     </PortalContext.Provider>
     </EditorContext.Provider>
+    </TooltipProvider>
   );
 }
 

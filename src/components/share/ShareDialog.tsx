@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Check, ClipboardPaste, Copy, QrCode as QrIcon, Send } from 'lucide-react';
 import { Project } from '../../models/story';
 import { invites, InviteMode } from '../../services/invites';
@@ -23,9 +23,9 @@ const smallButton = 'inline-flex h-8 items-center gap-1.5 rounded-md border bord
 
 // Send someone the story (a copy, or to edit together). The invite lives in
 // the invite store, so this can close while you wait for their reply.
-export function ShareDialog(props: ShareDialogProps) {
+export const ShareDialog = memo(function ShareDialog(props: ShareDialogProps) {
   return canShareLive() ? <Invite {...props} /> : <NoLiveSharing open={props.project !== null} onClose={props.onClose} />;
-}
+});
 
 function Invite({ project, getProject, onClose }: ShareDialogProps) {
   const all = useSyncExternalStore(invites.subscribe, invites.all);

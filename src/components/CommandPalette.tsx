@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { EditorAction } from '../editor/shortcuts/types';
 import { ShortcutKbd } from './ui/kbd';
@@ -13,7 +13,7 @@ interface CommandPaletteProps {
 const CATEGORY_ORDER: EditorAction['category'][] = ['Edit', 'Story', 'View', 'File'];
 
 // Every editor command and its shortcut: this is also the app's shortcut reference.
-export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose, actions }) => {
+export const CommandPalette = memo(function CommandPalette({ isOpen, onClose, actions }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [highlighted, setHighlighted] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -99,4 +99,4 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose,
       </div>
     </div>
   );
-};
+});

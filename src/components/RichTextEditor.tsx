@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FocusEvent } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
+import { getHTMLFromFragment } from '@tiptap/core';
+import type { Node as TextDocument } from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
 import { Placeholder } from '@tiptap/extensions';
 import { Color, TextStyle } from '@tiptap/extension-text-style';
@@ -42,7 +44,8 @@ const RichTextEditor = ({
 }: RichTextEditorProps) => {
   const { variables } = useStoryEditor();
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingValueRef = useRef<string | null>(null);
+  /** The text as last typed, not yet saved. Turning it into HTML waits for the save. */
+  const pendingRef = useRef<{ doc: TextDocument; empty: boolean } | null>(null);
   // Latest props for callbacks captured once by the editor/extensions.
   const latest = useRef({ onChange, onBlur, onAssetDrop, variables });
   latest.current = { onChange, onBlur, onAssetDrop, variables };
@@ -62,14 +65,15 @@ const RichTextEditor = ({
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     saveTimeoutRef.current = null;
 
-    if (pendingValueRef.current === null) return;
-    const value = pendingValueRef.current;
-    pendingValueRef.current = null;
-    latest.current.onChange(value ? sanitizeHtml(value) : '');
+    if (!pendingRef.current) return;
+    const { doc, empty } = pendingRef.current;
+    pendingRef.current = null;
+    // From the document, not the editor, which may already be gone.
+    latest.current.onChange(empty ? '' : sanitizeHtml(getHTMLFromFragment(doc.content, doc.type.schema)));
   }, []);
 
-  const scheduleChange = useCallback((value: string) => {
-    pendingValueRef.current = value;
+  const scheduleChange = useCallback((doc: TextDocument, empty: boolean) => {
+    pendingRef.current = { doc, empty };
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     saveTimeoutRef.current = setTimeout(flushChange, SAVE_DEBOUNCE_MS);
   }, [flushChange]);
@@ -126,7 +130,7 @@ const RichTextEditor = ({
       },
     },
     onUpdate: ({ editor: currentEditor }) => {
-      scheduleChange(currentEditor.isEmpty ? '' : currentEditor.getHTML());
+      scheduleChange(currentEditor.state.doc, currentEditor.isEmpty);
     },
   });
 

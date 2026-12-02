@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useState, useSyncExternalStore } from 'react';
 import { formatRelativeTime } from '../../utils/localPrefs';
 import { ChevronDown, ChevronUp, ClipboardPaste, Copy, LogOut, UserPlus, X } from 'lucide-react';
 import { LiveSession } from '../../services/liveSession';
@@ -15,7 +15,7 @@ const iconButton = 'inline-flex h-6 w-6 shrink-0 items-center justify-center rou
 
 // Sharing at a glance, top right under Play: who's in the live session, links
 // still waiting for a reply, transfers in progress. Collapses to a chip.
-export function SharePanel({ projectId, session, onInvite, onFocusNode }: { projectId: string; session: LiveSession | null; onInvite: () => void; onFocusNode: (nodeId: string) => void }) {
+export const SharePanel = memo(function SharePanel({ projectId, session, onInvite, onFocusNode }: { projectId: string; session: LiveSession | null; onInvite: () => void; onFocusNode: (nodeId: string) => void }) {
   useSessionVersion(session);
   const all = useSyncExternalStore(invites.subscribe, invites.all);
   const mine = all.filter((i) => i.projectId === projectId);
@@ -178,4 +178,4 @@ export function SharePanel({ projectId, session, onInvite, onFocusNode }: { proj
       </footer>
     </aside>
   );
-}
+});

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { FileArchive, FileJson, Images } from 'lucide-react';
 import { Project } from '../../models/story';
 import { exportProject, exportProjectAsZip } from '../../utils/projectUtils';
@@ -20,7 +20,7 @@ const FORMATS: { id: Format; title: string; detail: string; icon: typeof FileArc
 ];
 
 // The one export: formats are choices inside it rather than separate buttons.
-export function ExportProjectModal({ project, onClose }: ExportProjectModalProps) {
+export const ExportProjectModal = memo(function ExportProjectModal({ project, onClose }: ExportProjectModalProps) {
   const [format, setFormat] = useState<Format>('zip-assets');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -76,4 +76,4 @@ export function ExportProjectModal({ project, onClose }: ExportProjectModalProps
       {error && <p role="alert" className="mt-3 text-sm text-nt-danger">{error}</p>}
     </Dialog>
   );
-}
+});

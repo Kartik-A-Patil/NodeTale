@@ -5,26 +5,26 @@ import { VARIABLE_PATTERN, VARIABLE_TOKEN_CLASS } from '../../../utils/html';
 
 const variableHighlightKey = new PluginKey<DecorationSet>('variableHighlight');
 
+// A paragraph's text that wasn't edited is the same object: scanned once.
+const found = new WeakMap<object, { at: number; token: string }[]>();
+
+const placeholdersIn = (node: { text?: string }) => {
+  let list = found.get(node);
+  if (!list) found.set(node, (list = Array.from((node.text ?? '').matchAll(VARIABLE_PATTERN), (m) => ({ at: m.index, token: m[0] }))));
+  return list;
+};
+
 const findVariableDecorations = (document: Parameters<typeof DecorationSet.create>[0]) => {
   const decorations: Decoration[] = [];
 
   document.descendants((node, position, parent) => {
     if (!node.isText || parent?.type.name === 'codeBlock') return;
 
-    const text = node.text ?? '';
-    for (const match of text.matchAll(VARIABLE_PATTERN)) {
-      const token = match[0];
-      const start = match.index;
-      if (start === undefined) continue;
-
-      decorations.push(Decoration.inline(
-        position + start,
-        position + start + token.length,
-        {
-          class: VARIABLE_TOKEN_CLASS,
-          'data-variable': token.slice(2, -2).trim(),
-        },
-      ));
+    for (const { at, token } of placeholdersIn(node)) {
+      decorations.push(Decoration.inline(position + at, position + at + token.length, {
+        class: VARIABLE_TOKEN_CLASS,
+        'data-variable': token.slice(2, -2).trim(),
+      }));
     }
   });
 

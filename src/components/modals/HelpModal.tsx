@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   BookOpen, Boxes, Braces, Clapperboard, CornerDownRight, GitFork, Info, LayoutTemplate, MessageSquare, Play, Split, Variable, X,
@@ -28,7 +28,7 @@ const SECTIONS: { id: SectionId; label: string; icon: typeof BookOpen }[] = [
 
 // How NodeTale works, shown with pictures of the board itself. Shortcuts live
 // in the command palette (Ctrl+K), which lists every command with its keys.
-export function HelpModal({ isOpen, onClose }: HelpModalProps) {
+export const HelpModal = memo(function HelpModal({ isOpen, onClose }: HelpModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const [section, setSection] = useState<SectionId>('start');
 
@@ -74,7 +74,7 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
       </div>
     </dialog>
   );
-}
+});
 
 const Title = ({ children, lead }: { children: ReactNode; lead: ReactNode }) => (
   <header>

@@ -587,3 +587,11 @@ html[data-motion="calm"]::view-transition-old(root), html[data-motion="calm"]::v
 .react-flow__resize-control.nt-resize { opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
 .react-flow__node:is(:hover, .selected) .nt-resize { opacity: 1; pointer-events: all; }
 .nt-resize:hover svg { color: oklch(var(--nt-accent)); }
+
+/* The edge of a scene lights up under the pointer, where a connection can be
+   dragged from. */
+.nt-side-hint { transition: background-color 200ms; }
+.react-flow__node:has([data-handleid="source-top"]:hover) .nt-side-hint[data-side="top"] { background: oklch(var(--nt-line-strong)); }
+.react-flow__node:has([data-handleid="source-right"]:hover) .nt-side-hint[data-side="right"] { background: oklch(var(--nt-line-strong)); }
+.react-flow__node:has([data-handleid="source-bottom"]:hover) .nt-side-hint[data-side="bottom"] { background: oklch(var(--nt-line-strong)); }
+.react-flow__node:has([data-handleid="source-left"]:hover) .nt-side-hint[data-side="left"] { background: oklch(var(--nt-line-strong)); }
