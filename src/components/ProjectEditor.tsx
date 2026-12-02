@@ -2,23 +2,17 @@ import React, { useState, useRef, useMemo, useCallback, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom';
 import { resolveProjectId } from '../services/storageService';
 import { useStable } from '../hooks/useStable';
-import ReactFlow, {
-  Background,
-  MiniMap,
-  ReactFlowProvider,
-  BackgroundVariant,
-  ReactFlowInstance,
-  Viewport,
-  OnConnectStartParams,
-  PanOnScrollMode,
-  Node,
-} from 'reactflow';
+import { useEditorSession } from '../hooks/useEditorSession';
+import { useBoardActions } from '../hooks/useBoardActions';
+import { useArrange } from '../hooks/useArrange';
+import { LINKS_OUT, useEditorActions } from '../hooks/useEditorActions';
+import ReactFlow, { Background, MiniMap, ReactFlowProvider, BackgroundVariant, ReactFlowInstance, Viewport, OnConnectStartParams, PanOnScrollMode } from 'reactflow';
 import ContextMenu from './ContextMenu';
 import { AssetSelectorModal } from './modals/AssetSelectorModal';
 import { ExportProjectModal } from './modals/ExportProjectModal';
 import { ShareDialog } from './share/ShareDialog';
 import { HelpModal } from './modals/HelpModal';
-import { ViewMode, VIEW_MODES } from './views/viewModes';
+import { ViewMode } from './views/viewModes';
 import { EditorTopBar, PanelId } from './editor/EditorTopBar';
 import { SidePanel } from './editor/SidePanel';
 import { BoardDock } from './editor/BoardDock';
@@ -26,55 +20,43 @@ import { useFlowLogic } from '../hooks/useFlowLogic';
 import { useNarrow } from './ui/useWindowWidth';
 import { useResolvedEdgeLabels } from '../hooks/useResolvedEdgeLabels';
 import { useNodeContent } from '../hooks/useNodeContent';
-import { useLiveSessionFor, useLiveSync } from '../hooks/useLiveSync';
 import { SharePanel } from './share/SharePanel';
 import NotFound from './NotFound';
-import { invites } from '../services/invites';
-import { markSynced } from '../services/backups';
 import { liveSession } from '../services/liveSession';
 import { useContextMenu } from '../hooks/useContextMenu';
 import { useDragAndDrop } from '../hooks/useDragAndDrop';
 import { useMenuOptions } from '../hooks/useMenuOptions';
 import { deleteElementsCommand } from '../editor/commands/deleteElementsCommand';
-import { moveNodesCommand, NodeMove } from '../editor/commands/moveNodeCommand';
 import { nodeTypes as initialNodeTypes, edgeTypes as initialEdgeTypes } from './flowConfig';
-import { EditorAction, ShortcutKeys } from '../editor/shortcuts/types';
 import { KEYS } from '../editor/shortcuts/keymap';
-import { requestNodeEdit } from './nodes/nodeChrome';
-import { Board, Project, StoryEdge, StoryNode, isStartNode } from '../models/story';
+import { Project, isStartNode } from '../models/story';
 import { useShortcuts } from '../editor/shortcuts/useShortcuts';
 import { CommandPalette } from './CommandPalette';
 import { EditorContext } from '../editor/EditorContext';
 import { useNodeStatusStore } from '../editor/nodeStatusStore';
 import { markProjectOpened, useLocalPref } from '../utils/localPrefs';
 import { linkProblems, validateProject } from '../core/validation/Validator';
-import { align, distribute, AlignMode, Box, Positions } from '../core/layout/arrange';
-import { nodeRegistry, NodeTypeKey } from '../core/nodes/nodeRegistry';
-import { SECTION_TITLE } from '../core/layout/frame';
+import { AlignMode } from '../core/layout/arrange';
+import { NodeTypeKey } from '../core/nodes/nodeRegistry';
 import { useLayoutPreview } from '../hooks/useLayoutPreview';
 import { LayoutPreviewBar } from './editor/LayoutPreviewBar';
 import { tracePath } from '../core/graph/pathTrace';
 import { storyLinks } from '../core/layout/storyLinks';
-import { wrapSelection } from '../core/layout/wrap';
-import { wrapSectionCommand } from '../editor/commands/wrapSectionCommand';
 import { withPathHighlight } from './pathHighlight';
 import { CanvasReadability } from './nodes/CanvasReadability';
 import { usePortals } from '../hooks/usePortals';
-import { chipsHeight, PortalContext } from '../editor/portalStore';
+import { PortalContext } from '../editor/portalStore';
 import { LinkRequest, LinkSceneDialog } from './modals/LinkSceneDialog';
-import { duplicateBoard, transferNodes } from '../core/boards/boardOps';
-import { transferNodesCommand } from '../editor/commands/transferNodesCommand';
 import { resolveJump } from '../core/boards/convertJumps';
 import { resolveJumpCommand } from '../editor/commands/resolveJumpCommand';
 import { alreadyLinked } from '../editor/commands/connectEdgeCommand';
 import { CanvasMotion, requestFlash } from '../motion/CanvasMotion';
-import { markDraggedConnection, settleLayoutButton } from '../motion/animate';
+import { markDraggedConnection } from '../motion/animate';
 import { ConnectionLine } from './edge/ConnectionLine';
 import { useGlide } from '../motion/useGlide';
 import { fadeToView, throughPortal, travel } from '../motion/travel';
 import { useMotionLevel } from '../motion/useMotionLevel';
 import { useExit } from '../motion/useExit';
-import { createId } from '../utils/id';
 import { withAttachedAsset } from '../utils/nodeAssets';
 import { CanvasNode, toStoryEdge, toStoryNode, withoutMissingParents } from '../adapters/reactFlow';
 
@@ -90,7 +72,6 @@ const PAN_WITH_ANY = [0, 1, 2];
 const PAN_WITH_OTHERS = [1, 2];
 const SNAP_GRID: [number, number] = [20, 20];
 const NOTHING = () => {};
-const LINKS_OUT = new Set(['elementNode', 'conditionNode', 'setNode']);
 const StoryViews = React.lazy(() => import('./views/StoryViews'));
 
 function ProjectEditor() {
@@ -188,36 +169,9 @@ function ProjectEditor() {
   const [linking, setLinking] = useState<LinkRequest | null>(null);
   useEffect(() => { if (upgraded) setNotice({ kind: 'converted', text: upgraded }); }, [upgraded]);
 
-  // Editing together: keep this board in step with everyone in the session.
-  const session = useLiveSessionFor(projectId);
-  const { publish } = useLiveSync({ session, ready: !isInitializing, nodes, edges, setNodes, setEdges, project, setProject, getLiveProject });
-  // Why a session ended, shown until dismissed.
-  const [sessionEnded, setSessionEnded] = useState<string | null>(null);
-  const lastSession = useRef(session);
-  useEffect(() => {
-    const prev = lastSession.current;
-    if (prev && !session && prev.ended) {
-      setSessionEnded(prev.ended);
-      // What this copy was when the session left it: edits made alone after
-      // this get backed up before a later session replaces them.
-      if (prev.role === 'guest') markSynced(getLiveProject());
-    }
-    if (session) setSessionEnded(null);
-    lastSession.current = session;
-  }, [session, getLiveProject]);
-  // Leaving the story leaves (or, for the host, ends) its session, and drops links still waiting.
-  useEffect(() => liveSession.endWhenLeft(projectId), [projectId]);
-  useEffect(() => () => { if (projectId) invites.discardFor(projectId); }, [projectId]);
-  // Closing the tab would end the session for everyone, or cut a transfer short: ask first.
-  useEffect(() => {
-    const warn = (e: BeforeUnloadEvent) => {
-      const s = liveSession.get();
-      const hostingOthers = s && s.projectId === projectId && s.role === 'host' && s.peers.length > 1;
-      if (hostingOthers || (projectId && invites.busy(projectId))) e.preventDefault();
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [projectId]);
+  const { session, publish, sessionEnded, setSessionEnded } = useEditorSession({
+    projectId, ready: !isInitializing, nodes, edges, setNodes, setEdges, project, setProject, getLiveProject,
+  });
 
   // Keyed on the selected ids, not `nodes`: a drag changes `nodes` every frame,
   // and a fresh array here would rebuild editorActions (re-binding the global
@@ -345,59 +299,12 @@ function ProjectEditor() {
     return () => window.removeEventListener('nodetale:show-problems', show);
   }, []);
 
-  const switchBoard = useCallback((id: string) => setProject((p) => ({ ...p, activeBoardId: id })), [setProject]);
-  const addBoard = useCallback(() => {
-    const board: Board = { id: createId('board'), name: 'New board', nodes: [], edges: [] };
-    setProject((p) => ({ ...p, boards: [...p.boards, board], activeBoardId: board.id }));
-  }, [setProject]);
+  const { switchBoard, addBoard, publishBoard, duplicate, transfer } = useBoardActions({ setProject, getLiveProject, publish, ctx, executeCommand, setNotice });
 
   const openBoard = useCallback((id: string) => {
     switchBoard(id);
     setViewModeState('flow');
   }, [switchBoard]);
-
-  /** Everyone else gets the contents of a board changed from outside it. */
-  const publishBoard = useCallback((boardId: string, nodes: StoryNode[], edges: StoryEdge[], removed = false) => {
-    publish([
-      ...nodes.map((n) => ({ key: `node:${boardId}:${n.id}`, value: removed ? null : n })),
-      ...edges.map((e) => ({ key: `edge:${boardId}:${e.id}`, value: removed ? null : e })),
-    ]);
-  }, [publish]);
-
-  const duplicate = useCallback((boardId: string) => {
-    const next = duplicateBoard(getLiveProject(), boardId, createId);
-    const copy = next.boards[next.boards.findIndex((b) => b.id === boardId) + 1];
-    // Inserted into the stored boards: the open one is saved by autosave.
-    setProject((p) => {
-      const at = p.boards.findIndex((b) => b.id === boardId) + 1;
-      return { ...p, boards: [...p.boards.slice(0, at), copy, ...p.boards.slice(at)] };
-    });
-    publishBoard(copy.id, copy.nodes, copy.edges);
-  }, [getLiveProject, setProject, publishBoard]);
-
-  /** Move or copy nodes from the open board to another one (a new one if `toId` is null). */
-  const transfer = useCallback((ids: string[], toId: string | null, copy: boolean) => {
-    const live = getLiveProject();
-    const target: Board = live.boards.find((b) => b.id === toId) ?? { id: createId('board'), name: 'New board', nodes: [], edges: [] };
-    const isNew = !live.boards.some((b) => b.id === target.id);
-    const from = live.boards.find((b) => b.id === live.activeBoardId)!;
-    const moved = transferNodes(isNew ? { ...live, boards: [...live.boards, target] } : live, from.id, new Set(ids), target.id, { copy, newId: createId });
-    if (!moved.ids.length) return;
-    const after = moved.project.boards.find((b) => b.id === target.id)!;
-    const had = new Set([...target.nodes, ...target.edges].map((x) => x.id));
-    const arriving = { ...after, nodes: after.nodes.filter((n) => !had.has(n.id)), edges: after.edges.filter((e) => !had.has(e.id)) };
-    const leaving = copy ? new Set<string>() : new Set(moved.ids);
-    const command = transferNodesCommand(ctx, setProject, {
-      arriving, isNew, leavingNodes: leaving,
-      leavingEdges: new Set(from.edges.filter((e) => leaving.has(e.source)).map((e) => e.id)),
-    });
-    executeCommand({
-      execute: () => { command.execute(); publishBoard(target.id, arriving.nodes, arriving.edges); },
-      undo: () => { command.undo(); publishBoard(target.id, arriving.nodes, arriving.edges, true); },
-    });
-    const count = moved.ids.length === 1 ? '1 node' : `${moved.ids.length} nodes`;
-    setNotice({ kind: 'transferred', text: `${copy ? 'Copied' : 'Moved'} ${count} to “${target.name}”. Undo reverses it.` });
-  }, [ctx, executeCommand, getLiveProject, setProject, publishBoard]);
 
   /** Add a node in the middle of what's on screen. */
   const addAtCenter = useCallback((type: NodeTypeKey) => {
@@ -407,48 +314,11 @@ function ProjectEditor() {
     addNode(type, { x: center.x - 125, y: center.y - 60 });
   }, [reactFlowInstance, addNode]);
 
-  // ---------- align ----------
-  const boxOf = (n: Node): Box => ({
-    id: n.id, x: n.position.x, y: n.position.y,
-    width: n.width ?? (typeof n.style?.width === 'number' ? n.style.width : 250),
-    height: (n.height ?? (typeof n.style?.height === 'number' ? n.style.height : 150)) + chipsHeight(portals.store.get(n.id).length),
-    headroom: n.type === 'sectionNode' ? SECTION_TITLE : 0,
+  const { alignSelection, distributeSelection, wrapNodes } = useArrange({
+    nodes, ctx, executeCommand, setNotice, chipCount: (id) => portals.store.get(id).length,
   });
-  const applyPositions = useCallback((positions: Positions) => {
-    const moves: NodeMove[] = [];
-    for (const n of nodes) {
-      const to = positions.get(n.id);
-      if (!to || (to.x === n.position.x && to.y === n.position.y)) continue;
-      const extent = (n as CanvasNode & { extent?: NodeMove['from']['extent'] }).extent;
-      moves.push({ id: n.id, from: { position: n.position, parentNode: n.parentNode, extent }, to: { position: to, parentNode: n.parentNode, extent } });
-    }
-    if (moves.length) executeCommand(moveNodesCommand(ctx, moves));
-  }, [nodes, executeCommand, ctx]);
-
-  // Only nodes that share a coordinate space (same parent section) move together.
-  const selectionBoxes = () => {
-    const sel = nodes.filter((n) => n.selected);
-    const parent = sel[0]?.parentNode;
-    return sel.filter((n) => n.parentNode === parent).map(boxOf);
-  };
   const startLayout = layoutPreview.start;
   const tidyBoard = useCallback(() => startLayout('board'), [startLayout]);
-  /** What the selection must not cover: the other nodes beside it. */
-  const obstaclesFor = (boxes: Box[]) => {
-    const ids = new Set(boxes.map((b) => b.id));
-    const parent = nodes.find((n) => ids.has(n.id))?.parentNode;
-    return nodes.filter((n) => !ids.has(n.id) && n.parentNode === parent).map(boxOf);
-  };
-  const alignSelection = (mode: AlignMode) => {
-    const boxes = selectionBoxes();
-    applyPositions(align(boxes, mode, obstaclesFor(boxes)));
-    settleLayoutButton();
-  };
-  const distributeSelection = (axis: 'horizontal' | 'vertical') => {
-    const boxes = selectionBoxes();
-    applyPositions(distribute(boxes, axis, obstaclesFor(boxes)));
-    settleLayoutButton();
-  };
 
   // From content only, so a drag doesn't hand BoardDock a new list each frame.
   const nodeContent = useNodeContent(nodes);
@@ -555,22 +425,6 @@ function ProjectEditor() {
   }, [pendingFocus, viewMode, reactFlowInstance, nodes, setNodes]);
   React.useEffect(() => () => clearTimeout(focusTimerRef.current), []);
 
-  /** A new section the given nodes become members of, without moving them on screen. */
-  const wrapNodes = useCallback((ids: string[]) => {
-    const all = ctx.getNodes();
-    const items = all.map((n) => ({ ...boxOf(n), type: n.type ?? '', parentId: n.parentNode }));
-    const wrap = wrapSelection(items, new Set(ids));
-    if (!wrap) return;
-    const { x, y, width, height } = wrap.frame;
-    const section: CanvasNode = {
-      id: createId('node'), type: 'sectionNode', position: { x, y }, style: { width, height }, width, height,
-      zIndex: nodeRegistry.sectionNode.defaultZIndex, parentNode: wrap.parentId,
-      data: nodeRegistry.sectionNode.create({ label: 'New section' }),
-    } as CanvasNode;
-    executeCommand(wrapSectionCommand(ctx, section, wrap.positions));
-    setNotice(wrap.skipped ? { kind: 'wrap-skipped', text: `${wrap.skipped} selected in other sections were left out.` } : null);
-  }, [ctx, executeCommand]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const highlighted = highlight && !previewing && selectedNodes.length === 1 ? selectedNodes[0].id : null;
   // Positions don't change who leads where: don't retrace on every drag frame.
   const linkNodes = useNodeContent(nodes);
@@ -583,63 +437,9 @@ function ProjectEditor() {
     return withPathHighlight(drawn, portals.lines, highlighted, path);
   }, [flowing, portals.lines, highlighted, path]);
 
-  const editorActions: EditorAction[] = useMemo(() => {
-    const flow = viewMode === 'flow';
-    const single = selectedNodes.length === 1 ? selectedNodes[0] : undefined;
-    const editable = flow && !boardLocked;
-    const add = (id: string, label: string, type: NodeTypeKey, keys: ShortcutKeys): EditorAction =>
-      ({ id, label, category: 'Edit', keys, run: () => addAtCenter(type), enabled: editable });
-    const panelAction = (id: PanelId, label: string, keys: ShortcutKeys): EditorAction =>
-      ({ id: `panel-${id}`, label: `Open the ${label} panel`, category: 'View', keys, run: () => setPanel(id) });
-    return [
-      { id: 'undo', label: 'Undo', category: 'Edit', keys: KEYS.undo, run: undo, enabled: canUndo },
-      { id: 'redo', label: 'Redo', category: 'Edit', keys: [KEYS.redo, KEYS.redoAlt], run: redo, enabled: canRedo },
-      { id: 'delete', label: 'Delete selected', category: 'Edit', keys: KEYS.delete, run: () => executeCommand(deleteElementsCommand(ctx, selectedNodes.map(n => n.id))), enabled: !boardLocked && selectedNodes.length > 0 },
-      { id: 'copy', label: 'Copy', category: 'Edit', keys: KEYS.copy, run: copySelected, enabled: selectedNodes.length > 0 },
-      { id: 'cut', label: 'Cut', category: 'Edit', keys: KEYS.cut, run: cutSelected, enabled: !boardLocked && selectedNodes.length > 0 },
-      { id: 'paste', label: 'Paste', category: 'Edit', keys: KEYS.paste, run: pasteClipboard, enabled: !boardLocked },
-      { id: 'duplicate', label: 'Duplicate selected', category: 'Edit', keys: KEYS.duplicate, run: () => duplicateNodes(selectedNodes.map(n => n.id)), enabled: editable && selectedNodes.length > 0 },
-      { id: 'select-all', label: 'Select all', category: 'Edit', keys: KEYS.selectAll, run: selectAll },
-      { id: 'deselect', label: 'Deselect', category: 'Edit', keys: KEYS.deselect, run: deselectAll },
-      { id: 'edit-node', label: 'Edit the selected node', category: 'Edit', keys: [KEYS.edit, KEYS.editAlt], run: () => single && requestNodeEdit(single.id, 'content'), enabled: flow && !!single && (single.type === 'elementNode' || single.type === 'commentNode') },
-      { id: 'rename-node', label: 'Rename the selected node', category: 'Edit', keys: KEYS.rename, run: () => single && requestNodeEdit(single.id, 'title'), enabled: flow && !!single },
-      add('add-scene', 'Add a scene', 'elementNode', KEYS.addScene),
-      add('add-branch', 'Add a branch', 'conditionNode', KEYS.addBranch),
-      { id: 'link-to', label: 'Link the selected node to a scene…', category: 'Edit', keys: KEYS.linkTo, run: () => single && setLinking({ source: single.id, mode: 'connect' }), enabled: editable && !!single && LINKS_OUT.has(single.type ?? '') },
-      add('add-values', 'Add set values', 'setNode', KEYS.addValues),
-      add('add-comment', 'Add a comment', 'commentNode', KEYS.addComment),
-      add('add-section', 'Add a section', 'sectionNode', KEYS.addSection),
-      add('add-annotation', 'Add an annotation', 'annotationNode', KEYS.addAnnotation),
-      { id: 'tidy-board', label: 'Tidy up the whole board', category: 'Edit', keys: KEYS.tidyBoard, run: tidyBoard, enabled: editable },
-      { id: 'toggle-lock', label: locked ? 'Unlock the board' : 'Lock the board', category: 'Edit', keys: KEYS.lock, run: () => setLocked(!locked), enabled: flow },
-      { id: 'save', label: 'Save', category: 'File', keys: KEYS.save, run: saveNow },
-      { id: 'validate', label: 'Show problems', category: 'File', run: () => window.dispatchEvent(new CustomEvent('nodetale:show-problems')) },
-      { id: 'export', label: 'Export the story', category: 'File', run: onToolbarExport },
-      { id: 'share', label: 'Share the story', category: 'File', run: onToolbarShare },
-      { id: 'play', label: 'Play the story', category: 'Story', run: () => { setPlayStartNodeId(null); setIsPlaying(true); }, enabled: canPlay },
-      { id: 'play-here', label: 'Play from the selected scene', category: 'Story', keys: KEYS.playFromHere, run: () => single && startPlayFromNode(single.id), enabled: flow && single?.type === 'elementNode' },
-      ...VIEW_MODES.map((v, i) => ({ id: `view-${v.id}`, label: `View: ${v.label}`, category: 'View' as const, keys: { key: String(i + 1), alt: true }, run: () => setViewMode(v.id) })),
-      { id: 'find', label: 'Find a scene', category: 'View', keys: KEYS.find, run: () => { setViewMode('flow'); setFindOpen(true); } },
-      { id: 'palette', label: 'Command palette', category: 'View', keys: KEYS.palette, run: () => setShowCommandPalette(true) },
-      { id: 'help', label: 'Help', category: 'View', keys: KEYS.help, run: () => setHelpOpen(true) },
-      { id: 'tool-select', label: 'Select tool', category: 'View', keys: KEYS.toolSelect, run: () => setIsPanMode(false), enabled: flow },
-      { id: 'tool-pan', label: 'Pan tool', category: 'View', keys: KEYS.toolPan, run: () => setIsPanMode(true), enabled: flow },
-      { id: 'fit-view', label: 'Fit the board', category: 'View', keys: KEYS.fitView, run: () => reactFlowInstance?.fitView({ duration: 300, padding: 0.15 }), enabled: flow },
-      { id: 'zoom-in', label: 'Zoom in', category: 'View', keys: KEYS.zoomIn, run: () => reactFlowInstance?.zoomIn({ duration: 200 }), enabled: flow },
-      { id: 'zoom-out', label: 'Zoom out', category: 'View', keys: KEYS.zoomOut, run: () => reactFlowInstance?.zoomOut({ duration: 200 }), enabled: flow },
-      { id: 'toggle-minimap', label: minimap ? 'Hide minimap' : 'Show minimap', category: 'View', keys: KEYS.minimap, run: () => setMinimap(!minimap), enabled: flow },
-      { id: 'toggle-snap', label: snap ? 'Turn off snap to grid' : 'Snap to grid', category: 'View', run: () => setSnap(!snap) },
-      // Moving between boards, for the keyboard (the right-click menu has it too).
-      ...(editable && selectedNodes.length ? project.boards.filter((b) => b.id !== project.activeBoardId).flatMap((b) => [
-        { id: `move-to-${b.id}`, label: `Move the selection to “${b.name}”`, category: 'Edit' as const, run: () => transfer(selectedNodes.map((n) => n.id), b.id, false) },
-        { id: `copy-to-${b.id}`, label: `Copy the selection to “${b.name}”`, category: 'Edit' as const, run: () => transfer(selectedNodes.map((n) => n.id), b.id, true) },
-      ]) : []),
-      panelAction('boards', 'Boards', KEYS.panelBoards),
-      panelAction('variables', 'Variables', KEYS.panelVariables),
-      panelAction('assets', 'Assets', KEYS.panelAssets),
-      panelAction('problems', 'Problems', KEYS.panelProblems),
-    ];
-  }, [undo, redo, canUndo, canRedo, selectedNodes, ctx, executeCommand, saveNow, copySelected, cutSelected, pasteClipboard, selectAll, deselectAll, canPlay, onToolbarExport, onToolbarShare, setViewMode, viewMode, boardLocked, locked, minimap, snap, setMinimap, setSnap, tidyBoard, addAtCenter, duplicateNodes, startPlayFromNode, reactFlowInstance, project.boards, project.activeBoardId, transfer]);
+  const editorActions = useEditorActions({
+    undo, redo, canUndo, canRedo, selectedNodes, ctx, executeCommand, saveNow, copySelected, cutSelected, pasteClipboard, selectAll, deselectAll, canPlay, onToolbarExport, onToolbarShare, setViewMode, viewMode, boardLocked, locked, minimap, snap, setMinimap, setSnap, tidyBoard, addAtCenter, duplicateNodes, startPlayFromNode, reactFlowInstance, transfer, project, setPanel, setLinking, setPlayStartNodeId, setIsPlaying, setLocked, setFindOpen, setShowCommandPalette, setHelpOpen, setIsPanMode,
+  });
 
   // While previewing, only the preview and looking around work.
   const shortcutActions = useMemo(() => (previewing
