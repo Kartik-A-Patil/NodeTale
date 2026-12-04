@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, X } from 'lucide-react';
+import { TextField } from '../ui/field';
 import { Dialog } from '../ui/NativeDialog';
-import { buttonPrimary, buttonSecondary, buttonGhostIcon, input, focusRing } from '../ui/styles';
+import { buttonPrimary, buttonSecondary, buttonGhostIcon, dropTile } from '../ui/styles';
 import { shrinkCoverImage } from '../../utils/coverImage';
 
 interface CreateProjectModalProps {
@@ -55,16 +56,14 @@ export function CreateProjectModal({ open, onClose, onCreate }: CreateProjectMod
         </>
       }
     >
-      <label htmlFor="new-story-name" className="mb-1.5 block text-xs font-medium text-nt-ink-2">Name</label>
-      <input
+      <TextField
         id="new-story-name"
+        label="Name"
         autoFocus
         value={name}
         onChange={(e) => { setName(e.target.value); setError(''); }}
-        placeholder="e.g. The Lighthouse Keeper"
         aria-invalid={!!error}
         aria-describedby={error ? 'new-story-error' : undefined}
-        className={input}
       />
       {error && <p id="new-story-error" className="mt-1.5 text-xs text-nt-danger">{error}</p>}
 
@@ -79,7 +78,7 @@ export function CreateProjectModal({ open, onClose, onCreate }: CreateProjectMod
           </div>
         ) : (
           <button type="button" onClick={() => fileRef.current?.click()}
-            className={`flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-nt-line-strong py-5 text-sm text-nt-ink-3 transition-colors duration-150 hover:border-nt-ink-3 hover:text-nt-ink-2 ${focusRing}`}>
+            className={`flex w-full items-center justify-center gap-2 py-5 text-sm ${dropTile}`}>
             <ImagePlus size={16} aria-hidden /> Choose an image
           </button>
         )}

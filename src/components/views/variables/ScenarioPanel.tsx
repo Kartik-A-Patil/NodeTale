@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Select } from '../../ui/select';
 import { Eye, EyeOff, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { SimulationPreset, Variable } from '../../../models/story';
 import { Values, formatValue, valuesEqual } from '../../../core/sim/simulate';
@@ -49,14 +50,10 @@ export function ScenarioPanel({
       </div>
       <p className="mt-1 text-nt-ink-3">Try the story with different values. Every tab re-simulates as you change them.</p>
 
-      <label className="mt-3 block">
-        <span className="mb-1 block text-nt-ink-2">Scenario</span>
-        <div className="flex gap-1">
-          <select value={activePresetId ?? ''} onChange={(e) => onSelectPreset(e.target.value || null)}
-            className={`h-8 min-w-0 flex-1 rounded-md border border-nt-line-strong bg-nt-bg px-2 text-xs text-nt-ink-2 ${focusRing}`}>
-            <option value="">Declared values{changedCount && !activePresetId ? ' (edited)' : ''}</option>
-            {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+      <div className="mt-4 block">
+        <div className="flex items-center gap-1">
+          <Select floating size="sm" label="Scenario" className="min-w-0 flex-1" value={activePresetId ?? ''} onChange={(id) => onSelectPreset(id || null)}
+            options={[{ value: '', label: `Declared values${changedCount && !activePresetId ? ' (edited)' : ''}` }, ...presets.map((p) => ({ value: p.id, label: p.name }))]} />
           <button type="button" className={iconButton} title="Save these values as a scenario" aria-label="Save these values as a scenario" onClick={() => setNaming('')}>
             <Save size={14} />
           </button>
@@ -66,7 +63,7 @@ export function ScenarioPanel({
             </button>
           )}
         </div>
-      </label>
+      </div>
       {naming !== null && (
         <form className="mt-2 flex gap-1" onSubmit={(e) => { e.preventDefault(); if (naming.trim()) { onSavePreset(naming.trim()); setNaming(null); } }}>
           <input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="e.g. Low health run" aria-label="Scenario name"

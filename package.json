@@ -21,7 +21,7 @@
     "test": "vitest run",
     "test:e2e": "node tests/e2e/run.mjs",
     "typecheck": "tsc --noEmit -p .",
-    "check": "npm run typecheck && npm run lint && npm test && npm run test:e2e",
+    "check": "npm run build:core && npm run typecheck && npm run lint && npm test && npm run test:e2e",
     "lint": "eslint ."
   },
   "devDependencies": {

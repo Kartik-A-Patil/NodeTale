@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Select } from '../ui/select';
 import { Project } from '../../models/story';
 import { DEFAULT_BRANCHES, branchLabel } from '../../core/branch';
 import { Dialog } from '../ui/NativeDialog';
@@ -46,11 +47,8 @@ export function LinkSceneDialog({ request, project, onPick, onClose }: Props) {
     <Dialog open onClose={onClose} title="Link to a scene" description="Scenes on other boards become portals."
       actions={<button type="button" onClick={onClose} className="rounded-lg px-3 py-1.5 text-sm text-nt-ink-2 hover:bg-nt-raised hover:text-nt-ink">Cancel</button>}>
       {branches && (
-        <label className="mb-3 block text-xs text-nt-ink-3">From branch
-          <select value={handle ?? ''} onChange={(e) => setHandle(e.target.value)} className="mt-1 h-9 w-full rounded-md border border-nt-line-strong bg-nt-bg px-2 text-sm text-nt-ink">
-            {branches.map((b) => <option key={b.id} value={b.id}>{branchLabel(b)}</option>)}
-          </select>
-        </label>
+        <Select floating label="From branch" className="mb-4" value={handle ?? ''} onChange={setHandle}
+          options={branches.map((b) => ({ value: b.id, label: branchLabel(b) }))} />
       )}
       <input autoFocus value={query} placeholder="Search all boards" aria-label="Search scenes on all boards" data-link-search
         onChange={(e) => { setQuery(e.target.value); setActive(0); }}

@@ -817,6 +817,7 @@ function ProjectEditor() {
       {showAssetSelectorModal && selectedNodeForAsset && (
           <AssetSelectorModal
               project={project}
+              onUpload={(added) => setProject((p) => ({ ...p, assets: [...p.assets, ...added] }))}
               currentAssets={nodes.find(n => n.id === selectedNodeForAsset)?.data.assets || []}
               onSelect={(asset) => {
                   const node = nodes.find(n => n.id === selectedNodeForAsset);

@@ -1,4 +1,5 @@
 import { forwardRef, useRef } from 'react';
+import { Select } from '../ui/select';
 import { Search, LayoutGrid, List, Upload, Plus, ChevronDown, X } from 'lucide-react';
 import nodetaleLogo from '../../assets/logo.png';
 import { buttonPrimary, buttonSecondary, focusRing, input } from '../ui/styles';
@@ -60,15 +61,8 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
               )}
             </div>
 
-            <label className="hidden items-center gap-2 text-xs text-nt-ink-3 md:flex">
-              <span>Sort</span>
-              <select value={sort} onChange={(e) => onSort(e.target.value as SortKey)}
-                className={`h-9 rounded-md border border-nt-line-strong bg-nt-bg px-2.5 text-sm text-nt-ink-2 hover:border-nt-ink-3 ${focusRing}`}>
-                <option value="opened">Recently opened</option>
-                <option value="modified">Last edited</option>
-                <option value="name">Name</option>
-              </select>
-            </label>
+            <Select floating label="Sort" bg="bg-nt-bg" className="hidden !w-44 md:block" value={sort} onChange={(v) => onSort(v as SortKey)}
+              options={[{ value: 'opened', label: 'Recently opened' }, { value: 'modified', label: 'Last edited' }, { value: 'name', label: 'Name' }]} />
 
             <div role="radiogroup" aria-label="Layout" className="hidden rounded-md border border-nt-line bg-nt-bg p-0.5 sm:flex">
               {([['grid', LayoutGrid, 'Grid'], ['list', List, 'List']] as const).map(([key, Icon, label]) => (

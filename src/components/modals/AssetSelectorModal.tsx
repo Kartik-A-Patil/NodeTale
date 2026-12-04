@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Film, Image as ImageIcon, Music, Search, X } from 'lucide-react';
+import { Check, Film, Image as ImageIcon, Music, Search, Upload, X } from 'lucide-react';
+import { uploadAssets } from '../../services/uploadAssets';
 import { Asset, Project } from '../../models/story';
 import { AssetPreview } from '../AssetPreview';
 import { isVisualAsset } from '../../utils/nodeAssets';
 import { toolButton } from '../editor/editorStyles';
+import { buttonSecondary, segmented, segment } from '../ui/styles';
 
 interface AssetSelectorModalProps {
   project: Project;
   currentAssets: string[];
   onSelect: (asset: Asset) => void;
   onClose: () => void;
+  /** New files, uploaded here; the caller adds them to the story. */
+  onUpload: (assets: Asset[]) => void;
 }
 
 type Filter = 'all' | Asset['type'];
@@ -22,10 +26,18 @@ const FILTERS: { id: Filter; label: string }[] = [
 const TYPE_ICON = { image: ImageIcon, video: Film, audio: Music } as const;
 
 // Pick an asset to attach to a scene: searchable, filterable, with thumbnails.
-export const AssetSelectorModal = ({ project, currentAssets, onSelect, onClose }: AssetSelectorModalProps) => {
+export const AssetSelectorModal = ({ project, currentAssets, onSelect, onClose, onUpload }: AssetSelectorModalProps) => {
   const ref = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
+  const [uploading, setUploading] = useState(false);
+  const upload = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setUploading(true);
+    const added = await uploadAssets(Array.from(files));
+    setUploading(false);
+    if (added.length) { onUpload(added); setFilter('all'); setQuery(''); }
+  };
 
   useEffect(() => {
     const dialog = ref.current;
@@ -72,7 +84,7 @@ export const AssetSelectorModal = ({ project, currentAssets, onSelect, onClose }
             className="h-full min-w-0 flex-1 bg-transparent text-sm text-nt-ink outline-none placeholder:text-nt-ink-3"
           />
         </label>
-        <div role="radiogroup" aria-label="Asset type" className="flex rounded-lg border border-nt-line bg-nt-bg p-0.5">
+        <div role="radiogroup" aria-label="Asset type" className={segmented}>
           {FILTERS.map(({ id, label }) => (
             <button
               key={id}
@@ -80,18 +92,24 @@ export const AssetSelectorModal = ({ project, currentAssets, onSelect, onClose }
               role="radio"
               aria-checked={filter === id}
               onClick={() => setFilter(id)}
-              className="rounded-md px-2.5 py-1 text-xs text-nt-ink-3 transition-colors hover:text-nt-ink aria-checked:bg-nt-raised aria-checked:text-nt-ink"
+              className={segment}
             >
               {label}
             </button>
           ))}
         </div>
+        <label className={`${buttonSecondary} h-8 cursor-pointer px-2.5 text-xs has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-nt-focus`}>
+          <Upload size={14} /> {uploading ? 'Uploading…' : 'Upload'}
+          <input type="file" multiple accept="image/*,audio/*,video/*" className="sr-only" disabled={uploading}
+            onChange={(e) => { void upload(e.target.files); e.target.value = ''; }} />
+        </label>
       </div>
 
-      <div className="max-h-[min(60vh,32rem)] overflow-y-auto p-4">
+      {/* One height for every filter, so switching doesn't resize the dialog. */}
+      <div className="h-[min(60vh,32rem)] overflow-y-auto p-4">
         {assets.length === 0 ? (
-          <p className="py-12 text-center text-sm text-nt-ink-3">
-            {project.assets.length === 0 ? 'No assets yet. Upload files from the Assets panel.' : 'No assets match your search.'}
+          <p className="flex h-full items-center justify-center text-center text-sm text-nt-ink-3">
+            {project.assets.length === 0 ? 'No assets yet. Upload some to get started.' : filter !== 'all' && !q ? 'None of this type yet.' : 'No assets match your search.'}
           </p>
         ) : (
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">

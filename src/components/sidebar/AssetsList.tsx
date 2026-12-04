@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { getStorageAdapter } from '../../services/storage';
-import { Project, Asset, Folder } from '../../models/story';
+import { uploadAssets } from '../../services/uploadAssets';
+import { Project, Folder } from '../../models/story';
 import { 
   Folder as FolderIcon,
   FolderOpen,
@@ -79,33 +80,8 @@ export const AssetsList: React.FC<AssetsListProps> = ({ project, setProject }) =
       const files = e.target.files;
       if (!files || files.length === 0) return;
 
-      const newAssets: Asset[] = [];
       const adapter = getStorageAdapter();
-
-      for (let i = 0; i < files.length; i++) {
-          const file = files[i];
-          
-          try {
-              // Save to storage adapter (returns ID)
-              const assetId = await adapter.saveAsset(file);
-
-              let type: 'image' | 'audio' | 'video' = 'image';
-              if (file.type.startsWith('audio/')) type = 'audio';
-              if (file.type.startsWith('video/')) type = 'video';
-
-              const newAsset: Asset = {
-                  id: assetId,
-                  name: file.name,
-                  type,
-                  url: '', // URL is now loaded on demand or ephemeral. We keep it empty in the model.
-                  parentId: null // Upload to root by default
-              };
-              
-              newAssets.push(newAsset);
-          } catch (error) {
-              console.error(`Failed to process file ${file.name}`, error);
-          }
-      }
+      const newAssets = await uploadAssets(Array.from(files));
 
       if (newAssets.length > 0) {
           setProject(prev => ({

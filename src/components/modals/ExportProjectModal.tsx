@@ -3,7 +3,7 @@ import { FileArchive, FileJson, Images } from 'lucide-react';
 import { Project } from '../../models/story';
 import { exportProject, exportProjectAsZip } from '../../utils/projectUtils';
 import { Dialog } from '../ui/NativeDialog';
-import { buttonPrimary, buttonSecondary, focusRing } from '../ui/styles';
+import { buttonPrimary, buttonSecondary, focusRing, option, optionOn } from '../ui/styles';
 
 interface ExportProjectModalProps {
   /** The project to export (taken from the live canvas when opened); null when closed. */
@@ -60,9 +60,7 @@ export const ExportProjectModal = memo(function ExportProjectModal({ project, on
         <div className="space-y-2">
           {FORMATS.map((f) => (
             <label key={f.id}
-              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors duration-150 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-nt-focus ${
-                format === f.id ? 'border-nt-accent bg-nt-accent/10' : 'border-nt-line hover:border-nt-line-strong'
-              }`}>
+              className={`flex cursor-pointer items-start gap-3 p-3 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-nt-focus ${option} ${format === f.id ? optionOn : ''}`}>
               <input type="radio" name="export-format" value={f.id} checked={format === f.id} onChange={() => setFormat(f.id)} className={`sr-only ${focusRing}`} />
               <f.icon size={18} aria-hidden className={`mt-0.5 shrink-0 ${format === f.id ? 'text-nt-accent' : 'text-nt-ink-3'}`} />
               <span>
