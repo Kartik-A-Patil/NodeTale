@@ -1,4 +1,4 @@
-import React, { useId, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Plus, Search, Undo2, X } from 'lucide-react';
 import { Project, StoryEdge, StoryNode, Variable, VariableType } from '../../models/story';
 import { CanvasNode, toStoryEdge, toStoryNode, CanvasEdge } from '../../adapters/reactFlow';
@@ -10,7 +10,9 @@ import { createId } from '../../utils/id';
 import { variableTypeInfo } from '../variableTypes';
 import { ArrayObjectEditorModal } from '../modals/ArrayObjectEditorModal';
 import { Dialog } from '../ui/NativeDialog';
-import { buttonDanger, buttonPrimary, buttonSecondary, input } from '../ui/styles';
+import { buttonDanger, buttonPrimary, buttonSecondary } from '../ui/styles';
+import { TextField } from '../ui/field';
+import { NameInput } from './variables/inputs';
 import { VariableRow } from './variables/VariableRow';
 import { TypeMenu } from './variables/TypeMenu';
 import { placeCount } from './variables/UsageButton';
@@ -59,7 +61,8 @@ export const VariablesList: React.FC<VariablesListProps> = ({ project, setProjec
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [grouping, setGrouping] = useState<{ id: string; draft: string } | null>(null);
   const [renamed, setRenamed] = useState<Renamed | null>(null);
-  const groupListId = useId();
+  const [dragging, setDragging] = useState(false);
+  const [over, setOver] = useState<string | null>(null);
   /** The variable just added, to be named. */
   const added = useRef<string | null>(null);
 
@@ -77,9 +80,9 @@ export const VariablesList: React.FC<VariablesListProps> = ({ project, setProjec
   };
   const patch = (id: string, next: Partial<Variable>) => change((all) => all.map((v) => (v.id === id ? { ...v, ...next } : v)));
 
-  const add = (type: VariableType): string | null => {
+  const add = (type: VariableType, group?: string): string | null => {
     if (readOnly) return null;
-    const variable: Variable = { id: createId('var'), name: freshName(project.variables.map((v) => v.name)), type, value: defaultValue(type) };
+    const variable: Variable = { id: createId('var'), name: freshName(project.variables.map((v) => v.name)), type, value: defaultValue(type), ...(group ? { group } : {}) };
     change((all) => [...all, variable]);
     setQuery('');
     return variable.id;
@@ -134,12 +137,27 @@ export const VariablesList: React.FC<VariablesListProps> = ({ project, setProjec
     setGrouping(null);
   };
 
+  // Naming a group like another joins the two.
+  const renameGroup = (from: string, to: string) => {
+    change((all) => all.map((v) => (v.group === from ? { ...v, group: to.trim() || undefined } : v)));
+    return null;
+  };
+  const drop = (group: string) => (e: React.DragEvent) => {
+    const id = e.dataTransfer.getData('text/x-nodetale-variable');
+    setOver(null);
+    setDragging(false);
+    if (!id) return;
+    e.preventDefault();
+    patch(id, { group: group || undefined });
+  };
+
   const search = query.trim().toLowerCase();
   const shown = project.variables.filter((v) => !search || `${v.name}\n${v.group ?? ''}`.toLowerCase().includes(search));
   const groups = [...new Set(project.variables.flatMap((v) => v.group || []))].sort((a, b) => a.localeCompare(b));
   const sections = ['', ...groups]
     .map((group) => ({ group, variables: shown.filter((v) => (v.group || '') === group) }))
-    .filter((s) => s.variables.length);
+    // While one is dragged there is always somewhere to take it out of its group.
+    .filter((s) => s.variables.length || (dragging && !s.group));
 
   const focusName = (id: string | null) => {
     const el = id ? document.querySelector<HTMLInputElement>(`[data-variable-id="${id}"] [data-name-input]`) : null;
@@ -147,9 +165,11 @@ export const VariablesList: React.FC<VariablesListProps> = ({ project, setProjec
     el?.select();
   };
   // A function, not a component: it must not remount when the list re-renders.
-  const addMenu = (label: string) => (
-    <TypeMenu onPick={(type) => { added.current = add(type); }} focusAfterPick={() => focusName(added.current)}>
-      <button type="button" data-action="add-variable" className={textButton}><Plus size={14} /> {label}</button>
+  const addMenu = (label: string, group?: string) => (
+    <TypeMenu onPick={(type) => { added.current = add(type, group); }} focusAfterPick={() => focusName(added.current)}>
+      {group
+        ? <button type="button" data-action="add-to-group" className={iconButton} aria-label={label} title={label}><Plus size={14} /></button>
+        : <button type="button" data-action="add-variable" className={textButton}><Plus size={14} /> {label}</button>}
     </TypeMenu>
   );
 
@@ -189,8 +209,15 @@ export const VariablesList: React.FC<VariablesListProps> = ({ project, setProjec
       {project.variables.length > 0 && shown.length === 0 && <p role="status" data-no-match className="px-4 py-4 text-xs text-nt-ink-3">No variable matches “{query.trim()}”.</p>}
 
       {sections.map(({ group, variables }) => (
-        <section key={group} data-group={group} aria-label={group || 'Variables'}>
-          {group && <h3 className="truncate border-t border-nt-line px-4 pb-1 pt-2 text-xs font-semibold text-nt-ink-3" title={group}>{group}</h3>}
+        <section key={group} data-group={group} aria-label={group || 'Variables'}
+          onDragOver={(e) => { if (dragging) { e.preventDefault(); setOver(group); } }} onDrop={drop(group)}
+          className={dragging && over === group ? 'bg-nt-accent/10' : ''}>
+          {group ? (
+            <div className="flex items-center gap-1 border-t border-nt-line pl-3 pr-1 pt-2">
+              <NameInput value={group} readOnly={readOnly} onCommit={(to) => renameGroup(group, to)} data-group-name aria-label="Group name" className="flex-1 [&_input]:!font-sans [&_input]:!text-xs [&_input]:!font-semibold [&_input]:!text-nt-ink-2" />
+              {!readOnly && addMenu(`Add to ${group}`, group)}
+            </div>
+          ) : dragging && groups.length > 0 && <p className="px-4 py-1.5 text-xs text-nt-ink-3">No group</p>}
           <ul>
             {variables.map((v) => (
               <VariableRow key={v.id} variable={v} uses={usesOf(v)} readOnly={readOnly}
@@ -200,7 +227,10 @@ export const VariablesList: React.FC<VariablesListProps> = ({ project, setProjec
                 onChange={(next) => patch(v.id, next)}
                 onType={(type) => askType(v, type)}
                 onDelete={() => askDelete(v)}
-                onGroup={() => setGrouping({ id: v.id, draft: v.group ?? '' })}
+                groups={groups}
+                onGroup={(g) => patch(v.id, { group: g })}
+                onNewGroup={() => setGrouping({ id: v.id, draft: '' })}
+                onDrag={setDragging}
                 onOpenWindow={() => setWindowId(v.id)} />
             ))}
           </ul>
@@ -251,18 +281,16 @@ export const VariablesList: React.FC<VariablesListProps> = ({ project, setProjec
           status="group"
           onClose={() => setGrouping(null)}
           onSubmit={saveGroup}
-          title="Group"
-          description="Variables with the same group are listed together. Leave empty for none."
+          title="New group"
           actions={
             <>
               <button type="button" className={buttonSecondary} onClick={() => setGrouping(null)}>Cancel</button>
-              <button type="submit" className={buttonPrimary}>Save</button>
+              <button type="submit" className={buttonPrimary}>Create</button>
             </>
           }
         >
-          <input autoFocus data-group-input className={input} list={groupListId} aria-label="Group name" value={grouping.draft}
+          <TextField autoFocus data-group-input label="Group name" value={grouping.draft}
             onChange={(e) => setGrouping({ ...grouping, draft: e.target.value })} />
-          <datalist id={groupListId}>{groups.map((g) => <option key={g} value={g} />)}</datalist>
         </Dialog>
       )}
     </div>

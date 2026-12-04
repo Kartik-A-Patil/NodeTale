@@ -32,16 +32,15 @@ export async function run({ base, shots, check }) {
     async function invite(guest, name, { later = false, access = 'edit' } = {}) {
       if (await host.ev(has(PANEL))) await host.click(action('invite', PANEL));
       else await host.click(action('share'));
-      await host.until(has('dialog[open] [data-mode="live"]'));
-      await host.click(`document.querySelector('dialog[open] [data-mode="live"]')`);
-      await sleep(200);
+      const gets = `dialog[open] button[aria-label="What they get"]`;
+      await host.until(has(gets));
+      await host.click(`document.querySelector('${gets}')`);
+      await sleep(300);
+      await host.click(`[...document.querySelectorAll('[role="menuitem"]')].at(${access === 'view' ? -1 : -2})`);
+      await sleep(300);
       if (await host.ev(`!!document.querySelector('dialog[open] input[aria-label="Your name"]')`)) {
         await host.ev(`document.querySelector('dialog[open] input[aria-label="Your name"]').select()`);
         await host.type('Kartik');
-      }
-      if (access === 'view') {
-        await host.ev(`(() => { const s = document.querySelector('dialog[open] select[aria-label="What they can do"]'); const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; set.call(s, 'view'); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-        await sleep(300);
       }
       const link = await host.until(`(() => { const v = document.querySelector('dialog[open] input[aria-label="Share link"]')?.value; return v && v.startsWith('http') && v; })()`);
       if (later) await host.click(action('close', 'dialog[open]'));

@@ -20,4 +20,4 @@ export const dropTile = `rounded-md border border-dashed border-nt-line-strong t
 export const segmented = 'flex rounded-lg border border-nt-line bg-nt-bg p-0.5';
 export const segment = 'rounded-md px-2.5 py-1 text-xs text-nt-ink-3 transition-colors hover:text-nt-ink aria-checked:bg-nt-raised aria-checked:text-nt-ink aria-pressed:bg-nt-raised aria-pressed:text-nt-ink';
 /** A label sitting on a field's top border (set its background to what the field sits on). */
-export const borderLabel = 'pointer-events-none absolute left-2 top-0 -translate-y-1/2 px-1 text-[11px] leading-none text-nt-ink-3';
+export const borderLabel = 'pointer-events-none absolute left-2 top-0 -translate-y-1/2 px-1 font-sans text-[11px] leading-none text-nt-ink-3';
