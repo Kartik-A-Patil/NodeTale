@@ -24,14 +24,21 @@ function readKey(target: unknown, key: string | number): unknown {
   throw new Error(`Cannot read "${key}" of ${target === undefined ? 'nothing' : JSON.stringify(target)}`);
 }
 
-// Authors aren't programmers: "5" == 5 should hold, and two lists with the
-// same items are the same list.
-/** `+` as JavaScript does it for script values: text joins, numbers add. */
+/** A value as players read it: lists and objects as what they hold. */
+export const textValue = (v: unknown): string => {
+  if (isArrayValue(v)) return v.elements.map(textValue).join(', ');
+  if (isObjectValue(v)) return Object.entries(v.keys).map(([k, e]) => `${k}: ${textValue(e.value)}`).join(', ');
+  return v && typeof v === 'object' ? JSON.stringify(v) : String(v);
+};
+
+/** `+`: numbers add, anything with text (or a list or object) joins as text. */
 export function add(a: unknown, b: unknown): unknown {
   const joins = (v: unknown) => typeof v === 'string' || (typeof v === 'object' && v !== null);
-  return joins(a) || joins(b) ? String(a) + String(b) : Number(a) + Number(b);
+  return joins(a) || joins(b) ? textValue(a) + textValue(b) : Number(a) + Number(b);
 }
 
+// Authors aren't programmers: "5" == 5 should hold, and two lists with the
+// same items are the same list.
 export function looseEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a === 'number' && typeof b === 'string') return b.trim() !== '' && Number(b) === a;

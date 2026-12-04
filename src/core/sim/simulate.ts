@@ -379,8 +379,8 @@ export interface ValueSummary {
 export function formatValue(v: unknown, max = 24): string {
   const clip = (t: string) => (t.length > max ? `${t.slice(0, max - 1)}…` : t);
   if (typeof v === 'string') return `“${clip(v)}”`;
-  if (isArrayValue(v)) return clip(`[${v.elements.map((e) => (typeof e === 'string' ? `“${e}”` : String(e))).join(', ')}]`);
-  if (isObjectValue(v)) return clip(`{${Object.entries(v.keys).map(([k, e]) => `${k}: ${typeof e.value === 'string' ? `“${e.value}”` : String(e.value)}`).join(', ')}}`);
+  if (isArrayValue(v)) return clip(`[${v.elements.map((e) => formatValue(e, Infinity)).join(', ')}]`);
+  if (isObjectValue(v)) return clip(`{${Object.entries(v.keys).map(([k, e]) => `${k}: ${formatValue(e.value, Infinity)}`).join(', ')}}`);
   if (v && typeof v === 'object') return clip(JSON.stringify(v));
   return String(v);
 }

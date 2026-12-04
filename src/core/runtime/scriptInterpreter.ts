@@ -1,5 +1,5 @@
 import { parseScript, parseExpression, ExpressionSyntaxError } from '../expression/parser';
-import { add, evaluate, EvalContext, looseEqual } from '../expression/evaluator';
+import { add, evaluate, EvalContext, looseEqual, textValue } from '../expression/evaluator';
 import { Stmt } from '../expression/ast';
 import { ArrayValue, ObjectValue, VariableType, isArrayValue, isObjectValue } from '../../models/story';
 import { VARIABLE_PATTERN, decodeEntities } from '../../utils/html';
@@ -209,7 +209,8 @@ export function runScript(code: string, readScope: Record<string, unknown>, rng?
       const rhs = evaluate(stmt.value, ctx);
       const current = live[stmt.name];
       if (stmt.op === '=') live[stmt.name] = rhs;
-      else if (stmt.op === '+=') live[stmt.name] = add(current, rhs);
+      // On a list, += adds to it.
+      else if (stmt.op === '+=') live[stmt.name] = isArrayValue(current) ? withElements(current, [...current.elements, ...(isArrayValue(rhs) ? rhs.elements : [rhs])]) : add(current, rhs);
       else if (stmt.op === '-=') live[stmt.name] = (current as number) - (rhs as number);
       else if (stmt.op === '*=') live[stmt.name] = (current as number) * (rhs as number);
       else if (stmt.op === '/=') live[stmt.name] = (current as number) / (rhs as number);
@@ -248,12 +249,6 @@ export function evaluateCondition(
     return false;
   }
 }
-
-const textValue = (v: unknown): string => {
-  if (isArrayValue(v)) return v.elements.join(', ');
-  if (isObjectValue(v)) return Object.entries(v.keys).map(([k, e]) => `${k}: ${e.value}`).join(', ');
-  return v && typeof v === 'object' ? JSON.stringify(v) : String(v);
-};
 
 /** Fills `{{expression}}` in story text: {{gold}}, {{gold * 2}}, {{stats.hp}},
  *  {{items[0]}}, {{hp > 0 ? 'alive' : 'dead'}}. A broken one stays as typed. */
