@@ -202,7 +202,7 @@ export class LiveSession {
     link.ch.addEventListener('message', (e) => {
       if (typeof e.data !== 'string') return this.onBytes(link, e.data as ArrayBuffer);
       let m: Message;
-      try { m = JSON.parse(e.data); } catch { return; }
+      try { m = JSON.parse(e.data) as Message; } catch { return; }
       // Messages of the initial copy share this channel; they aren't ours.
       if (!m || typeof m !== 'object' || !('t' in m)) return;
       this.onMessage(link, m);
@@ -252,7 +252,7 @@ export class LiveSession {
         return;
       case 'asset':
         link.incoming = { id: m.id, size: m.size, type: m.type, parts: [], got: 0, from: m.from };
-        if (m.size === 0) this.finishFile(link);
+        if (m.size === 0) void this.finishFile(link);
         return;
     }
   }
@@ -262,7 +262,7 @@ export class LiveSession {
     if (!f) return;
     f.parts.push(part);
     f.got += part.byteLength;
-    if (f.got >= f.size) this.finishFile(link);
+    if (f.got >= f.size) void this.finishFile(link);
     else this.changed(); // progress for the panel
   }
 
@@ -325,7 +325,7 @@ export const liveSession = {
     notifyCurrent();
     return session;
   },
-  subscribe(fn: () => void) { currentListeners.add(fn); return () => { currentListeners.delete(fn); }; },
+  subscribe: (fn: () => void) => { currentListeners.add(fn); return () => { currentListeners.delete(fn); }; },
   /**
    * For the editor's effect: returns its cleanup, which ends this project's
    * session when the editor really goes away. Deferred a tick so React's

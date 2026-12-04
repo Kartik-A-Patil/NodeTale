@@ -45,7 +45,7 @@ const update = (id: string, patch: Partial<PendingInvite>) => {
 export class NoMatchingInvite extends Error {}
 
 export const invites = {
-  subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
+  subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
   /** All invites (stable array between changes, for useSyncExternalStore). */
   all: () => snapshot,
 

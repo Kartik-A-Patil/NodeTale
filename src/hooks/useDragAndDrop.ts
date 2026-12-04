@@ -1,18 +1,19 @@
 import React, { useCallback, useRef } from 'react';
-import { ReactFlowInstance, Node } from 'reactflow';
+import { ReactFlowInstance } from 'reactflow';
 import { CanvasNode } from '../adapters/reactFlow';
 import { CommandContext, Command } from '../editor/commands/types';
 import { addElementsCommand } from '../editor/commands/addElementsCommand';
 import { withDefaultZIndex } from '../core/nodes/nodeRegistry';
 import { moveNodesCommand, NodeMove, NodeTransform } from '../editor/commands/moveNodeCommand';
+import type { EdgeData, NodeData } from '../models/story';
 
 export function useDragAndDrop(
-    nodes: Node[],
+    nodes: CanvasNode[],
     ctx: CommandContext,
-    reactFlowInstance: ReactFlowInstance | null,
+    reactFlowInstance: ReactFlowInstance<NodeData, EdgeData> | null,
     reactFlowWrapper: React.RefObject<HTMLDivElement | null>,
     executeCommand: (command: Command) => void,
-    dragStartRef: React.MutableRefObject<(({ id: string } & NodeTransform)[]) | null>
+    dragStartRef: React.RefObject<(({ id: string } & NodeTransform)[]) | null>
 ) {
   // Read at drag stop through a ref: depending on `nodes` gave onNodeDragStop a
   // new identity on every drag frame.
@@ -24,7 +25,7 @@ export function useDragAndDrop(
     event.dataTransfer.dropEffect = 'move';
   }, []);
 
-  const onNodeDragStop = useCallback((_event: React.MouseEvent, node: Node, draggedNodes: Node[]) => {
+  const onNodeDragStop = useCallback((_event: React.MouseEvent, node: CanvasNode, draggedNodes: CanvasNode[]) => {
       // Check intersection with section nodes to handle grouping
       if (!reactFlowInstance) return;
 
@@ -82,7 +83,7 @@ export function useDragAndDrop(
       } else {
           // Plain move, no reparenting — commit the drag's final position as-is
           // (already applied live by onNodesChange during the drag).
-          primaryTo = { position: node.position, parentNode: node.parentNode, extent: (node as any).extent };
+          primaryTo = { position: node.position, parentNode: node.parentNode, extent: node.extent };
       }
 
       // Section-reparenting only ever applies to the node under the cursor; every
@@ -92,7 +93,7 @@ export function useDragAndDrop(
         .map((n): NodeMove | null => {
           const start = dragStart.find(d => d.id === n.id);
           if (!start) return null;
-          const to = n.id === node.id ? primaryTo : { position: n.position, parentNode: n.parentNode, extent: (n as any).extent };
+          const to = n.id === node.id ? primaryTo : { position: n.position, parentNode: n.parentNode, extent: n.extent };
           return { id: n.id, from: { position: start.position, parentNode: start.parentNode, extent: start.extent }, to };
         })
         .filter((m): m is NodeMove => m !== null);
@@ -117,17 +118,17 @@ export function useDragAndDrop(
         y: event.clientY,
       });
 
-      const payload = payloadStr ? JSON.parse(payloadStr) : {};
+      const payload = (payloadStr ? JSON.parse(payloadStr) : {}) as Partial<NodeData>;
 
       const newNode: CanvasNode = {
         id: `node-${Date.now()}`,
         type,
         position,
         data: {
-            label: payload.label || 'New Node',
+            label: payload.label ?? 'New Node',
             ...payload
         },
-      } as CanvasNode;
+      };
 
       executeCommand(addElementsCommand(ctx, [withDefaultZIndex(newNode)]));
     },

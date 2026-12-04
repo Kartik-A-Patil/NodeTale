@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import type { Edge } from 'reactflow';
 import { Project, StoryEdge, StoryNode } from '../models/story';
-import { CanvasNode, toCanvasEdge, toCanvasNode, toStoryEdge, toStoryNode } from '../adapters/reactFlow';
+import { CanvasEdge, CanvasNode, toCanvasEdge, toCanvasNode, toStoryEdge, toStoryNode } from '../adapters/reactFlow';
 import { withDefaultZIndex } from '../core/nodes/nodeRegistry';
 import { liveSession, LiveSession, Op } from '../services/liveSession';
 import { compactProject } from '../services/storageService';
@@ -19,7 +18,7 @@ const FLUSH_MS = 40; // ~25 updates a second while dragging or typing
  *  computers, and two browsers would keep correcting each other forever). */
 const sharedNode = (n: CanvasNode): StoryNode => {
   const { width: _w, height: _h, ...rest } = toStoryNode(n);
-  return rest as StoryNode;
+  return rest;
 };
 const nodeJson = new WeakMap<object, string>();
 const jsonOfNode = (n: CanvasNode) => {
@@ -28,7 +27,7 @@ const jsonOfNode = (n: CanvasNode) => {
   return j;
 };
 const edgeJson = new WeakMap<object, string>();
-const jsonOfEdge = (e: Edge) => {
+const jsonOfEdge = (e: CanvasEdge) => {
   let j = edgeJson.get(e);
   if (j === undefined) edgeJson.set(e, (j = JSON.stringify(toStoryEdge(e))));
   return j;
@@ -51,7 +50,7 @@ const nodeKey = (board: string, id: string) => `node:${board}:${id}`;
 const edgeKey = (board: string, id: string) => `edge:${board}:${id}`;
 
 /** Record this board as what everyone has (on joining, or switching boards). */
-export function rememberBoard(nodes: CanvasNode[], edges: Edge[], board: string, known: Map<string, string>) {
+export function rememberBoard(nodes: CanvasNode[], edges: CanvasEdge[], board: string, known: Map<string, string>) {
   for (const n of nodes) { known.set(nodeKey(board, n.id), jsonOfNode(n)); matched.add(n); }
   for (const e of edges) { known.set(edgeKey(board, e.id), jsonOfEdge(e)); matched.add(e); }
   lastCount.set(known, `${board}:${nodes.length}:${edges.length}`);
@@ -65,10 +64,10 @@ export function rememberBoard(nodes: CanvasNode[], edges: Edge[], board: string,
  * dragged node, the edited one) are compared, and the full scan for deleted
  * entities runs only when the count changes or an unknown entity appears.
  */
-const matched = new WeakSet<object>();
+const matched = new WeakSet();
 const lastCount = new WeakMap<Map<string, string>, string>();
 
-export function changedKeys(nodes: CanvasNode[], edges: Edge[], board: string, known: Map<string, string>): string[] {
+export function changedKeys(nodes: CanvasNode[], edges: CanvasEdge[], board: string, known: Map<string, string>): string[] {
   const out: string[] = [];
   const count = `${board}:${nodes.length}:${edges.length}`;
   let scan = lastCount.get(known) !== count;
@@ -104,9 +103,9 @@ interface Args {
   session: LiveSession | null;
   ready: boolean;
   nodes: CanvasNode[];
-  edges: Edge[];
+  edges: CanvasEdge[];
   setNodes: (fn: (nodes: CanvasNode[]) => CanvasNode[]) => void;
-  setEdges: (fn: (edges: Edge[]) => Edge[]) => void;
+  setEdges: (fn: (edges: CanvasEdge[]) => CanvasEdge[]) => void;
   project: Project;
   setProject: (fn: (p: Project) => Project) => void;
   getLiveProject: () => Project;
@@ -156,7 +155,7 @@ export function useLiveSync({ session, ready, nodes, edges, setNodes, setEdges, 
         for (const a of project.assets) {
           if (knownAssets.current.has(a.id)) continue;
           knownAssets.current.add(a.id);
-          fileOf(a).then((blob) => blob && session.shareAsset(a.id, blob));
+          void fileOf(a).then((blob) => blob && session.shareAsset(a.id, blob));
         }
         continue;
       }

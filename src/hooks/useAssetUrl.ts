@@ -42,7 +42,7 @@ export const useAssetUrl = (assetId: string | null | undefined) => {
       } catch {
         if (!cancelled && retryCount < 1) {
           retryCount++;
-          setTimeout(load, 500);
+          setTimeout(() => void load(), 500);
           return;
         }
         if (!cancelled) {
@@ -55,7 +55,7 @@ export const useAssetUrl = (assetId: string | null | undefined) => {
       }
     };
 
-    load();
+    void load();
 
     return () => {
       cancelled = true;

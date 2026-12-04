@@ -50,7 +50,7 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    reload().catch((err) => {
+    reload().catch((err: unknown) => {
       setProjects([]);
       setStatus({ tone: 'error', text: `Couldn’t load your stories: ${errorText(err)}` });
     });
@@ -85,7 +85,7 @@ export default function Dashboard() {
   // ---------- actions ----------
 
   // The story's card grows into the editor.
-  const open = useCallback((id: string) => travel('open', () => navigate(`/${id}`), {
+  const open = useCallback((id: string) => travel('open', () => { void navigate(`/${id}`); }, {
     ready: () => !!document.querySelector('[data-story-canvas] .react-flow__node'),
     morph: () => document.querySelector<HTMLElement>('[data-story-canvas]') ?? document.querySelector<HTMLElement>(`[data-story-card="${id}"]`),
   }), [navigate]);
@@ -162,7 +162,7 @@ export default function Dashboard() {
 
   const exportJson = async (summary: ProjectSummary) => {
     const project = await loadProject(summary.id);
-    if (project) exportProject(project);
+    if (project) void exportProject(project);
   };
 
   const confirmDelete = async () => {
@@ -195,7 +195,7 @@ export default function Dashboard() {
     const i = Number(index);
     const items = [...(listRef.current?.querySelectorAll<HTMLElement>('[data-project-index]') || [])];
     const columns = view === 'grid' ? items.filter((el) => el.offsetTop === items[0]?.offsetTop).length || 1 : 1;
-    const move = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns }[e.key as string];
+    const move = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns }[e.key];
     if (move !== undefined) {
       e.preventDefault();
       items[Math.max(0, Math.min(items.length - 1, i + move))]?.focus();
@@ -273,7 +273,7 @@ export default function Dashboard() {
         <main>
           <FirstRun onExample={addExample} exampleBusy={exampleBusy} onBlank={() => setCreating(true)} onImport={() => importRef.current?.click()} />
           <input ref={importRef} type="file" accept=".json,.zip" className="hidden" tabIndex={-1}
-            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importFile(f); }} />
+            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f); }} />
         </main>
       ) : (
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">

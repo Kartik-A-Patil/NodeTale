@@ -60,7 +60,7 @@ export function transferNodes(project: Project, fromId: string, picked: Set<stri
   let nodes = from.nodes.filter((n) => going.has(n.id)).map((n) => {
     if (n.parentNode && going.has(n.parentNode)) return n;
     const { parentNode: _p, extent: _e, ...rest } = n;
-    return { ...rest, position: absolute(n) } as StoryNode;
+    return { ...rest, position: absolute(n) };
   });
   // To the right of what's already there.
   const roots = nodes.filter((n) => !n.parentNode);

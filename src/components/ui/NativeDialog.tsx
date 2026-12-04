@@ -9,7 +9,7 @@ interface DialogProps {
   /** Buttons, right-aligned. */
   actions: React.ReactNode;
   /** Wraps content + actions in a form so Enter submits. */
-  onSubmit?: (e: React.FormEvent) => void;
+  onSubmit?: (e: React.SubmitEvent) => void;
   /** Exposed as data-status, for tests to read a dialog's state without matching its wording. */
   status?: string;
   /** For editors that need more room. */

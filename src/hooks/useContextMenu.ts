@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useRef } from 'react';
-import { Node, Edge } from 'reactflow';
+import type { CanvasEdge, CanvasNode } from '../adapters/reactFlow';
 
 export type MenuState = { 
   x: number; 
@@ -10,7 +10,7 @@ export type MenuState = {
   selectedNodeIds?: string[];
 } | null;
 
-export function useContextMenu(selectedNodes: Node[]) {
+export function useContextMenu(selectedNodes: CanvasNode[]) {
   const [menu, setMenu] = useState<MenuState>(null);
   // Read through a ref: ReactFlow passes onNodeContextMenu to every node, so a
   // callback that changed with the selection re-rendered every node on select.
@@ -22,7 +22,7 @@ export function useContextMenu(selectedNodes: Node[]) {
   }, []);
 
   const onNodeContextMenu = useCallback(
-    (event: React.MouseEvent, node: Node) => {
+    (event: React.MouseEvent, node: CanvasNode) => {
       event.preventDefault();
       const selectedIds = selectedNodesRef.current.map(n => n.id);
       setMenu({
@@ -38,7 +38,7 @@ export function useContextMenu(selectedNodes: Node[]) {
   );
 
   const onEdgeContextMenu = useCallback(
-    (event: React.MouseEvent, edge: Edge) => {
+    (event: React.MouseEvent, edge: CanvasEdge) => {
       event.preventDefault();
       setMenu({
         x: event.clientX,

@@ -1,5 +1,4 @@
-import { Edge } from 'reactflow';
-import { CanvasNode } from '../../adapters/reactFlow';
+import { CanvasNode, CanvasEdge } from '../../adapters/reactFlow';
 
 export interface Command {
   execute(): void;
@@ -29,7 +28,7 @@ export function mergeCommands(first: Command, last: Command): Command {
 // computed would read stale/uninitialized data.
 export interface CommandContext {
   setNodes: (nodes: CanvasNode[] | ((nds: CanvasNode[]) => CanvasNode[])) => void;
-  setEdges: (edges: Edge[] | ((eds: Edge[]) => Edge[])) => void;
+  setEdges: (edges: CanvasEdge[] | ((eds: CanvasEdge[]) => CanvasEdge[])) => void;
   getNodes: () => CanvasNode[];
-  getEdges: () => Edge[];
+  getEdges: () => CanvasEdge[];
 }

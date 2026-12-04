@@ -41,7 +41,7 @@ export function applyLayoutCommand(ctx: CommandContext, result: LayoutResult): C
       ctx.setNodes((nodes) => nodes.map((n) => {
         const old = before.get(n.id);
         if (!old) return n;
-        const restored = { ...n, position: old.position } as CanvasNode;
+        const restored = { ...n, position: old.position };
         if (result.sizes.has(n.id)) Object.assign(restored, { width: old.width, height: old.height, style: old.style });
         if (result.arrows.has(n.id)) {
           const data = { ...n.data } as CanvasNode['data'] & Arrowed;

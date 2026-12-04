@@ -1,4 +1,4 @@
-import { Edge, Node } from 'reactflow';
+import type { CanvasEdge, CanvasNode } from '../adapters/reactFlow';
 
 export const hashString = (str: string): string => {
   let hash = 5381;
@@ -12,13 +12,13 @@ const objectHashCache = new WeakMap<object, string>();
 
 // Excludes ReactFlow's transient fields (selected, dragging, positionAbsolute,
 // resizing) so selecting/dragging a node doesn't look like a content change.
-const pickNodeHashFields = (node: Node) =>
+const pickNodeHashFields = (node: CanvasNode) =>
   JSON.stringify({ type: node.type, data: node.data, position: node.position, style: node.style, zIndex: node.zIndex, parentId: node.parentId });
 
-const pickEdgeHashFields = (edge: Edge) =>
+const pickEdgeHashFields = (edge: CanvasEdge) =>
   JSON.stringify({ type: edge.type, source: edge.source, target: edge.target, sourceHandle: edge.sourceHandle, targetHandle: edge.targetHandle, animated: edge.animated, style: edge.style, label: edge.label, data: edge.data });
 
-const hashObject = (obj: Node | Edge, pick: (obj: any) => string): string => {
+const hashObject = (obj: CanvasNode | CanvasEdge, pick: (obj: any) => string): string => {
   const cached = objectHashCache.get(obj);
   if (cached) return cached;
   const hash = hashString(pick(obj));
@@ -26,7 +26,7 @@ const hashObject = (obj: Node | Edge, pick: (obj: any) => string): string => {
   return hash;
 };
 
-export const computeBoardHash = (nodes: Node[], edges: Edge[]): string => {
+export const computeBoardHash = (nodes: CanvasNode[], edges: CanvasEdge[]): string => {
   const nodePart = nodes.map(n => `${n.id}:${hashObject(n, pickNodeHashFields)}`).sort().join('|');
   const edgePart = edges.map(e => `${e.id}:${hashObject(e, pickEdgeHashFields)}`).sort().join('|');
   return hashString(`${nodePart}::${edgePart}`);

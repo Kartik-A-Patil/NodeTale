@@ -31,7 +31,7 @@ export const ExportProjectModal = memo(function ExportProjectModal({ project, on
     setBusy(true);
     setError('');
     try {
-      if (format === 'json') exportProject(project);
+      if (format === 'json') void exportProject(project);
       else await exportProjectAsZip(project, format === 'zip-assets');
       onClose();
     } catch (err) {
@@ -47,7 +47,7 @@ export const ExportProjectModal = memo(function ExportProjectModal({ project, on
       onClose={onClose}
       title="Export story"
       description="Exported files can be imported again from the dashboard."
-      onSubmit={(e) => { e.preventDefault(); run(); }}
+      onSubmit={(e) => { e.preventDefault(); void run(); }}
       actions={
         <>
           <button type="button" className={buttonSecondary} onClick={onClose}>Cancel</button>

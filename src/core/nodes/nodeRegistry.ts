@@ -22,7 +22,7 @@ import AnnotationNode from '../../components/nodes/AnnotationNode';
 
 export interface NodeRegistryEntry<T extends BaseNodeData = BaseNodeData> {
   component: ComponentType<NodeProps<T>>;
-  create: (extraFields?: Record<string, any>) => T;
+  create: (extraFields?: Record<string, unknown>) => T;
   defaultZIndex?: number;
 }
 
@@ -35,7 +35,8 @@ export type NodeTypeKey =
   | 'sectionNode'
   | 'annotationNode';
 
-export const nodeRegistry: Record<NodeTypeKey, NodeRegistryEntry<any>> = {
+// Each entry is checked on its own (`satisfies`), so reading one keeps its exact data type.
+export const nodeRegistry = {
   elementNode: {
     component: ElementNode,
     create: (extraFields = {}): ElementNodeData => ({ label: 'New scene', content: '', ...extraFields }),
@@ -66,7 +67,7 @@ export const nodeRegistry: Record<NodeTypeKey, NodeRegistryEntry<any>> = {
     component: SectionNode,
     create: (extraFields = {}): SectionNodeData => ({ label: 'New Section', ...extraFields }),
     defaultZIndex: DEFAULT_Z_INDEX.sectionNode,
-  } satisfies NodeRegistryEntry<SectionNodeData>,
+  } satisfies NodeRegistryEntry,
 
   annotationNode: {
     component: AnnotationNode,
@@ -76,11 +77,16 @@ export const nodeRegistry: Record<NodeTypeKey, NodeRegistryEntry<any>> = {
       ...extraFields,
     }),
   } satisfies NodeRegistryEntry<AnnotationNodeData>,
-};
+} satisfies Record<NodeTypeKey, unknown>;
 
 // Sections sit furthest back, then comments (so a comment inside a section
 // stays visible), then everything else, regardless of how they enter the editor.
+export const defaultZIndex = (type: string | undefined): number | undefined => {
+  const entry = nodeRegistry[type as NodeTypeKey] as { defaultZIndex?: number } | undefined;
+  return entry?.defaultZIndex;
+};
+
 export const withDefaultZIndex = (node: CanvasNode): CanvasNode => {
-  const zIndex = nodeRegistry[node.type as NodeTypeKey]?.defaultZIndex;
+  const zIndex = defaultZIndex(node.type);
   return zIndex === undefined || node.zIndex === zIndex ? node : { ...node, zIndex };
 };

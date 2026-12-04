@@ -42,7 +42,7 @@ export function EditableTitle({ name, editing, onSubmit, onDone, className }: Ed
         onChange={(e) => { setValue(e.target.value); setError(''); }}
         onKeyDown={(e) => {
           e.stopPropagation();
-          if (e.key === 'Enter') { e.preventDefault(); commit(); }
+          if (e.key === 'Enter') { e.preventDefault(); void commit(); }
           if (e.key === 'Escape') { e.preventDefault(); onDone(); }
         }}
         onBlur={commit}

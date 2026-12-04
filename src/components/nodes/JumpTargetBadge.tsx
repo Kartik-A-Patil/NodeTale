@@ -1,5 +1,6 @@
 import React, { memo, useCallback } from 'react';
-import { Node, useStore } from 'reactflow';
+import type { CanvasNode } from '../../adapters/reactFlow';
+import { useStore } from 'reactflow';
 import { Link2 } from 'lucide-react';
 import { JumpNodeData } from '../../models/story';
 import { nodeIconButton, useFocusCanvasNode } from './nodeChrome';
@@ -14,7 +15,7 @@ const JumpTargetBadge = ({ nodeId, className = '' }: JumpTargetBadgeProps) => {
   // Select primitives, not the node list: getNodes() returns a fresh array on
   // every store tick (drag/pan/zoom), which re-rendered every badge per frame.
   const findSource = useCallback(
-    (nodes: Iterable<Node>) => {
+    (nodes: Iterable<CanvasNode>) => {
       for (const n of nodes) {
         if (n.type === 'jumpNode' && (n.data as JumpNodeData).jumpTargetId === nodeId) return n;
       }
@@ -24,7 +25,7 @@ const JumpTargetBadge = ({ nodeId, className = '' }: JumpTargetBadgeProps) => {
   );
   const jumpSourceId = useStore(useCallback((s) => findSource(s.nodeInternals.values())?.id ?? null, [findSource]));
   const jumpLabel = useStore(
-    useCallback((s) => (findSource(s.nodeInternals.values())?.data as JumpNodeData | undefined)?.label || 'Jump', [findSource])
+    useCallback((s) => findSource(s.nodeInternals.values())?.data.label || 'Jump', [findSource])
   );
   const focusNode = useFocusCanvasNode();
 

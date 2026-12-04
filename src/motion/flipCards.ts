@@ -28,7 +28,7 @@ export function flipCards(change: () => void) {
         { scaleX: 1, scaleY: 1, duration: 0.34, ease: 'power3.inOut', clearProps: 'transform,transformOrigin' }),
     );
   }
-  const finish = () => moved.forEach((t) => t.progress(1));
+  const finish = () => moved.forEach((t) => { t.progress(1); });
   window.addEventListener('pointerdown', finish, { capture: true, once: true });
   window.addEventListener('keydown', finish, { capture: true, once: true });
 }

@@ -1,8 +1,7 @@
 import React, { useId, useMemo, useRef, useState } from 'react';
-import { Edge } from 'reactflow';
 import { Plus, Search, Undo2, X } from 'lucide-react';
 import { Project, StoryEdge, StoryNode, Variable, VariableType } from '../../models/story';
-import { CanvasNode, toStoryEdge, toStoryNode } from '../../adapters/reactFlow';
+import { CanvasNode, toStoryEdge, toStoryNode, CanvasEdge } from '../../adapters/reactFlow';
 import { Command, CommandContext } from '../../editor/commands/types';
 import { defaultValue, freshName, wouldClear } from '../../core/variables/collections';
 import { NameProblem, findUses, isNameShared, nameProblem } from '../../core/variables/projectRefs';
@@ -21,7 +20,7 @@ import { field, iconButton, textButton } from './variables/styles';
 export interface VariablesEditor {
   /** The open board's canvas, which `project.boards` lags behind. */
   nodes: CanvasNode[];
-  edges: Edge[];
+  edges: CanvasEdge[];
   ctx: CommandContext;
   executeCommand: (command: Command) => void;
   getLiveProject: () => Project;
@@ -129,7 +128,7 @@ export const VariablesList: React.FC<VariablesListProps> = ({ project, setProjec
   };
   const askDelete = (variable: Variable) => (usesOf(variable).length ? setDeletingId(variable.id) : remove(variable.id));
 
-  const saveGroup = (e: React.FormEvent) => {
+  const saveGroup = (e: React.SubmitEvent) => {
     e.preventDefault();
     if (grouping) patch(grouping.id, { group: grouping.draft.trim() || undefined });
     setGrouping(null);

@@ -394,7 +394,7 @@ export function summarizeValues(values: unknown[], truncated = false): ValueSumm
   if (distinct.length === 0) return { text: '—', fixed: false, distinct };
   if (distinct.length === 1) return { text: `${show(distinct[0])}${more}`, fixed: !truncated, distinct };
   if (distinct.every((d) => typeof d === 'number')) {
-    const nums = distinct as number[];
+    const nums = distinct;
     const min = Math.min(...nums), max = Math.max(...nums);
     return { text: distinct.length > 3 ? `${min} – ${max}${more}` : `${nums.sort((a, b) => a - b).join(', ')}${more}`, fixed: false, distinct };
   }

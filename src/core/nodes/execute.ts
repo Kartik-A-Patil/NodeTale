@@ -1,6 +1,6 @@
 // What entering a node does, per kind. Kept free of React and the node
 // components, so the simulator can also run in a Web Worker.
-import type { ConditionNodeData, JumpNodeData, SetNodeData, StoryEdge, StoryNode, Variable } from '../../models/story';
+import type { ConditionNodeData, ElementNodeData, JumpNodeData, SetNodeData, StoryEdge, StoryNode, Variable } from '../../models/story';
 import { evaluateCondition, Rng, TraceLine } from '../runtime/scriptInterpreter';
 import { DEFAULT_BRANCHES } from '../branch';
 import { compileChanges } from '../valueChanges';
@@ -30,10 +30,11 @@ export interface NodeExecutionResult {
   nextNodeId?: string | null;
 }
 
+// ponytail: each entry narrows `node` to its own type; the table can't express that per key.
 type Execute = (node: any, ctx: NodeExecutionContext) => NodeExecutionResult;
 
 const EXECUTE: Record<string, Execute> = {
-  elementNode: (node) => ({ scriptContent: node.data.content }),
+  elementNode: (node: StoryNode & { data: ElementNodeData }) => ({ scriptContent: node.data.content }),
 
   conditionNode: (node: StoryNode & { data: ConditionNodeData }, ctx) => {
     // Same fallback as everywhere else a condition node's branches are read

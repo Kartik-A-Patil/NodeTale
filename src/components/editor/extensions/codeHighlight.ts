@@ -28,7 +28,7 @@ const blockTokens = new WeakMap<ProseMirrorNode, { from: number; to: number; cla
 const tokensOf = (node: ProseMirrorNode) => {
   let tokens = blockTokens.get(node);
   if (!tokens) {
-    const grammar = Prism.languages[node.attrs.language] ?? Prism.languages.javascript;
+    const grammar = Prism.languages[String(node.attrs.language)] ?? Prism.languages.javascript;
     tokens = [];
     collectTokens(Prism.tokenize(node.textContent, grammar), 0, [], tokens);
     blockTokens.set(node, tokens);

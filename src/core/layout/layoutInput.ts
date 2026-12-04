@@ -45,7 +45,7 @@ export function layoutInput(nodes: InputNode[], edges: InputEdge[], below: (id: 
     const text = e.data?.manualLabel
       ? manualEdgeLabel(e as Parameters<typeof manualEdgeLabel>[0]) ?? ''
       : typeof resolved === 'string' ? resolved
-      : autoEdgeLabel(source && { type: source.type, branches: (source.data as { branches?: Branch[] })?.branches }, target?.data as { label?: string }, e.sourceHandle);
+      : autoEdgeLabel(source && { type: source.type, branches: (source.data as { branches?: Branch[] })?.branches }, target?.data, e.sourceHandle);
     return { source: e.source, target: e.target, labelWidth: edgeLabelWidth(text) };
   });
   return { items, links: storyLinks(nodes, labelled) };

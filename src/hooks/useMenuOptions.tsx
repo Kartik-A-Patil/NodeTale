@@ -11,8 +11,8 @@ import { Asset, isAnnotationNode, isConditionNode, isElementNode, isJumpNode, is
 import { DEFAULT_BRANCHES, withNewCase } from '../core/branch';
 import { createId } from '../utils/id';
 import { KEYS } from '../editor/shortcuts/keymap';
-import { CanvasNode } from '../adapters/reactFlow';
-import { Edge, ReactFlowInstance } from 'reactflow';
+import { CanvasNode, CanvasEdge } from '../adapters/reactFlow';
+import { ReactFlowInstance } from 'reactflow';
 import { MenuState } from './useContextMenu';
 import type { ShortcutKeys } from '../editor/shortcuts/types';
 import { AlignMode } from '../core/layout/arrange';
@@ -22,6 +22,7 @@ import {
     AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal, AlignHorizontalSpaceAround, AlignVerticalSpaceAround,
     ClipboardPaste, BoxSelect, Maximize, Map as MapIcon, Grid3x3, Unlock, CirclePlus,
 } from 'lucide-react';
+import type { AnnotationNodeData, EdgeData, NodeData } from '../models/story';
 
 /** Board-level actions the right-click menu offers (wired in ProjectEditor). */
 export interface BoardMenuActions {
@@ -81,18 +82,17 @@ const EdgeColors = [
 interface UseMenuOptionsProps {
     menu: MenuState;
     nodes: CanvasNode[];
-    edges: Edge[];
-    updateNodeData: (id: string, data: any) => void;
+    edges: CanvasEdge[];
+    updateNodeData: (id: string, data: Partial<NodeData>) => void;
     deleteNode: (id: string, deleteChildren?: boolean) => void;
-    updateEdge: (id: string, applyPatch: (edge: Edge) => Edge) => void;
+    updateEdge: (id: string, applyPatch: (edge: CanvasEdge) => CanvasEdge) => void;
     updateEdgeColor: (id: string, color: string) => void;
-    updateEdgeData: (id: string, data: any) => void;
+    updateEdgeData: (id: string, data: Partial<EdgeData>) => void;
     deleteEdge: (id: string) => void;
     addNode: (type: any, position?: { x: number, y: number }, extraData?: any) => void;
     assets: Asset[];
-    setShowAssetSelectorModal: (show: boolean) => void;
     setSelectedNodeForAsset: (id: string | null) => void;
-    reactFlowInstance: ReactFlowInstance | null;
+    reactFlowInstance: ReactFlowInstance<NodeData, EdgeData> | null;
     startPlayFromNode: (nodeId: string) => void;
     board: BoardMenuActions;
 }
@@ -109,7 +109,6 @@ export function useMenuOptions({
     deleteEdge,
     addNode,
     assets,
-    setShowAssetSelectorModal,
     setSelectedNodeForAsset,
     reactFlowInstance,
     startPlayFromNode,
@@ -210,7 +209,7 @@ export function useMenuOptions({
         }
 
         if (isAnnotationNode(node)) {
-            const arrow = (direction: string, label: string, icon: React.ReactNode) => ({
+            const arrow = (direction: AnnotationNodeData['arrowDirection'], label: string, icon: React.ReactNode) => ({
                 label, icon, preventClose: true, active: node.data.arrowDirection === direction,
                 onClick: () => updateNodeData(id, { arrowDirection: direction }),
             });
@@ -285,7 +284,6 @@ export function useMenuOptions({
                     icon: <PlusCircle size={14} />,
                     onClick: () => {
                         setSelectedNodeForAsset(id);
-                        setShowAssetSelectorModal(true);
                     }
                 },
                 ...nodeAssets.map((asset): ContextMenuAction => {
@@ -346,21 +344,21 @@ export function useMenuOptions({
                     const autoText = typeof edge?.data?.autoResolvedLabel === 'string'
                         ? edge.data.autoResolvedLabel
                         : autoEdgeLabel(
-                            sourceNode ? { type: sourceNode.type, branches: (sourceNode.data as any)?.branches } : null,
-                            targetNode ? { label: (targetNode.data as any)?.label } : null,
+                            sourceNode ? { type: sourceNode.type, branches: 'branches' in sourceNode.data ? sourceNode.data.branches : undefined } : null,
+                            targetNode ? { label: targetNode.data.label } : null,
                             edge?.sourceHandle
                           );
                     updateEdge(menu.id!, (e) => toggleLabelMode(e, autoText));
                 }
             },
-            { type: 'divider' } as ContextMenuOption,
+            { type: 'divider' },
             {
                 type: 'color-grid',
                 preventClose: true,
                 colors: EdgeColors,
                 onColorSelect: (color) => updateEdgeColor(menu.id!, color)
             },
-            { type: 'divider' } as ContextMenuOption,
+            { type: 'divider' },
             {
                 type: 'icon-row',
                 items: [
@@ -387,7 +385,7 @@ export function useMenuOptions({
                     }
                 ]
             },
-            { type: 'divider' } as ContextMenuOption,
+            { type: 'divider' },
             { label: 'Show as a portal', icon: <CornerDownRight size={14}/>, onClick: () => updateEdgeData(menu.id!, { portal: true }) },
             { label: 'Delete connection', danger: true, icon: <Trash2 size={14}/>, shortcut: KEYS.delete, onClick: () => deleteEdge(menu.id!) }
         ];
@@ -399,7 +397,7 @@ export function useMenuOptions({
             label, icon, shortcut, onClick: () => { const position = at(); if (position) addNode(type, position); }
         });
         const view: ContextMenuOption[] = [
-            { type: 'divider' } as ContextMenuOption,
+            { type: 'divider' },
             { type: 'label', label: 'View' },
             { label: 'Select all', icon: <BoxSelect size={14} />, shortcut: KEYS.selectAll, onClick: board.selectAll },
             { label: 'Fit the board', icon: <Maximize size={14} />, shortcut: KEYS.fitView, onClick: board.fitView },
@@ -418,7 +416,7 @@ export function useMenuOptions({
             addHere('sectionNode', 'Section', <Layout size={14} />, KEYS.addSection),
             addHere('annotationNode', 'Annotation', <Info size={14} />, KEYS.addAnnotation),
             ...(board.canPaste() ? [{ type: 'divider' } as ContextMenuOption, { label: 'Paste', icon: <ClipboardPaste size={14} />, shortcut: KEYS.paste, onClick: board.paste }] : []),
-            { type: 'divider' } as ContextMenuOption,
+            { type: 'divider' },
             { label: 'Tidy up the board', icon: <Wand2 size={14} />, shortcut: KEYS.tidyBoard, onClick: board.tidyBoard },
             ...view,
         ];
@@ -427,7 +425,7 @@ export function useMenuOptions({
     }
 
     return [];
-    }, [menu, nodes, edges, updateNodeData, deleteNode, updateEdge, updateEdgeColor, updateEdgeData, deleteEdge, addNode, assets, reactFlowInstance, setShowAssetSelectorModal, setSelectedNodeForAsset, startPlayFromNode, board]);
+    }, [menu, nodes, edges, updateNodeData, deleteNode, updateEdge, updateEdgeColor, updateEdgeData, deleteEdge, addNode, assets, reactFlowInstance, setSelectedNodeForAsset, startPlayFromNode, board]);
 
   return getMenuOptions;
 }

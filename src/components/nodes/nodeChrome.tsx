@@ -8,6 +8,7 @@ import type { NodeStatus } from '../../core/graph/nodeStatus';
 import { useEditor } from '../../editor/EditorContext';
 import { editingNode } from '../../editor/editingNode';
 import { focusOutline } from '../ui/styles';
+import type { EdgeData, NodeData } from '../../models/story';
 
 // Shared pieces every canvas node is built from, so the node types differ only
 // in their body. Colours come from the theme tokens; a node's own colour is
@@ -195,7 +196,7 @@ export function NodeResizeGrip({ minWidth, minHeight }: { minWidth: number; minH
 
 /** Select a node on this board and bring it into view. */
 export function useFocusCanvasNode() {
-  const { fitView, setNodes } = useReactFlow();
+  const { fitView, setNodes } = useReactFlow<NodeData, EdgeData>();
   return useCallback((nodeId: string) => {
     setNodes((nodes) => nodes.map((node) => ({ ...node, selected: node.id === nodeId })));
     fitView({ nodes: [{ id: nodeId }], duration: 450, padding: 0.6, maxZoom: 1.4 });

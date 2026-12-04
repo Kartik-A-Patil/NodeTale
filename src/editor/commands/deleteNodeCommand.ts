@@ -1,12 +1,11 @@
-import { Edge } from 'reactflow';
-import { CanvasNode } from '../../adapters/reactFlow';
+import { CanvasNode, CanvasEdge } from '../../adapters/reactFlow';
 import { Command, CommandContext } from './types';
 
 interface UngroupedChildInfo {
   id: string;
   parentNode?: string;
   position: { x: number; y: number };
-  extent?: any;
+  extent?: CanvasNode['extent'];
 }
 
 // Ports useFlowLogic.ts's original deleteNode exactly: a sectionNode with
@@ -21,7 +20,7 @@ interface UngroupedChildInfo {
 export function deleteNodeCommand(ctx: CommandContext, nodeId: string, deleteChildren: boolean): Command {
   let mode: 'delete' | 'ungroup' | 'noop' = 'noop';
   let removedNodes: CanvasNode[] = [];
-  let removedEdges: Edge[] = [];
+  let removedEdges: CanvasEdge[] = [];
   let ungroupedChildren: UngroupedChildInfo[] = [];
 
   return {
@@ -38,7 +37,7 @@ export function deleteNodeCommand(ctx: CommandContext, nodeId: string, deleteChi
         removedNodes = [nodeToDelete];
         ungroupedChildren = currentNodes
           .filter(n => n.parentNode === nodeId)
-          .map(n => ({ id: n.id, parentNode: n.parentNode, position: n.position, extent: (n as any).extent }));
+          .map(n => ({ id: n.id, parentNode: n.parentNode, position: n.position, extent: n.extent }));
 
         ctx.setNodes(nds =>
           nds

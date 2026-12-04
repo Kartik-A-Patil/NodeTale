@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import type { Edge } from 'reactflow';
-import type { CanvasNode } from '../adapters/reactFlow';
+import type { CanvasEdge, CanvasNode } from '../adapters/reactFlow';
 import { useNodeContent } from '../hooks/useNodeContent';
 import type { Project } from '../models/story';
 import { buildStoryGraph } from '../core/graph/storyGraph';
@@ -28,14 +27,14 @@ function createNodeStatusStore() {
 export type NodeStatusStore = ReturnType<typeof createNodeStatusStore>;
 
 // What the story graph depends on. Positions change every drag frame; this doesn't.
-const graphShape = (nodes: CanvasNode[], edges: Edge[]) =>
+const graphShape = (nodes: CanvasNode[], edges: CanvasEdge[]) =>
   nodes.map((n) => {
     const data = n.data as { label?: string; jumpTargetId?: string; branches?: { id: string }[] };
     return `${n.id}|${n.type}|${data.label}|${data.jumpTargetId ?? ''}|${data.branches?.map((b) => b.id).join(',') ?? ''}`;
   }).join('\n') + '\n' + edges.map((e) => `${e.source}>${e.target}:${e.sourceHandle ?? ''}`).join('\n');
 
 /** Owns the store and keeps it in step with the live canvas. */
-export function useNodeStatusStore(nodes: CanvasNode[], edges: Edge[], getLiveProject: () => Project, boards: Project['boards']) {
+export function useNodeStatusStore(nodes: CanvasNode[], edges: CanvasEdge[], getLiveProject: () => Project, boards: Project['boards']) {
   const [store] = useState(createNodeStatusStore);
   // Not rebuilt per drag frame: the shape string walks every node.
   const content = useNodeContent(nodes);

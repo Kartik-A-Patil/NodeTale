@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { Edge, ReactFlowState, useStore } from 'reactflow';
-import { CanvasNode } from '../adapters/reactFlow';
+import { ReactFlowState, useStore } from 'reactflow';
+import { CanvasNode, CanvasEdge } from '../adapters/reactFlow';
 import { arrivals, changedIds, MotionLevel } from '../core/motion/motion';
 import { drawLine, finishAll, flash, growIn, pulse, snapIn, wasJustDragged } from './animate';
 
@@ -14,7 +14,7 @@ const selectDom = (s: ReactFlowState) => s.domNode;
 interface Props {
   level: MotionLevel;
   nodes: CanvasNode[];
-  edges: Edge[];
+  edges: CanvasEdge[];
   /** Goes up with every undo or redo. */
   historyStep: number;
   /** Something else is moving things (a layout preview). */
@@ -27,7 +27,7 @@ const line = (canvas: Element, id: string) =>
   canvas.querySelector<SVGPathElement>(`[data-testid="${CSS.escape(`rf__edge-${id}`)}"] .react-flow__edge-path`);
 
 /** Which side of a new node its thread arrives from. */
-function originOf(id: string, nodes: CanvasNode[], edges: Edge[]): string {
+function originOf(id: string, nodes: CanvasNode[], edges: CanvasEdge[]): string {
   const from = edges.find((e) => e.target === id);
   const source = from && nodes.find((n) => n.id === from.source);
   const node = nodes.find((n) => n.id === id);

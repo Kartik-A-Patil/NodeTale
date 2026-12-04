@@ -1,6 +1,5 @@
-import { Edge } from 'reactflow';
 import { Project } from '../../models/story';
-import { CanvasNode } from '../../adapters/reactFlow';
+import { CanvasNode, CanvasEdge } from '../../adapters/reactFlow';
 import { createSimulator, resolveVisibleNode } from './simulate';
 import { toStoryEdge, toStoryNode } from '../../adapters/reactFlow';
 
@@ -9,16 +8,16 @@ const LOGIC_NODE_TYPES = new Set(['conditionNode', 'jumpNode', 'setNode']);
 interface CacheEntry {
   /** The exact edge object this was computed from, so an unrelated edit to
    *  this same edge (color, manual label, ...) is still picked up. */
-  sourceEdge: Edge;
+  sourceEdge: CanvasEdge;
   label: string;
-  wrapped: Edge;
+  wrapped: CanvasEdge;
 }
 
 /** Reused across calls (one instance held in a ref) so unaffected edges keep
  *  their exact object reference — see computeResolvedEdgeLabels. */
 export type EdgeLabelCache = Map<string, CacheEntry>;
 
-const buildFullProject = (project: Project, nodes: CanvasNode[], edges: Edge[]): Project => ({
+const buildFullProject = (project: Project, nodes: CanvasNode[], edges: CanvasEdge[]): Project => ({
   ...project,
   boards: project.boards.map((b) => (b.id === project.activeBoardId ? {
     ...b,
@@ -48,7 +47,7 @@ const buildFullProject = (project: Project, nodes: CanvasNode[], edges: Edge[]):
  * skip re-rendering edges that aren't actually different.
  *
  */
-export function computeResolvedEdgeLabels(nodes: CanvasNode[], edges: Edge[], project: Project, cache: EdgeLabelCache): Edge[] {
+export function computeResolvedEdgeLabels(nodes: CanvasNode[], edges: CanvasEdge[], project: Project, cache: EdgeLabelCache): CanvasEdge[] {
   const nodesById = new Map(nodes.map((n) => [n.id, n]));
   const resolvedTitleByNodeId = new Map<string, string>();
   let sim: ReturnType<typeof createSimulator> | null = null;
@@ -70,7 +69,7 @@ export function computeResolvedEdgeLabels(nodes: CanvasNode[], edges: Edge[], pr
     const cached = cache.get(edge.id);
     if (cached && cached.sourceEdge === edge && cached.label === label) return cached.wrapped;
 
-    const wrapped: Edge = { ...edge, data: { ...edge.data, autoResolvedLabel: label } };
+    const wrapped: CanvasEdge = { ...edge, data: { ...edge.data, autoResolvedLabel: label } };
     cache.set(edge.id, { sourceEdge: edge, label, wrapped });
     return wrapped;
   });

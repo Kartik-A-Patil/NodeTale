@@ -5,7 +5,7 @@ import { currentMotion } from './travel';
 
 /** Any press or key finishes `tween` at once. */
 export function interruptible(tween: gsap.core.Animation, done?: () => void) {
-  const finish = () => tween.progress(1);
+  const finish = () => { tween.progress(1); };
   const stop = () => {
     window.removeEventListener('pointerdown', finish, true);
     window.removeEventListener('keydown', finish, true);

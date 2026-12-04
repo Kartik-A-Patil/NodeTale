@@ -203,7 +203,7 @@ export function layoutBoard(input: Item[], links: Link[], opts: BoardOptions): L
       if (need.width <= section.width && need.height <= section.height) return;
       Object.assign(section, { width: Math.max(section.width, need.width), height: Math.max(section.height, need.height) });
       const frame = footprint(section);
-      const others = childrenOf(section.parentId).filter((i) => i.id !== section!.id);
+      const others = childrenOf(section.parentId).filter((i) => i.id !== section.id);
       const settled = [frame, ...others.filter((i) => !intersects(footprint(i), frame)).map(footprint)];
       for (const other of others.filter((i) => intersects(footprint(i), frame))) {
         const box = clearest(footprint(other), settled, NOTE_GAP, section.parentId ? INWARD : undefined);

@@ -1,6 +1,5 @@
 // Lining up, spacing out and grouping the selected nodes.
 import { useCallback } from 'react';
-import type { Node } from 'reactflow';
 import { CanvasNode } from '../adapters/reactFlow';
 import { align, distribute, AlignMode, Box, Positions } from '../core/layout/arrange';
 import { SECTION_TITLE } from '../core/layout/frame';
@@ -24,7 +23,7 @@ interface Args {
 
 export function useArrange({ nodes, chipCount, ctx, executeCommand, setNotice }: Args) {
   // ---------- align ----------
-  const boxOf = (n: Node): Box => ({
+  const boxOf = (n: CanvasNode): Box => ({
     id: n.id, x: n.position.x, y: n.position.y,
     width: n.width ?? (typeof n.style?.width === 'number' ? n.style.width : 250),
     height: (n.height ?? (typeof n.style?.height === 'number' ? n.style.height : 150)) + chipsHeight(chipCount(n.id)),
@@ -75,7 +74,7 @@ export function useArrange({ nodes, chipCount, ctx, executeCommand, setNotice }:
       id: createId('node'), type: 'sectionNode', position: { x, y }, style: { width, height }, width, height,
       zIndex: nodeRegistry.sectionNode.defaultZIndex, parentNode: wrap.parentId,
       data: nodeRegistry.sectionNode.create({ label: 'New section' }),
-    } as CanvasNode;
+    };
     executeCommand(wrapSectionCommand(ctx, section, wrap.positions));
     setNotice(wrap.skipped ? { kind: 'wrap-skipped', text: `${wrap.skipped} selected in other sections were left out.` } : null);
   }, [ctx, executeCommand, setNotice]); // eslint-disable-line react-hooks/exhaustive-deps

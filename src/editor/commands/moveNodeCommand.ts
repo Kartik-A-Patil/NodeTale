@@ -1,9 +1,10 @@
+import type { CanvasNode } from '../../adapters/reactFlow';
 import { Command, CommandContext } from './types';
 
 export interface NodeTransform {
   position: { x: number; y: number };
   parentNode?: string;
-  extent?: 'parent' | undefined;
+  extent?: CanvasNode['extent'];
 }
 
 export interface NodeMove {

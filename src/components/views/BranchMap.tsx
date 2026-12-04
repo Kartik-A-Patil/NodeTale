@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { assemble } from '../../motion/screens';
 import { FoldButton, linkPath, useFoldToggle } from './folding';
-import { hierarchy, tree, HierarchyPointNode } from 'd3-hierarchy';
+import { hierarchy, tree } from 'd3-hierarchy';
 import { StoryGraph } from '../../core/graph/storyGraph';
 import {
   EmptyView, FocusNode, itemProps, LegendItem, NodeTooltip, Tooltip, ViewFrame,
@@ -180,7 +180,7 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
     );
   }
 
-  const nodes = layout.descendants() as HierarchyPointNode<TreeDatum>[];
+  const nodes = layout.descendants();
 
   return (
     <ViewFrame title="Branches" summary={summary} legend={legend} onFit={fitReadable} onZoom={zoomBy} aside={aside} frameRef={frameRef}>

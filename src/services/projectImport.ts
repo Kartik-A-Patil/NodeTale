@@ -23,13 +23,13 @@ export async function createExampleProject(): Promise<Project> {
 
   const res = await fetch(`${baseUrl}assets/Example_Project/Project.json`);
   if (!res.ok) throw new Error('Could not load Example Project');
-  const project = await res.json();
+  const project = (await res.json()) as Project;
 
   const adapter = getStorageAdapter();
   const assetsBaseUrl = `${baseUrl}assets/Example_Project/`;
 
   // 1. Process Assets and 2. Cover Image, all fetched concurrently
-  const assetPromises = (project.assets || []).map(async (asset: any) => {
+  const assetPromises = project.assets.map(async (asset) => {
       if (asset.url && !asset.url.startsWith('data:')) {
          const assetRes = await fetch(assetsBaseUrl + asset.url);
          if (assetRes.ok) {
@@ -51,9 +51,9 @@ export async function createExampleProject(): Promise<Project> {
   await Promise.all([...assetPromises, coverPromise]);
 
   // Process embedded image references in node content.
-  for (const board of project.boards || []) {
-    for (const node of board.nodes || []) {
-      if (node.data && typeof node.data.content === 'string') {
+  for (const board of project.boards) {
+    for (const node of board.nodes) {
+      if ('content' in node.data && typeof node.data.content === 'string') {
          // scan for src="assets/..."
          const regex = /src=["'](assets\/[^"']+)["']/g;
          let content = node.data.content;
@@ -179,7 +179,7 @@ const rehydrateEmbeddedImages = async (project: Project, zip: JSZip) => {
   for (const board of project.boards) {
     for (const node of board.nodes) {
       const nodeData = node.data as { content?: string };
-      const content = nodeData?.content;
+      const content = nodeData.content;
       if (typeof content !== 'string') continue;
 
       let newContent = content;

@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Edge } from 'reactflow';
-import { CanvasNode, toStoryEdge, toStoryNode } from '../adapters/reactFlow';
+import { CanvasNode, toStoryEdge, toStoryNode, CanvasEdge } from '../adapters/reactFlow';
 import { portalChips, sameBoardPortals } from '../core/boards/portals';
 import { Project } from '../models/story';
 import { createPortalStore } from '../editor/portalStore';
 import { useNodeContent } from './useNodeContent';
 
 /** Portal chips for the open board, and the connections left to draw as lines. */
-export function usePortals(project: Project, nodes: CanvasNode[], edges: Edge[]) {
+export function usePortals(project: Project, nodes: CanvasNode[], edges: CanvasEdge[]) {
   const [store] = useState(createPortalStore);
   // Positions only matter for which links become chips; the key changes only
   // when that answer does, so a drag doesn't rebuild the chips.

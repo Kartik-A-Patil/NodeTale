@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Select } from '../../ui/select';
 import { Eye, EyeOff, RotateCcw, Save, Trash2 } from 'lucide-react';
-import { SimulationPreset, Variable } from '../../../models/story';
+import { SimulationPreset, Variable, VariableType } from '../../../models/story';
 import { Values, formatValue, valuesEqual } from '../../../core/sim/simulate';
 import { focusRing } from '../../ui/styles';
 import { iconButton } from '../../sidebar/variables/styles';
@@ -33,8 +33,7 @@ export function ScenarioPanel({
 
   const setValue = (name: string, value: unknown) => onOverrides({ ...overrides, [name]: value });
   const resetValue = (name: string) => {
-    const next = { ...overrides };
-    delete next[name];
+    const { [name]: _reset, ...next } = overrides;
     onOverrides(next);
   };
 
@@ -98,14 +97,14 @@ export function ScenarioPanel({
               {setByStart.has(v.name) && (
                 <p className="mb-1 text-nt-ink-3">Start sets this in its script, so the story overwrites the value below right away.</p>
               )}
-              {v.type === 'boolean' ? (
+              {v.type === VariableType.BOOLEAN ? (
                 <select id={id} value={String(value)} onChange={(e) => setValue(v.name, e.target.value === 'true')} className={field}>
                   <option value="true">true</option>
                   <option value="false">false</option>
                 </select>
-              ) : v.type === 'number' ? (
+              ) : v.type === VariableType.NUMBER ? (
                 <NumberField id={id} value={Number(value)} onChange={(n) => setValue(v.name, n)} />
-              ) : v.type === 'string' ? (
+              ) : v.type === VariableType.STRING ? (
                 <input id={id} type="text" value={String(value)} className={field} onChange={(e) => setValue(v.name, e.target.value)} />
               ) : (
                 <p id={id} className="truncate rounded-md border border-nt-line px-2 py-1.5 font-mono text-nt-ink-3" title="Lists and objects are edited in the Variables sidebar">

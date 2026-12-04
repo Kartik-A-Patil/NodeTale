@@ -25,7 +25,7 @@ export const draggedAssetId = (dataTransfer: DataTransfer | null): string | null
   const json = dataTransfer?.getData('application/json');
   if (!json) return null;
   try {
-    const payload = JSON.parse(json);
+    const payload = JSON.parse(json) as { type?: unknown; id?: unknown } | null;
     return payload?.type === 'asset' && typeof payload.id === 'string' ? payload.id : null;
   } catch {
     return null;

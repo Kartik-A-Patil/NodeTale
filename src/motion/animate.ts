@@ -6,7 +6,7 @@ import type { MotionLevel } from '../core/motion/motion';
 
 const running = new Set<gsap.core.Tween>();
 
-export const finishAll = () => [...running].forEach((tween) => tween.progress(1));
+export const finishAll = () => [...running].forEach((tween) => { tween.progress(1); });
 
 function run(el: Element, name: string, from: gsap.TweenVars, to: gsap.TweenVars, done?: () => void) {
   el.setAttribute('data-anim', name);

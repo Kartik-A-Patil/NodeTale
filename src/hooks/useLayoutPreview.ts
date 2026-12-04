@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Edge } from 'reactflow';
-import { CanvasNode } from '../adapters/reactFlow';
+import { CanvasNode, CanvasEdge } from '../adapters/reactFlow';
 import { DirectionChoice } from '../core/layout/smartLayout';
 import { useEngine } from './useEngine';
 import { layoutInput, sizeOf } from '../core/layout/layoutInput';
@@ -13,7 +12,7 @@ import { chipsHeight } from '../editor/portalStore';
 interface Args {
   nodes: CanvasNode[];
   /** The edges as drawn, so label room matches what's on screen. */
-  edges: Edge[];
+  edges: CanvasEdge[];
   /** Portal chips hang below nodes; the layout leaves room for them. */
   chips: Map<string, unknown[]>;
   startId: string | null;

@@ -29,7 +29,7 @@ export function CreateProjectModal({ open, onClose, onCreate }: CreateProjectMod
     }
   }, [open]);
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: React.SubmitEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {

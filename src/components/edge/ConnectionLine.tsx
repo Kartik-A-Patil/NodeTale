@@ -17,14 +17,14 @@ export function ConnectionLine({ fromNode, fromHandle, fromX: handleX, fromY: ha
   const snapped = connectionStatus === 'valid' && !!over && !!fromNode && over.id !== fromNode.id;
 
   const around = hasDots(fromNode?.type)
-    ? { top: fromNode!.positionAbsolute?.y ?? 0, bottom: (fromNode!.positionAbsolute?.y ?? 0) + (fromNode!.height ?? 0) }
+    ? { top: fromNode.positionAbsolute?.y ?? 0, bottom: (fromNode.positionAbsolute?.y ?? 0) + (fromNode.height ?? 0) }
     : undefined;
   let goal: Curve;
   if (snapped) {
     const box = (n: NonNullable<typeof over>) => ({ x: n.positionAbsolute?.x ?? 0, y: n.positionAbsolute?.y ?? 0, width: n.width ?? 0, height: n.height ?? 0 });
     // A branch leaves from its own row; everything else floats to the side facing the target.
-    const fixed = hasDots(fromNode!.type) ? { x: fromX, y: fromY, position: Position.Right } : undefined;
-    const p = getEdgeParams(box(fromNode!), box(over!), fixed);
+    const fixed = hasDots(fromNode.type) ? { x: fromX, y: fromY, position: Position.Right } : undefined;
+    const p = getEdgeParams(box(fromNode), box(over), fixed);
     goal = connectionCurve(p.sx, p.sy, p.sourcePos, p.tx, p.ty, p.targetPos, around);
   } else goal = connectionCurve(fromX, fromY, fromPosition, toX, toY, toPosition, around);
 

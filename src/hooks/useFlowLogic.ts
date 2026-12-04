@@ -1,14 +1,8 @@
 import { useCallback, useEffect, useRef, useMemo } from 'react';
-import {
-  useNodesState,
-  useEdgesState,
-  Connection,
-  Edge,
-  Node
-} from 'reactflow';
-import { CanvasNode, EDGE_DEFAULTS } from '../adapters/reactFlow';
+import { useNodesState, useEdgesState, Connection } from 'reactflow';
+import { CanvasNode, EDGE_DEFAULTS, CanvasEdge } from '../adapters/reactFlow';
 import { useProjectState } from './useProjectState';
-import { nodeRegistry, NodeTypeKey } from '../core/nodes/nodeRegistry';
+import { defaultZIndex, nodeRegistry, NodeTypeKey } from '../core/nodes/nodeRegistry';
 import { useCommandHistory } from '../editor/history/useCommandHistory';
 import { CommandContext } from '../editor/commands/types';
 import { addElementsCommand } from '../editor/commands/addElementsCommand';
@@ -20,10 +14,11 @@ import { updateNodeCommand } from '../editor/commands/updateNodeCommand';
 import { updateEdgeCommand } from '../editor/commands/updateEdgeCommand';
 import { NodeTransform } from '../editor/commands/moveNodeCommand';
 import { createId } from '../utils/id';
+import type { EdgeData, NodeData } from '../models/story';
 
 export function useFlowLogic(projectIdOrName?: string) {
-  const [nodes, setNodes, onNodesChange] = useNodesState([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+  const [nodes, setNodes, onNodesChange] = useNodesState<NodeData>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<EdgeData>([]);
 
   // Synchronous reads for commands (e.g. deleteNodeCommand) that need current
   // state before deciding what to mutate — a setNodes/setEdges updater function is
@@ -50,12 +45,12 @@ export function useFlowLogic(projectIdOrName?: string) {
   // (and can undo) the entire dragged set, not just the primary node.
   const dragStartRef = useRef<(({ id: string } & NodeTransform)[]) | null>(null);
 
-  const onNodeDragStart = useCallback((_event: unknown, _node: Node, draggedNodes: Node[]) => {
+  const onNodeDragStart = useCallback((_event: unknown, _node: CanvasNode, draggedNodes: CanvasNode[]) => {
     dragStartRef.current = draggedNodes.map(n => ({
       id: n.id,
       position: n.position,
       parentNode: n.parentNode,
-      extent: (n as any).extent,
+      extent: n.extent,
     }));
   }, []);
 
@@ -64,7 +59,7 @@ export function useFlowLogic(projectIdOrName?: string) {
     useEffect(() => clearHistory(), [project.activeBoardId, clearHistory]);
 
     // Clipboard for copy/paste (stores nodes + edges snapshot)
-    const clipboardRef = useRef<{ nodes: CanvasNode[]; edges: Edge[] } | null>(null);
+    const clipboardRef = useRef<{ nodes: CanvasNode[]; edges: CanvasEdge[] } | null>(null);
 
     const copySelected = useCallback(() => {
         // Read through refs so this callback (and the editorActions list that
@@ -84,7 +79,7 @@ export function useFlowLogic(projectIdOrName?: string) {
 
     // Insert copies of nodes (and the edges between them) with fresh ids,
     // offset from the originals, selected; one undo step. Shared by paste and duplicate.
-    const insertCopies = useCallback((sourceNodes: CanvasNode[], sourceEdges: Edge[], offset: number) => {
+    const insertCopies = useCallback((sourceNodes: CanvasNode[], sourceEdges: CanvasEdge[], offset: number) => {
         if (sourceNodes.length === 0) return;
         const idMap: Record<string, string> = {};
         const newNodes: CanvasNode[] = sourceNodes.map(n => {
@@ -96,9 +91,9 @@ export function useFlowLogic(projectIdOrName?: string) {
                 id: newId,
                 position: { x: (n.position?.x || 0) + offset, y: (n.position?.y || 0) + offset },
                 selected: true
-            } as CanvasNode;
+            };
         });
-        const newEdges: Edge[] = sourceEdges
+        const newEdges: CanvasEdge[] = sourceEdges
             .filter(e => idMap[e.source] && idMap[e.target])
             .map(e => ({
                 ...e,
@@ -106,7 +101,7 @@ export function useFlowLogic(projectIdOrName?: string) {
                 id: createId('edge'),
                 source: idMap[e.source],
                 target: idMap[e.target]
-            } as Edge));
+            }));
         execute(addElementsCommand(ctx, newNodes, newEdges, true));
     }, [ctx, execute]);
 
@@ -120,7 +115,7 @@ export function useFlowLogic(projectIdOrName?: string) {
     const duplicateNodes = useCallback((ids: string[]) => {
         const set = new Set(ids);
         insertCopies(
-            nodesRef.current.filter(n => set.has(n.id)) as CanvasNode[],
+            nodesRef.current.filter(n => set.has(n.id)),
             edgesRef.current.filter(e => set.has(e.source) && set.has(e.target)),
             40
         );
@@ -141,8 +136,8 @@ export function useFlowLogic(projectIdOrName?: string) {
             parentNode: source.parentNode,
             data: nodeRegistry.elementNode.create({ label: 'New scene' }),
             selected: true,
-        } as CanvasNode;
-        const edge: Edge = {
+        };
+        const edge: CanvasEdge = {
             id: `e-${sourceId}-${id}`,
             source: sourceId,
             target: id,
@@ -158,14 +153,14 @@ export function useFlowLogic(projectIdOrName?: string) {
   }, [ctx, execute]);
 
   const updateNode = useCallback((id: string, patch: Partial<CanvasNode>, mergeKey?: string) => {
-      execute(updateNodeCommand(ctx, id, (n) => ({ ...n, ...patch }) as CanvasNode, mergeKey));
+      execute(updateNodeCommand(ctx, id, (n) => ({ ...n, ...patch }), mergeKey));
   }, [ctx, execute]);
 
-  const updateEdge = useCallback((id: string, applyPatch: (edge: Edge) => Edge, mergeKey?: string) => {
+  const updateEdge = useCallback((id: string, applyPatch: (edge: CanvasEdge) => CanvasEdge, mergeKey?: string) => {
       execute(updateEdgeCommand(ctx, id, applyPatch, mergeKey));
   }, [ctx, execute]);
 
-  const updateEdgeData = useCallback((id: string, data: any) => {
+  const updateEdgeData = useCallback((id: string, data: Partial<EdgeData>) => {
       execute(updateEdgeCommand(ctx, id, (e) => ({ ...e, data: { ...e.data, ...data } })));
   }, [ctx, execute]);
 
@@ -183,7 +178,7 @@ export function useFlowLogic(projectIdOrName?: string) {
     if (alreadyLinked(nodesRef.current, edges, params.source, params.target, params.sourceHandle ?? null)) return;
 
     const sourceNode = nodesRef.current.find(n => n.id === params.source);
-    let existingBranchEdge: Edge | undefined;
+    let existingBranchEdge: CanvasEdge | undefined;
 
     if (sourceNode?.type === 'conditionNode') {
         existingBranchEdge = edges.find(e =>
@@ -195,7 +190,7 @@ export function useFlowLogic(projectIdOrName?: string) {
         existingBranchEdge = edges.find(e => e.source === params.source);
     }
 
-    const edge: Edge = {
+    const edge: CanvasEdge = {
         // Not spreading `params` directly: TS's narrowing of params.source/
         // target above (both non-null) doesn't propagate through an object
         // spread, since spread reconstructs the object from params' original
@@ -210,16 +205,16 @@ export function useFlowLogic(projectIdOrName?: string) {
     execute(connectEdgeCommand(ctx, edge, existingBranchEdge));
   }, [ctx, execute]);
 
-  const onReconnect = useCallback((oldEdge: Edge, newConnection: Connection) => {
+  const onReconnect = useCallback((oldEdge: CanvasEdge, newConnection: Connection) => {
     execute(reconnectEdgeCommand(ctx, oldEdge, newConnection));
   }, [ctx, execute]);
 
-  const addNode = useCallback((type: NodeTypeKey, position?: { x: number, y: number }, extraData?: any) => {
+  const addNode = useCallback((type: NodeTypeKey, position?: { x: number, y: number }, extraData?: Record<string, unknown> & { style?: React.CSSProperties }) => {
     const id = createId('node');
     const nodePosition = position || { x: Math.random() * 400 + 100, y: Math.random() * 400 + 100 };
-    const { style: extraStyle, ...extraFields } = extraData || {};
+    const { style: extraStyle, ...extraFields } = extraData ?? {};
     const entry = nodeRegistry[type];
-    const zIndex = entry.defaultZIndex;
+    const zIndex = defaultZIndex(type);
     const style = type === 'sectionNode' ? { width: 400, height: 300, ...extraStyle } : extraStyle;
 
     const newNode: CanvasNode = { id, type, position: nodePosition, data: entry.create(extraFields), zIndex, style };

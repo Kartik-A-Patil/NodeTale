@@ -1,10 +1,11 @@
-import { Connection, Edge, reconnectEdge } from 'reactflow';
+import { Connection, reconnectEdge } from 'reactflow';
+import type { CanvasEdge } from '../../adapters/reactFlow';
 import { Command, CommandContext } from './types';
 
 // Covers onReconnect, using ReactFlow's own reconnectEdge utility to match current
 // behavior exactly (it preserves the edge's id/other fields, only re-pointing the
 // endpoint that changed).
-export function reconnectEdgeCommand(ctx: CommandContext, oldEdge: Edge, newConnection: Connection): Command {
+export function reconnectEdgeCommand(ctx: CommandContext, oldEdge: CanvasEdge, newConnection: Connection): Command {
   // reconnectEdge assigns the reconnected edge a fresh id derived from the new
   // connection (its default `shouldReplaceId: true`), so undo can't look up the
   // edge by oldEdge.id — track whichever id the result actually got.

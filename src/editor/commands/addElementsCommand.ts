@@ -1,12 +1,11 @@
-import { Edge } from 'reactflow';
-import { CanvasNode } from '../../adapters/reactFlow';
+import { CanvasNode, CanvasEdge } from '../../adapters/reactFlow';
 import { Command, CommandContext } from './types';
 
 // Covers addNode, pasteClipboard (nodes+edges together), and the palette-drop handler.
 export function addElementsCommand(
   ctx: CommandContext,
   nodesToAdd: CanvasNode[],
-  edgesToAdd: Edge[] = [],
+  edgesToAdd: CanvasEdge[] = [],
   deselectExisting = false
 ): Command {
   let prevSelectedIds: Set<string> = new Set();

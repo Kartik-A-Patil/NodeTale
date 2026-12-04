@@ -55,7 +55,7 @@ function Invite({ project, getProject, onClose }: ShareDialogProps) {
     const ticket = ++creating.current;
     invites.create(project.id, getProject, mode, access).then(
       (inv) => { if (ticket === creating.current) setCurrentId(inv.id); else invites.discard(inv.id); },
-      (err) => setError(`Couldn’t prepare sharing: ${err instanceof Error ? err.message : String(err)}`),
+      (err: unknown) => setError(`Couldn’t prepare sharing: ${err instanceof Error ? err.message : String(err)}`),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project, mode, access, round]);
@@ -113,7 +113,7 @@ function Invite({ project, getProject, onClose }: ShareDialogProps) {
         : mode === 'live'
           ? 'They open the link and send back a reply code. Then you edit the story together, each on your own screen.'
           : 'They open the link and send back a reply code. Then the story goes straight to them, media included.'}
-      onSubmit={(e) => { e.preventDefault(); if (status === 'waiting') connect(reply); }}
+      onSubmit={(e) => { e.preventDefault(); if (status === 'waiting') void connect(reply); }}
       actions={status === 'sent' ? (
         <>
           <button type="button" className={buttonSecondary} onClick={() => setRound((r) => r + 1)}>{mode === 'live' ? 'Invite someone else' : 'Share with someone else'}</button>
@@ -163,7 +163,7 @@ function Invite({ project, getProject, onClose }: ShareDialogProps) {
               value={reply}
               onChange={(e) => setReply(e.target.value)}
               // A pasted reply is complete: connect right away.
-              onPaste={(e) => { const text = e.clipboardData.getData('text'); if (text.trim()) { e.preventDefault(); setReply(text); connect(text); } }}
+              onPaste={(e) => { const text = e.clipboardData.getData('text'); if (text.trim()) { e.preventDefault(); setReply(text); void connect(text); } }}
               disabled={!current}
               placeholder="Paste their reply code"
               aria-label="Reply code"

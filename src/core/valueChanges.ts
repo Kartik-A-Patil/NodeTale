@@ -67,7 +67,7 @@ export function literalFor(variable: Variable, raw: unknown, key?: string): stri
     return Number.isFinite(n) ? String(n) : null;
   }
   if (type === VariableType.BOOLEAN) return raw === true || raw === 'true' ? 'true' : raw === false || raw === 'false' ? 'false' : null;
-  return raw === undefined || raw === null ? null : JSON.stringify(String(raw));
+  return raw === undefined || raw === null ? null : JSON.stringify(typeof raw === 'string' ? raw : JSON.stringify(raw));
 }
 
 /** The questions a node asks the player, in order. */

@@ -36,7 +36,7 @@ export const runStorageMigration = (): Promise<void> => {
     const adapter = storageInstance ?? getStorageAdapter();
     migration = adapter
       .migrate()
-      .catch((err) => console.error('[Storage] Migration failed', err))
+      .catch((err: unknown) => console.error('[Storage] Migration failed', err))
       .finally(() => { migrationComplete = true; });
   }
   return migration;

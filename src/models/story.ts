@@ -193,7 +193,33 @@ export interface StoryEdge {
   /** Custom colour. */
   style?: Record<string, string | number | undefined>;
   /** manualLabel, pathType, and the choice rules (see ChoiceRules). */
-  data?: Record<string, unknown>;
+  data?: EdgeData;
+}
+
+/** What a connection carries besides its ends. */
+export interface EdgeData {
+  /** The label is the author's own text, not worked out from the scene. */
+  manualLabel?: boolean;
+  /** The worked-out label, kept so switching back to automatic restores it. */
+  autoResolvedLabel?: string;
+  pathType?: 'bezier' | 'straight' | 'smoothstep' | 'step';
+  /** Drawn as chips on the two scenes instead of a line ('auto': because it crosses boards). */
+  portal?: boolean | 'auto';
+  /** Old saves only: labels used to be opt-in. */
+  labelEnabled?: boolean;
+  // The choice rules (see ChoiceRules in utils/edgeLabel).
+  /** Only takeable while this holds, e.g. `gold >= 50`. */
+  condition?: string;
+  /** Hide the choice instead of showing it locked. */
+  hideWhenLocked?: boolean;
+  /** Shown on a locked choice; defaults to "Needs <condition>". */
+  lockedText?: string;
+  /** Script run when the choice is taken, e.g. `gold -= 10`. */
+  effect?: string;
+  /** Play Mode takes this choice by itself after this many seconds. */
+  timeout?: number;
+  /** Anything older saves carried. */
+  [key: string]: unknown;
 }
 
 export interface Board {

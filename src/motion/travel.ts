@@ -23,8 +23,8 @@ interface TravelOptions {
 
 /** Opening or closing a story. */
 export function travel(kind: 'open' | 'close', change: () => void, { ready, morph }: TravelOptions) {
-  const start = (document as Document & { startViewTransition?: (update: () => Promise<void>) => ViewTransition }).startViewTransition;
-  if (currentMotion() === 'off' || !start || document.visibilityState === 'hidden') {
+  const doc = document as Document & { startViewTransition?: (update: () => Promise<void>) => ViewTransition };
+  if (currentMotion() === 'off' || !doc.startViewTransition || document.visibilityState === 'hidden') {
     change();
     return;
   }
@@ -39,7 +39,7 @@ export function travel(kind: 'open' | 'close', change: () => void, { ready, morp
   const unname = () => named.splice(0).forEach((el) => (el.style.viewTransitionName = ''));
   name();
   document.documentElement.dataset.travel = kind;
-  const transition = start.call(document, async () => {
+  const transition = doc.startViewTransition(async () => {
     // Only one element may carry the name at a time.
     unname();
     change();

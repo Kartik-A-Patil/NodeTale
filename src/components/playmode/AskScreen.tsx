@@ -23,7 +23,7 @@ export const AskScreen: React.FC<AskScreenProps> = ({ title, questions, onAnswer
     return typeof a !== "string" || a.trim() === "";
   });
 
-  const submit = (e: React.FormEvent) => {
+  const submit = (e: React.SubmitEvent) => {
     e.preventDefault();
     if (paused || missing.length) return;
     onAnswer(Object.fromEntries(questions.map((q) => [q.id, q.type === "number" ? Number(answers[q.id]) : answers[q.id]])));

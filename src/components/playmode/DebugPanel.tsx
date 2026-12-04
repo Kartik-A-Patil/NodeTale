@@ -176,7 +176,7 @@ const VariableRow: React.FC<{ variable: Variable; startValue: Variable["value"] 
 
   if (type === VariableType.ARRAY && isArrayValue(value)) {
     const items = value.elements;
-    const itemType = value.elementType as Prim;
+    const itemType = value.elementType;
     const setItems = (next: typeof items) => onChange({ ...value, elements: next });
     return (
       <div className="flex flex-col gap-1">
@@ -193,8 +193,8 @@ const VariableRow: React.FC<{ variable: Variable; startValue: Variable["value"] 
               <div key={i} className="flex items-center gap-2 text-zinc-300">
                 <span className="min-w-[20px] text-zinc-600">{i}</span>
                 <span className="flex-1" />
-                <TypedInput type={itemType} value={item} label={`${name} item ${i}`} onCommit={(v) => setItems(items.map((x, j) => (j === i ? v : x)) as typeof items)} />
-                <button onClick={() => setItems(items.filter((_, j) => j !== i) as typeof items)} className="text-zinc-500 hover:text-rose-400" aria-label={`Remove item ${i}`} title="Remove">×</button>
+                <TypedInput type={itemType} value={item} label={`${name} item ${i}`} onCommit={(v) => setItems(items.map((x, j) => (j === i ? v : x)))} />
+                <button onClick={() => setItems(items.filter((_, j) => j !== i))} className="text-zinc-500 hover:text-rose-400" aria-label={`Remove item ${i}`} title="Remove">×</button>
               </div>
             ))}
             <button onClick={() => setItems([...items, blank[itemType]] as typeof items)} className="text-zinc-400 hover:text-zinc-100">+ add {TYPE_NAME[itemType]}</button>
@@ -222,7 +222,7 @@ const VariableRow: React.FC<{ variable: Variable; startValue: Variable["value"] 
               return (
                 <div key={key} className="flex items-center gap-2 text-zinc-300">
                   <span className="min-w-0 flex-1 truncate text-zinc-500">{key}</span>
-                  <TypedInput type={entry.type as Prim} value={entry.value} label={`${name}.${key}`}
+                  <TypedInput type={entry.type} value={entry.value} label={`${name}.${key}`}
                     onCommit={(v) => onChange({ keys: { ...value.keys, [key]: { ...entry, value: v } } })} />
                 </div>
               );

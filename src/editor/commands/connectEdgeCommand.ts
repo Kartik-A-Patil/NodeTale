@@ -1,9 +1,10 @@
-import { addEdge, Edge } from 'reactflow';
+import { addEdge } from 'reactflow';
+import type { CanvasEdge } from '../../adapters/reactFlow';
 import { Command, CommandContext } from './types';
 
 // Covers onConnect. `edgeToRemove` is the existing branch edge a conditionNode's
 // single-output-per-branch rule requires removing before adding the new one, if any.
-export function connectEdgeCommand(ctx: CommandContext, edgeToAdd: Edge, edgeToRemove?: Edge): Command {
+export function connectEdgeCommand(ctx: CommandContext, edgeToAdd: CanvasEdge, edgeToRemove?: CanvasEdge): Command {
   return {
     execute() {
       ctx.setEdges(eds => {
@@ -22,7 +23,7 @@ export function connectEdgeCommand(ctx: CommandContext, edgeToAdd: Edge, edgeToR
 
 /** Would connecting these add nothing? A branch case and a Set values node have
  *  one way out each, so they replace theirs rather than count as a repeat. */
-export function alreadyLinked(nodes: { id: string; type?: string }[], edges: Edge[], source: string, target: string, sourceHandle: string | null): boolean {
+export function alreadyLinked(nodes: { id: string; type?: string }[], edges: CanvasEdge[], source: string, target: string, sourceHandle: string | null): boolean {
   const branch = nodes.find((n) => n.id === source)?.type === 'conditionNode';
   return edges.some((e) => (e.source === source && e.target === target && (!branch || e.sourceHandle === sourceHandle))
     || (!branch && e.source === target && e.target === source));

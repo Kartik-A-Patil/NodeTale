@@ -1,5 +1,5 @@
 import { parseScript, parseExpression, ExpressionSyntaxError } from '../expression/parser';
-import { evaluate, EvalContext, looseEqual } from '../expression/evaluator';
+import { add, evaluate, EvalContext, looseEqual } from '../expression/evaluator';
 import { Stmt } from '../expression/ast';
 import { ArrayValue, ObjectValue, VariableType, isArrayValue, isObjectValue } from '../../models/story';
 import { VARIABLE_PATTERN, decodeEntities } from '../../utils/html';
@@ -209,7 +209,7 @@ export function runScript(code: string, readScope: Record<string, unknown>, rng?
       const rhs = evaluate(stmt.value, ctx);
       const current = live[stmt.name];
       if (stmt.op === '=') live[stmt.name] = rhs;
-      else if (stmt.op === '+=') live[stmt.name] = (current as any) + (rhs as any);
+      else if (stmt.op === '+=') live[stmt.name] = add(current, rhs);
       else if (stmt.op === '-=') live[stmt.name] = (current as number) - (rhs as number);
       else if (stmt.op === '*=') live[stmt.name] = (current as number) * (rhs as number);
       else if (stmt.op === '/=') live[stmt.name] = (current as number) / (rhs as number);

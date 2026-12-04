@@ -58,7 +58,7 @@ export function VariableRow({ variable, uses, readOnly, expanded, onExpand, onRe
               <span className="truncate">{summary}</span>
             </button>
           ) : (
-            <ValueInput type={type as VariableType.BOOLEAN | VariableType.NUMBER | VariableType.STRING} value={variable.value as string | number | boolean}
+            <ValueInput type={type} value={variable.value as string | number | boolean}
               readOnly={readOnly} label={`${name} starting value`} onChange={(next) => onChange({ value: next })} />
           )}
         </div>

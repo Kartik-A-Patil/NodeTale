@@ -1,11 +1,12 @@
 // Where a node's connection dots really are. Measured by the canvas, never
 // guessed from row heights: a guess a pixel out per row drifts down the node.
-import { internalsSymbol, Node } from 'reactflow';
+import { internalsSymbol } from 'reactflow';
+import type { CanvasNode } from '../../adapters/reactFlow';
 
 export const hasDots = (type: string | undefined) => type === 'conditionNode' || type === 'setNode';
 
 /** "id:x,y;…", each dot's middle relative to its node. A string, so it compares cheaply. */
-export const measuredDots = (node: Node): string =>
+export const measuredDots = (node: CanvasNode): string =>
   (node[internalsSymbol]?.handleBounds?.source ?? [])
     .map((h) => `${h.id ?? ''}:${Math.round((h.x + h.width / 2) * 10) / 10},${Math.round((h.y + h.height / 2) * 10) / 10}`)
     .join(';');

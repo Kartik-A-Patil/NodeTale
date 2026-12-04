@@ -51,12 +51,12 @@ export function createChannel<K extends JobKind>(
         worker.onerror = () => {
           worker?.terminate();
           worker = null;
-          if (running) here(running);
+          if (running) void here(running);
         };
       }
     }
     if (worker) worker.postMessage(request);
-    else here(request);
+    else void here(request);
   };
 
   function finish(reply: Reply) {

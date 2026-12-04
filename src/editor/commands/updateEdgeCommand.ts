@@ -1,15 +1,15 @@
-import { Edge } from 'reactflow';
 import { Command, CommandContext } from './types';
+import type { CanvasEdge } from '../../adapters/reactFlow';
 
 // Generic patch command for edges, mirroring updateNodeCommand. Covers
 // updateEdgeData, updateEdgeColor, and updateEdgeLabel.
 export function updateEdgeCommand(
   ctx: CommandContext,
   edgeId: string,
-  applyPatch: (edge: Edge) => Edge,
+  applyPatch: (edge: CanvasEdge) => CanvasEdge,
   mergeKey?: string
 ): Command {
-  let before: Edge | undefined;
+  let before: CanvasEdge | undefined;
 
   return {
     mergeKey,

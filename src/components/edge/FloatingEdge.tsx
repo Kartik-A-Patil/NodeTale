@@ -1,5 +1,6 @@
 import { memo, useCallback } from 'react';
-import { useStore, getSmoothStepPath, EdgeProps, Node, Position, EdgeLabelRenderer, ReactFlowState } from 'reactflow';
+import type { CanvasNode } from '../../adapters/reactFlow';
+import { useStore, getSmoothStepPath, EdgeProps, Position, EdgeLabelRenderer, ReactFlowState } from 'reactflow';
 import { Pencil, Sparkles, Lock, Zap, Timer, SlidersHorizontal } from 'lucide-react';
 import { getEdgeParams, HandlePoint, NodeGeometry } from '../../utils/EdgeUtils';
 import { arrowPath, connectionCurve, Curve, linePath, middle, OUT, straightCurve } from '../../core/canvas/curve';
@@ -10,13 +11,14 @@ import { autoEdgeLabel, edgeLabelWidth, choiceRulesOf, ChoiceRules, toggleLabelM
 import { ChoiceRulesPopover } from './ChoiceRulesPopover';
 import { Branch } from '../../models/story';
 import { useEditor } from '../../editor/EditorContext';
+import type { EdgeData } from '../../models/story';
 
 /** The small round buttons that appear on a label's corners on hover. */
 const cornerButton = 'nodrag absolute -top-2 p-0.5 rounded-full border border-nt-line bg-nt-raised text-nt-ink-2 hover:text-nt-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity';
 
 type EndpointGeometry = NodeGeometry & { type?: string; branches?: Branch[]; label?: string; dots?: string };
 
-const toGeometry = (node: Node | undefined): EndpointGeometry | null =>
+const toGeometry = (node: CanvasNode | undefined): EndpointGeometry | null =>
   node
     ? {
         type: node.type,
@@ -25,7 +27,7 @@ const toGeometry = (node: Node | undefined): EndpointGeometry | null =>
         width: node.width ?? 0,
         height: node.height ?? 0,
         // Only condition sources are labelled by branch.
-        branches: node.type === 'conditionNode' ? node.data?.branches : undefined,
+        branches: node.type === 'conditionNode' && 'branches' in node.data ? node.data.branches : undefined,
         // Where its dots really are, as the browser laid them out.
         dots: hasDots(node.type) ? measuredDots(node) : undefined,
         // The auto label reads the target's title (and, harmlessly, the
@@ -49,7 +51,7 @@ const getBranchHandle = (node: EndpointGeometry, handleId: string | null | undef
   return { x: node.x + width, y: node.y + (node.height > 0 ? node.height : 100) / 2, position: Position.Right };
 };
 
-function FloatingEdge({ id, source, target, sourceHandleId, style, selected, data, label, labelStyle }: EdgeProps) {
+function FloatingEdge({ id, source, target, sourceHandleId, style, selected, data, label, labelStyle }: EdgeProps<EdgeData>) {
   // ReactFlow rebuilds every node's internals object on each nodes update, so
   // selecting the node itself re-rendered every edge on every drag frame.
   // Selecting just the geometry (compared field-by-field) limits re-renders

@@ -26,6 +26,12 @@ function readKey(target: unknown, key: string | number): unknown {
 
 // Authors aren't programmers: "5" == 5 should hold, and two lists with the
 // same items are the same list.
+/** `+` as JavaScript does it for script values: text joins, numbers add. */
+export function add(a: unknown, b: unknown): unknown {
+  const joins = (v: unknown) => typeof v === 'string' || (typeof v === 'object' && v !== null);
+  return joins(a) || joins(b) ? String(a) + String(b) : Number(a) + Number(b);
+}
+
 export function looseEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (typeof a === 'number' && typeof b === 'string') return b.trim() !== '' && Number(b) === a;
@@ -55,7 +61,7 @@ export function evaluate(expr: Expr, ctx: EvalContext): unknown {
       const right = evaluate(expr.right, ctx);
 
       switch (expr.op) {
-        case '+': return (left as any) + (right as any);
+        case '+': return add(left, right);
         case '-': return (left as number) - (right as number);
         case '*': return (left as number) * (right as number);
         case '/': return (left as number) / (right as number);
@@ -67,7 +73,7 @@ export function evaluate(expr: Expr, ctx: EvalContext): unknown {
         case '>=': return Number(left) >= Number(right);
         case '<=': return Number(left) <= Number(right);
       }
-      throw new Error(`Unsupported operator: ${(expr as any).op}`);
+      throw new Error(`Unsupported operator: ${String((expr as { op: unknown }).op)}`);
     }
 
     case 'ternary':

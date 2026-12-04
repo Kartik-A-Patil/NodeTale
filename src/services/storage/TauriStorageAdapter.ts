@@ -13,6 +13,8 @@ const EXTENSIONS: Record<string, string> = {
   mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
 };
 
+// ponytail: trusts the shape of what the app itself wrote.
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
 const parse = <T>(text: string): T | null => {
   try {
     return JSON.parse(text) as T;
@@ -67,7 +69,7 @@ export class TauriStorageAdapter implements StorageAdapter {
     // The story is saved; the list is only a convenience, so its failing mustn't
     // look like the save failing.
     await this.relist((all) => [...all.filter((s) => s.id !== stamped.id), buildProjectSummary(stamped)])
-      .catch((err) => console.error('Failed to update the story list', err));
+      .catch((err: unknown) => console.error('Failed to update the story list', err));
   }
 
   async loadProject(idOrName: string): Promise<Project | null> {
@@ -103,7 +105,7 @@ export class TauriStorageAdapter implements StorageAdapter {
   }
 
   private relist(change: (all: ProjectSummary[]) => ProjectSummary[]): Promise<void> {
-    const next = this.listing.then(async () => this.call<void>('save_summaries', { json: JSON.stringify(change(await this.summaries())) }));
+    const next = this.listing.then(async () => this.call<undefined>('save_summaries', { json: JSON.stringify(change(await this.summaries())) }));
     this.listing = next.catch(() => {});
     return next;
   }

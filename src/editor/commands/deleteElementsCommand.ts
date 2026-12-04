@@ -1,12 +1,11 @@
-import { CanvasNode } from '../../adapters/reactFlow';
-import { Edge } from 'reactflow';
+import { CanvasNode, CanvasEdge } from '../../adapters/reactFlow';
 import { Command, CommandContext } from './types';
 
 // Batch delete for the keyboard Delete-key handler: removes the given node ids and
 // any edges connected to them, as a single history entry.
 export function deleteElementsCommand(ctx: CommandContext, nodeIds: string[]): Command {
   let removedNodes: CanvasNode[] = [];
-  let removedEdges: Edge[] = [];
+  let removedEdges: CanvasEdge[] = [];
 
   return {
     execute() {

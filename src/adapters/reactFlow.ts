@@ -1,7 +1,14 @@
 import { Edge, MarkerType, Node } from 'reactflow';
-import { NodeData, StoryEdge, StoryNode, DEFAULT_EDGE_STROKE } from '../models/story';
+import { EdgeData, NodeData, StoryEdge, StoryNode, DEFAULT_EDGE_STROKE } from '../models/story';
 
 export type CanvasNode = Node<NodeData>;
+export type CanvasEdge = Edge<EdgeData>;
+
+// Fields only some node types carry, read from any node.
+export const nodeText = (data: NodeData): string | undefined =>
+  'content' in data && typeof data.content === 'string' ? data.content : 'text' in data ? data.text : undefined;
+export const nodeAssetIds = (data: NodeData): string[] => ('assets' in data && data.assets) || [];
+export const nodeDate = (data: NodeData): string | undefined => ('date' in data ? data.date : undefined);
 
 /** What every connection looks like on the canvas unless the author changed it.
  *  Not stored per edge: filled in here on load, and by new connections. */
@@ -18,7 +25,7 @@ export const toCanvasNode = (node: StoryNode): CanvasNode => ({
   position: { ...node.position },
   data: { ...node.data },
   selected: false,
-} as CanvasNode);
+});
 
 export const toStoryNode = (node: CanvasNode): StoryNode => ({
   id: node.id,
@@ -41,9 +48,9 @@ export const toCanvasEdge = (edge: StoryEdge): Edge => ({
   animated: false,
   markerEnd: EDGE_DEFAULTS.markerEnd,
   style: edge.style ?? EDGE_DEFAULTS.style,
-} as Edge);
+});
 
-export const toStoryEdge = (edge: Edge): StoryEdge => ({
+export const toStoryEdge = (edge: CanvasEdge): StoryEdge => ({
   id: edge.id,
   source: edge.source,
   target: edge.target,

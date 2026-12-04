@@ -30,7 +30,7 @@ export function useSuggestion() {
 
 interface SuggestionPopupProps {
   state: SuggestionState | null;
-  keyHandler: React.MutableRefObject<KeyHandler | null>;
+  keyHandler: React.RefObject<KeyHandler | null>;
   container: HTMLElement | null;
   /** Shown when nothing matches; without it the popup hides instead. */
   emptyText?: string;
@@ -59,7 +59,7 @@ export function SuggestionPopup({ state, keyHandler, container, emptyText, mono 
     const el = ref.current;
     const rect = state?.clientRect();
     if (!el || !rect) return;
-    computePosition({ getBoundingClientRect: () => rect }, el, {
+    void computePosition({ getBoundingClientRect: () => rect }, el, {
       strategy: 'fixed',
       placement: 'bottom-start',
       middleware: [offset(6), flip(), shift({ padding: 8 })],

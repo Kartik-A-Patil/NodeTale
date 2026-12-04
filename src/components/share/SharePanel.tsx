@@ -42,8 +42,9 @@ export const SharePanel = memo(function SharePanel({ projectId, session, onInvit
         if (invites.matches(text)) await invites.accept(text);
       } catch { /* not allowed here; the Paste button still works */ }
     };
-    window.addEventListener('focus', check);
-    return () => window.removeEventListener('focus', check);
+    const onFocus = () => void check();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
   }, [waiting.length]);
 
   if (!session && !mine.length) return null;

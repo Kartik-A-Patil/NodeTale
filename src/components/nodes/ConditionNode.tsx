@@ -16,7 +16,15 @@ const ConditionInput = ({
   autoFocus,
   onBlur,
   onKeyDown
-}: any) => {
+}: {
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  variables: Variable[];
+  placeholder?: string;
+  autoFocus?: boolean;
+  onBlur?: () => void;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+}) => {
   const renderHighlight = () => {
     if (!value) return <span className="text-nt-ink-3/70">{placeholder}</span>;
 
@@ -186,7 +194,7 @@ const ConditionNode = ({ id, data, selected }: NodeProps<ConditionNodeData>) => 
                 ) : (
                   <ConditionInput
                     value={branch.condition}
-                    onChange={(e: any) => editBranch(index, e.target.value)}
+                    onChange={(e) => editBranch(index, e.target.value)}
                     variables={variables}
                     placeholder="Enter condition here..."
                   />

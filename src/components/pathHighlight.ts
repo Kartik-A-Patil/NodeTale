@@ -1,8 +1,7 @@
-import type { Edge } from 'reactflow';
-import { CanvasNode } from '../adapters/reactFlow';
+import { CanvasNode, CanvasEdge } from '../adapters/reactFlow';
 
 /** Class names only: drawn on the canvas, never stored. */
-export function withPathHighlight(nodes: CanvasNode[], edges: Edge[], id: string, path: { before: Set<string>; after: Set<string> }) {
+export function withPathHighlight(nodes: CanvasNode[], edges: CanvasEdge[], id: string, path: { before: Set<string>; after: Set<string> }) {
   const { before, after } = path;
   const mark = <T extends { className?: string }>(x: T, extra: string): T => ({ ...x, className: [x.className, extra].filter(Boolean).join(' ') });
   return {

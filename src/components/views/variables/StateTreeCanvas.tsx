@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FoldButton, linkPath, useFoldToggle } from '../folding';
-import { hierarchy, tree as d3tree, HierarchyPointNode } from 'd3-hierarchy';
+import { hierarchy, tree as d3tree } from 'd3-hierarchy';
 import { StateTree, StateTreeNode, pathTo } from '../../../core/sim/stateTree';
 import { Simulator, formatValue, branchLabel, valuesEqual } from '../../../core/sim/simulate';
 import { StoryGraph } from '../../../core/graph/storyGraph';
@@ -35,7 +35,7 @@ interface StateTreeCanvasProps {
   onSelect: (key: string) => void;
   onShowMore: () => void;
   /** Exposes fit/zoom to the frame header. */
-  controlsRef: React.MutableRefObject<{ fit: () => void; zoomBy: (k: number) => void } | null>;
+  controlsRef: React.RefObject<{ fit: () => void; zoomBy: (k: number) => void } | null>;
 }
 
 type Tone = 'change' | 'branch' | 'danger' | 'muted' | 'watch';
@@ -206,7 +206,7 @@ export function StateTreeCanvas({ tree, sim, graph, watch, selectedKey, onSelect
     );
   }
 
-  const nodes = layout.descendants() as HierarchyPointNode<StateTreeNode>[];
+  const nodes = layout.descendants();
 
   return (
     <div ref={frameRef} className="relative h-full w-full">

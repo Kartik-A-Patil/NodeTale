@@ -80,7 +80,7 @@ export function useZoomPan(
     const behavior = behaviorRef.current;
     if (!svg || !behavior) return;
     if (!content || onZoomRef.current) {
-      select(svg).call(behavior.transform, zoomIdentity);
+      behavior.transform(select(svg), zoomIdentity);
       return;
     }
     const box = content.getBBox();
@@ -94,11 +94,11 @@ export function useZoomPan(
       tx = padding - anchor[0] * k;
       ty = h / 2 - anchor[1] * k;
     }
-    select(svg).call(behavior.transform, zoomIdentity.translate(tx, ty).scale(k));
+    behavior.transform(select(svg), zoomIdentity.translate(tx, ty).scale(k));
   }, [svgRef, contentRef, minK]);
 
   const zoomBy = useCallback((factor: number) => {
-    if (svgRef.current && behaviorRef.current) select(svgRef.current).call(behaviorRef.current.scaleBy, factor);
+    if (svgRef.current && behaviorRef.current) behaviorRef.current.scaleBy(select(svgRef.current), factor);
   }, [svgRef]);
 
   /** Pan (keeping the zoom, but at least `minScale`) so a content point sits in the middle. */
@@ -107,7 +107,7 @@ export function useZoomPan(
     const behavior = behaviorRef.current;
     if (!svg || !behavior) return;
     const k = Math.max(zoomTransform(svg).k, minScale);
-    select(svg).call(behavior.transform, zoomIdentity.translate(svg.clientWidth / 2 - x * k, svg.clientHeight / 2 - y * k).scale(k));
+    behavior.transform(select(svg), zoomIdentity.translate(svg.clientWidth / 2 - x * k, svg.clientHeight / 2 - y * k).scale(k));
   }, [svgRef]);
 
   return { fit, zoomBy, centerOn };

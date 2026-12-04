@@ -1,6 +1,6 @@
 import { useExit } from "../motion/useExit";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Project, ElementNodeData, Asset } from "../models/story";
+import { Project, Asset } from "../models/story";
 import { sanitizeHtml } from "../utils/html";
 import { usePlayModeLogic } from "../hooks/usePlayMode";
 import { PlayControls } from "./playmode/PlayControls";
@@ -207,7 +207,7 @@ const PlayMode: React.FC<PlayModeProps> = ({
   // The scene's text as shown. Redone only when the text or the values change,
   // not on every render. Imported projects can carry arbitrary HTML; never
   // render it unsanitized.
-  const sceneHtml: string = currentNode?.type === "elementNode" ? (currentNode.data as ElementNodeData).content : "";
+  const sceneHtml: string = currentNode?.type === "elementNode" ? (currentNode.data).content : "";
   const processedContent = useMemo(
     () => sanitizeHtml(interpolateText(stripScriptBlocks(sceneHtml), values)),
     [sceneHtml, values]
@@ -248,7 +248,7 @@ const PlayMode: React.FC<PlayModeProps> = ({
     );
   }
 
-  const elementData = currentNode.data as ElementNodeData;
+  const elementData = currentNode.data;
 
   // Assets resolution
   const assets = elementData.assets

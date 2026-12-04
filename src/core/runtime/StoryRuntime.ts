@@ -224,7 +224,7 @@ export class StoryRuntime {
     const changes = isSetNode(node) ? node.data.changes ?? [] : [];
     const summary = changes
       .filter((c: ValueChange) => c.ask !== undefined && c.id in answers)
-      .map((c: ValueChange) => `${c.variable}: ${answers[c.id]}`)
+      .map((c: ValueChange) => `${c.variable}: ${String(answers[c.id])}`)
       .join(', ');
     this.history.push({ nodeId, values: this.values, choices: [], choice: summary || undefined });
     const before = this.values;

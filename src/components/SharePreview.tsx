@@ -80,7 +80,7 @@ export default function SharePreview() {
         await saveProject({ ...now, modifiedAt: Date.now() });
         markSynced(now);
         answer.current = null; // the connection now belongs to the session
-        if (!cancelled) navigate(`/${now.id}`, { replace: true });
+        if (!cancelled) void navigate(`/${now.id}`, { replace: true });
         return;
       }
       const saved = await finalizeAndSaveImportedProject({ ...received, modifiedAt: Date.now() });
@@ -88,7 +88,7 @@ export default function SharePreview() {
       setStory(saved);
       setStep('done');
       a.close();
-    })().catch((err) => !cancelled && setError(err instanceof Error ? err.message : String(err)));
+    })().catch((err: unknown) => !cancelled && setError(err instanceof Error ? err.message : String(err)));
     return () => {
       cancelled = true;
       answer.current?.close();

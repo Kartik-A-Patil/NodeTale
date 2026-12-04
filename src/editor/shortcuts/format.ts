@@ -1,6 +1,6 @@
 import { ShortcutKeys } from './types';
 
-const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
+const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.userAgent);
 
 const KEY_LABELS: Record<string, string> = {
   Delete: 'Del',
@@ -37,6 +37,6 @@ export function matchesShortcut(keys: ShortcutKeys, event: KeyboardEvent): boole
   const hasCtrlOrCmd = event.ctrlKey || event.metaKey;
   if (hasCtrlOrCmd !== wantsCtrlOrCmd) return false;
   if (event.shiftKey !== !!keys.shift) return false;
-  if (!!event.altKey !== !!keys.alt) return false;
+  if (event.altKey !== !!keys.alt) return false;
   return true;
 }

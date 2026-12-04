@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Edge, ReactFlowState, useStore, useStoreApi } from 'reactflow';
+import type { CanvasEdge } from '../../adapters/reactFlow';
+import { ReactFlowState, useStore, useStoreApi } from 'reactflow';
 import { focusSet, inverseZoom, zoomLevel, ZoomLevel } from '../../core/canvas/readability';
 
 type FocusNodes = Parameters<typeof focusSet>[0];
@@ -48,7 +49,7 @@ ${only('.react-flow__edge', 'data-testid', edges, 'rf__edge-')}, ${only('[data-e
 interface CanvasReadabilityProps {
   nodes: FocusNodes;
   /** Every connection, portals included: they are direct connections too. */
-  edges: Edge[];
+  edges: CanvasEdge[];
   /** Something else is deciding what's bright (Highlight path, a layout preview). */
   focusOff: boolean;
   /** The author chose titles-only cards when zoomed out. */

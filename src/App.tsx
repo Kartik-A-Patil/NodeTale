@@ -25,8 +25,8 @@ export default function App() {
   useMotionLevel();
 
   React.useEffect(() => {
-    runStorageMigration()
-      .then(() => shortenProjectIds().catch((err) => console.error('[Storage] Short ids failed', err)))
+    void runStorageMigration()
+      .then(() => shortenProjectIds().catch((err: unknown) => console.error('[Storage] Short ids failed', err)))
       .then(() => setIsMigrating(false));
   }, []);
 

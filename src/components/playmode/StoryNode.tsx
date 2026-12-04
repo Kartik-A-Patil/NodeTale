@@ -24,7 +24,7 @@ const MAX_STAGGER = 8; // long scenes don't make the player wait forever
 const noMotion = () => {
   if (typeof window === "undefined") return false;
   const level = document.documentElement.dataset.motion;
-  return level ? level === "off" : !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  return level ? level === "off" : typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 };
 
 const isTyping = (e: KeyboardEvent) =>

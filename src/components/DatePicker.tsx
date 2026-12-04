@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import type { CanvasNode } from '../adapters/reactFlow';
 import { createPortal } from 'react-dom';
 import { 
   Calendar as CalendarIcon, 
@@ -12,8 +13,10 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { nodeIconButton } from './nodes/nodeChrome';
-import { useReactFlow, Node } from 'reactflow';
+import { useReactFlow } from 'reactflow';
 import { ElementNodeData } from '../models/story';
+import type { EdgeData, NodeData } from '../models/story';
+import { nodeDate } from '../adapters/reactFlow';
 
 interface DatePickerProps {
   date: string | null;
@@ -27,7 +30,7 @@ export const DatePicker = ({ date, onChange, nodeId }: DatePickerProps) => {
   const [viewDate, setViewDate] = useState(new Date()); // For calendar navigation
   const timeInputRef = useRef<HTMLInputElement>(null);
   
-  const { getNodes, getEdges } = useReactFlow();
+  const { getNodes, getEdges } = useReactFlow<NodeData, EdgeData>();
 
   // Formatters
   const formatDate = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -54,11 +57,12 @@ export const DatePicker = ({ date, onChange, nodeId }: DatePickerProps) => {
 
         connectedNodeIds.forEach(id => {
           const node = nodes.find(n => n.id === id);
-          if (node?.data?.date) {
-            const t = new Date(node.data.date).getTime();
+          const date = node && nodeDate(node.data);
+          if (date) {
+            const t = new Date(date).getTime();
             if (t > maxTime) {
               maxTime = t;
-              bestDate = new Date(node.data.date);
+              bestDate = new Date(date);
             }
           }
         });
@@ -67,11 +71,12 @@ export const DatePicker = ({ date, onChange, nodeId }: DatePickerProps) => {
         if (!bestDate) {
            // Find the node with the latest date
            nodes.forEach(node => {
-             if (node.data?.date) {
-               const t = new Date(node.data.date).getTime();
+             const date = nodeDate(node.data);
+             if (date) {
+               const t = new Date(date).getTime();
                if (t > maxTime) {
                  maxTime = t;
-                 bestDate = new Date(node.data.date);
+                 bestDate = new Date(date);
                }
              }
            });
@@ -107,7 +112,7 @@ export const DatePicker = ({ date, onChange, nodeId }: DatePickerProps) => {
         const otherId = e.source === nodeId ? e.target : e.source;
         return nodes.find(n => n.id === otherId);
       })
-      .filter((n): n is Node<ElementNodeData> => !!n && !!n.data?.date)
+      .filter((n): n is CanvasNode & { data: ElementNodeData } => !!n && 'date' in n.data && !!n.data.date)
       .map(n => ({
         id: n.id,
         label: n.data.label || 'Untitled',

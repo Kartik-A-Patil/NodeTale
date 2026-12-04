@@ -1,8 +1,8 @@
-import { Edge } from 'reactflow';
 import { Command, CommandContext } from './types';
+import type { CanvasEdge } from '../../adapters/reactFlow';
 
 export function deleteEdgeCommand(ctx: CommandContext, edgeId: string): Command {
-  let removed: Edge | undefined;
+  let removed: CanvasEdge | undefined;
 
   return {
     execute() {

@@ -1,30 +1,29 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { Project } from '../models/story';
-import { CanvasNode } from '../adapters/reactFlow';
+import { NodeData, Project } from '../models/story';
+import { CanvasNode, CanvasEdge } from '../adapters/reactFlow';
 import { INITIAL_PROJECT } from '../constants';
 import { saveProject, loadProject } from '../services/storageService';
 import { upgradeToPortals } from '../services/backups';
 import { liveSession } from '../services/liveSession';
-import { Node, Edge } from 'reactflow';
 import { withDefaultZIndex } from '../core/nodes/nodeRegistry';
 import { computeBoardHash, hashString } from '../utils/contentHash';
 import { toCanvasEdge, toCanvasNode, toStoryEdge, toStoryNode } from '../adapters/reactFlow';
 
 const isDev = import.meta.env.DEV;
 
-const normalizeNodeDimensions = (node: Node): Node => {
-  const style: Record<string, any> = { ...(node as any).style };
-  const hasWidth = typeof (node as any).width === 'number';
-  const hasHeight = typeof (node as any).height === 'number';
+const normalizeNodeDimensions = (node: CanvasNode): CanvasNode => {
+  const style: Record<string, unknown> = { ...node.style };
+  const hasWidth = typeof node.width === 'number';
+  const hasHeight = typeof node.height === 'number';
   const styleHasWidth = typeof style.width === 'number';
   const styleHasHeight = typeof style.height === 'number';
 
-  if (hasWidth && !styleHasWidth) style.width = (node as any).width;
+  if (hasWidth && !styleHasWidth) style.width = node.width;
   // A scene fits its text: only a height set with the resize grip (kept in
   // style.height) holds it, never one measured on a past save.
-  if (hasHeight && !styleHasHeight && node.type !== 'elementNode') style.height = (node as any).height;
+  if (hasHeight && !styleHasHeight && node.type !== 'elementNode') style.height = node.height;
 
-  const z = (node as any).zIndex ?? style.zIndex;
+  const z = node.zIndex ?? style.zIndex;
   if (typeof z === 'number') style.zIndex = z;
 
   return { ...node, ...(Object.keys(style).length ? { style } : {}) };
@@ -32,11 +31,11 @@ const normalizeNodeDimensions = (node: Node): Node => {
 
 // Saves from before EditorContext copied the project's variables/assets into
 // every node's data; drop those copies when such a board is loaded.
-const stripContext = (nodes: Node[]): CanvasNode[] =>
+const stripContext = (nodes: CanvasNode[]): CanvasNode[] =>
   nodes.map(n => {
-    if (!n.data || !('variables' in n.data || 'projectAssets' in n.data)) return n as CanvasNode;
-    const { variables: _v, projectAssets: _a, ...data } = n.data;
-    return { ...n, data } as CanvasNode;
+    if (!n.data || !('variables' in n.data || 'projectAssets' in n.data)) return n;
+    const { variables: _v, projectAssets: _a, ...data } = n.data as NodeData & { variables?: unknown; projectAssets?: unknown };
+    return { ...n, data };
   });
 
 // Labels used to be opt-in (data.labelEnabled) and always custom text. Every
@@ -44,17 +43,17 @@ const stripContext = (nodes: Node[]): CanvasNode[] =>
 // was set — carry forward any custom text a saved edge already had as
 // 'manual', so older projects don't lose it; an edge that never had a label
 // just starts on 'auto' like a fresh one.
-export const migrateEdgeLabel = (e: Edge): Edge => {
+export const migrateEdgeLabel = (e: CanvasEdge): CanvasEdge => {
   if (e.data?.labelEnabled === undefined) return e;
-  const keepCustom = !!e.data.labelEnabled && !!e.label;
+  const keepCustom = e.data.labelEnabled && !!e.label;
   const { labelEnabled: _labelEnabled, ...restData } = e.data;
   return { ...e, label: keepCustom ? e.label : '', data: { ...restData, manualLabel: keepCustom } };
 };
 
 // Brings a stored board up to what the editor expects, once at load (these used
 // to be enforced by per-node mount effects and a forever-running edge effect).
-const normalizeBoard = (nodes: Project['boards'][number]['nodes'], edges: Project['boards'][number]['edges']): { nodes: Node[]; edges: Edge[] } => ({
-  nodes: stripContext(nodes.map(toCanvasNode)).map(n => normalizeNodeDimensions(withDefaultZIndex(n as CanvasNode))),
+const normalizeBoard = (nodes: Project['boards'][number]['nodes'], edges: Project['boards'][number]['edges']): { nodes: CanvasNode[]; edges: CanvasEdge[] } => ({
+  nodes: stripContext(nodes.map(toCanvasNode)).map(n => normalizeNodeDimensions(withDefaultZIndex(n))),
   edges: edges.map(toCanvasEdge).map(migrateEdgeLabel),
 });
 
@@ -71,14 +70,14 @@ const projectMetaHash = (project: Project): string =>
     boards: project.boards.map((b) => [b.id, b.name, b.folder, b.id === project.activeBoardId ? 0 : `${b.nodes.length}:${b.edges.length}`]),
   }));
 
-const computeDirtyHash = (nodes: Node[], edges: Edge[], project: Project): string =>
+const computeDirtyHash = (nodes: CanvasNode[], edges: CanvasEdge[], project: Project): string =>
   `${computeBoardHash(nodes, edges)}::${projectMetaHash(project)}`;
 
 export function useProjectState(
-    nodes: Node[],
-    edges: Edge[],
-    setNodes: (nodes: Node[] | ((nds: Node[]) => Node[])) => void,
-    setEdges: (edges: Edge[] | ((eds: Edge[]) => Edge[])) => void,
+    nodes: CanvasNode[],
+    edges: CanvasEdge[],
+    setNodes: (nodes: CanvasNode[] | ((nds: CanvasNode[]) => CanvasNode[])) => void,
+    setEdges: (edges: CanvasEdge[] | ((eds: CanvasEdge[]) => CanvasEdge[])) => void,
     projectIdOrName?: string
 ) {
   const [project, setProject] = useState<Project>(INITIAL_PROJECT);
@@ -144,7 +143,7 @@ export function useProjectState(
         setIsInitializing(false);
       }
     };
-    load();
+    void load();
   }, [projectIdOrName, setNodes, setEdges]);
 
   useEffect(() => {
@@ -163,19 +162,19 @@ export function useProjectState(
             const boardIndex = prev.boards.findIndex(b => b.id === oldBoardId);
             // The board being left was deleted: nothing to carry over, but the deletion must be saved.
             if (boardIndex === -1) {
-              saveProject(prev);
+              void saveProject(prev);
               return prev;
             }
 
             const newBoards = [...prev.boards];
             newBoards[boardIndex] = {
                 ...newBoards[boardIndex],
-                nodes: nodesToSave.map(n => toStoryNode(n as CanvasNode)),
+                nodes: nodesToSave.map(n => toStoryNode(n)),
                 edges: edgesToSave.map(toStoryEdge)
             };
 
             const newProject = { ...prev, boards: newBoards };
-            saveProject(newProject);
+            void saveProject(newProject);
             return newProject;
         });
 
@@ -210,7 +209,7 @@ export function useProjectState(
           const newBoards = [...prev.boards];
           newBoards[boardIndex] = {
               ...newBoards[boardIndex],
-              nodes: nodesToSave.map(n => toStoryNode(n as CanvasNode)),
+              nodes: nodesToSave.map(n => toStoryNode(n)),
               edges: edgesToSave.map(toStoryEdge)
           };
 
@@ -223,7 +222,7 @@ export function useProjectState(
 
           saveProject(newProject).then(() => {
             setLastSaved(new Date());
-          }).catch((err) => {
+          }).catch((err: unknown) => {
             console.error('[useProjectState] ✗ Auto-save failed:', err);
           });
 
@@ -246,7 +245,7 @@ export function useProjectState(
         const newBoards = [...prev.boards];
         newBoards[boardIndex] = {
             ...newBoards[boardIndex],
-            nodes: nodesToSave.map(n => toStoryNode(n as CanvasNode)),
+            nodes: nodesToSave.map(n => toStoryNode(n)),
             edges: edgesToSave.map(toStoryEdge)
         };
 
@@ -254,7 +253,7 @@ export function useProjectState(
         lastSavedHashRef.current = computeDirtyHash(nodesToSave, edgesToSave, newProject);
         saveProject(newProject).then(() => {
           setLastSaved(new Date());
-        }).catch((e) => console.error('[useProjectState] ✗ Manual save failed:', e));
+        }).catch((e: unknown) => console.error('[useProjectState] ✗ Manual save failed:', e));
         return newProject;
     });
   }, [isInitializing]);
@@ -270,7 +269,7 @@ export function useProjectState(
       boards: current.boards.map(b =>
         b.id === current.activeBoardId ? {
           ...b,
-          nodes: nodesRef.current.map(n => toStoryNode(n as CanvasNode)),
+          nodes: nodesRef.current.map(n => toStoryNode(n)),
           edges: edgesRef.current.map(toStoryEdge),
         } : b
       ),

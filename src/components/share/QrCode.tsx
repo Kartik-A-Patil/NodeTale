@@ -6,7 +6,7 @@ export function QrCode({ text, size = 176 }: { text: string; size?: number }) {
   const [svg, setSvg] = useState('');
   useEffect(() => {
     let cancelled = false;
-    import('qrcode-generator').then(({ default: qrcode }) => {
+    void import('qrcode-generator').then(({ default: qrcode }) => {
       const qr = qrcode(0, 'M');
       qr.addData(text);
       qr.make();

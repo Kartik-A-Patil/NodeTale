@@ -13,6 +13,7 @@ import { requestNodeEdit } from '../components/nodes/nodeChrome';
 import { ViewMode, VIEW_MODES } from '../components/views/viewModes';
 import type { PanelId } from '../components/editor/EditorTopBar';
 import type { LinkRequest } from '../components/modals/LinkSceneDialog';
+import type { EdgeData, NodeData } from '../models/story';
 
 /** Node types a connection can be drawn out of. */
 export const LINKS_OUT = new Set(['elementNode', 'conditionNode', 'setNode']);
@@ -46,7 +47,7 @@ interface Args {
   addAtCenter: (type: NodeTypeKey) => void;
   duplicateNodes: (ids: string[]) => void;
   startPlayFromNode: (nodeId: string) => void;
-  reactFlowInstance: ReactFlowInstance | null;
+  reactFlowInstance: ReactFlowInstance<NodeData, EdgeData> | null;
   transfer: (ids: string[], toId: string | null, copy: boolean) => void;
   project: Project;
   setPanel: (panel: PanelId) => void;

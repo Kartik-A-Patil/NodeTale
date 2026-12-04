@@ -88,10 +88,10 @@ export const mapList = <T,>(list: T[], fn: (item: T) => T): T[] => {
 };
 
 // Stored and canvas nodes share this much.
-type NodeLike = { id: string; type?: string; data: any };
-type EdgeLike = { id: string; data?: any };
+type NodeLike = { id: string; type?: string; data: object };
+type EdgeLike = { id: string; data?: Record<string, unknown> };
 
-const withData = <N extends { data?: any }>(item: N, patch: object): N => ({ ...item, data: { ...item.data, ...patch } });
+const withData = <N extends { data?: object }>(item: N, patch: object): N => ({ ...item, data: { ...item.data, ...patch } });
 
 export function mapNodeFields<N extends NodeLike>(node: N, rewrite: Rewrite): N {
   const shape = node as unknown as { type?: string; data: NodeData };

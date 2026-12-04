@@ -175,7 +175,7 @@ export function receiveStory(ch: Channel, onProgress: (p: Progress) => void): Pr
           }, reject);
         }
       } catch (err) {
-        reject(err);
+        reject(err instanceof Error ? err : new Error(String(err)));
       }
     });
   });

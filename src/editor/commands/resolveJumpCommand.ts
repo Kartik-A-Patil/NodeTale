@@ -1,5 +1,4 @@
-import type { Edge } from 'reactflow';
-import { CanvasNode, toCanvasEdge } from '../../adapters/reactFlow';
+import { CanvasEdge, CanvasNode, toCanvasEdge } from '../../adapters/reactFlow';
 import { StoryEdge } from '../../models/story';
 import { Command, CommandContext } from './types';
 
@@ -7,7 +6,7 @@ import { Command, CommandContext } from './types';
 export function resolveJumpCommand(ctx: CommandContext, jumpId: string, edges: StoryEdge[]): Command {
   const next = new Map(edges.map((e) => [e.id, toCanvasEdge(e)]));
   let jump: CanvasNode | undefined;
-  let before = new Map<string, Edge>();
+  let before = new Map<string, CanvasEdge>();
   return {
     execute() {
       jump = ctx.getNodes().find((n) => n.id === jumpId);

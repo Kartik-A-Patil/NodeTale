@@ -21,10 +21,6 @@ export class WebStorageAdapter implements StorageAdapter {
     return this.urls.peek(id);
   }
 
-  constructor() {
-    // Singleton initialization could happen here or lazily
-  }
-
   private initDB(): Promise<IDBDatabase> {
     if (this.dbPromise) return this.dbPromise;
 
@@ -33,7 +29,7 @@ export class WebStorageAdapter implements StorageAdapter {
 
       request.onerror = (event) => {
         console.error('IndexedDB error:', event);
-        reject('Error opening database');
+        reject(new Error('Error opening database'));
       };
 
       request.onupgradeneeded = (event) => {
@@ -102,7 +98,7 @@ export class WebStorageAdapter implements StorageAdapter {
       const request = store.put(assetRecord);
 
       request.onsuccess = () => resolve(id);
-      request.onerror = () => reject('Error saving asset');
+      request.onerror = () => reject(new Error('Error saving asset'));
     });
   }
 
@@ -125,7 +121,7 @@ export class WebStorageAdapter implements StorageAdapter {
         this.urls.drop(id);
         resolve();
       };
-      request.onerror = () => reject('Error deleting asset');
+      request.onerror = () => reject(new Error('Error deleting asset'));
     });
   }
 
@@ -140,7 +136,7 @@ export class WebStorageAdapter implements StorageAdapter {
       transaction.objectStore(SUMMARY_STORE).put(toSummary(stamped));
 
       transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject('Error saving project');
+      transaction.onerror = () => reject(new Error('Error saving project'));
     });
   }
 
@@ -155,14 +151,14 @@ export class WebStorageAdapter implements StorageAdapter {
        
        request.onsuccess = () => {
          if (request.result) {
-            resolve(request.result);
+            resolve(request.result as Project);
          } else {
             // 2. Try by Name
             const index = store.index('name');
             const nameRequest = index.get(idOrName);
             
             nameRequest.onsuccess = () => {
-               resolve(nameRequest.result || null);
+               resolve((nameRequest.result as Project | undefined) ?? null);
             };
             nameRequest.onerror = () => {
                // Name lookup failed, return null (not found)
@@ -170,7 +166,7 @@ export class WebStorageAdapter implements StorageAdapter {
             }
          }
        };
-       request.onerror = () => reject('Error loading project');
+       request.onerror = () => reject(new Error('Error loading project'));
     });
   }
 
@@ -182,7 +178,7 @@ export class WebStorageAdapter implements StorageAdapter {
       const request = store.getAll();
 
       request.onsuccess = () => resolve(request.result || []);
-      request.onerror = () => reject('Error fetching projects');
+      request.onerror = () => reject(new Error('Error fetching projects'));
     });
   }
 
@@ -193,7 +189,7 @@ export class WebStorageAdapter implements StorageAdapter {
       const request = transaction.objectStore(SUMMARY_STORE).getAll();
 
       request.onsuccess = () => resolve(request.result || []);
-      request.onerror = () => reject('Error fetching project summaries');
+      request.onerror = () => reject(new Error('Error fetching project summaries'));
     });
   }
 
@@ -205,7 +201,7 @@ export class WebStorageAdapter implements StorageAdapter {
       transaction.objectStore(SUMMARY_STORE).delete(id);
 
       transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject('Error deleting project');
+      transaction.onerror = () => reject(new Error('Error deleting project'));
     });
   }
 
@@ -221,9 +217,9 @@ export class WebStorageAdapter implements StorageAdapter {
             reject(new Error(`Asset not found: ${id}`));
             return;
         }
-        resolve(request.result.data as Blob);
+        resolve((request.result as { data: Blob }).data);
       };
-      request.onerror = () => reject('Error getting asset data');
+      request.onerror = () => reject(new Error('Error getting asset data'));
     });
   }
 
@@ -284,7 +280,7 @@ export class WebStorageAdapter implements StorageAdapter {
         const store = transaction.objectStore(ASSET_STORE);
         const request = store.put(assetRecord);
         request.onsuccess = () => resolve();
-        request.onerror = () => reject('Error storing legacy asset');
+        request.onerror = () => reject(new Error('Error storing legacy asset'));
     });
   }
 }
