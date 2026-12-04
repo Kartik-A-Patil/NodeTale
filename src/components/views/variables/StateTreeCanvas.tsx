@@ -225,7 +225,7 @@ export function StateTreeCanvas({ tree, sim, graph, watch, selectedKey, onSelect
             const stub = link.target.data.kind !== 'scene';
             const d = linkPath({ source: [link.source.y + BOX_W / 2, link.source.x], target: [link.target.y - BOX_W / 2, link.target.x] }) ?? '';
             return (
-              <path key={link.target.data.key} data-morph={`to:${link.target.data.key}`} data-at={d}
+              <path key={link.target.data.key} data-morph={`to:${link.target.data.key}`} data-from={link.source.data.key} data-at={d}
                 d={d}
                 fill="none" strokeWidth={hot ? 2.25 : 1.5}
                 stroke={hot ? 'oklch(var(--nt-accent))' : stub ? 'oklch(var(--nt-line-strong))' : 'oklch(var(--nt-ink-3) / 0.6)'}
@@ -245,7 +245,7 @@ export function StateTreeCanvas({ tree, sim, graph, watch, selectedKey, onSelect
                 : d.kind === 'loop' ? `⟲ back to ${repeated}, same values`
                 : `↩ same state as ${repeated}`;
               return (
-                <g key={d.key} transform={`translate(${x},${y})`} data-state-key={d.key} data-morph={d.key} data-at={`translate(${x},${y})`}
+                <g key={d.key} transform={`translate(${x},${y})`} data-state-key={d.key} data-morph={d.key} data-from={n.parent?.data.key} data-at={`translate(${x},${y})`}
                   {...itemProps(d.kind === 'more' ? 'Show more states' : `${text}. Select the original`, () => (d.kind === 'more' ? onShowMore() : onSelect(d.repeats ?? d.key)))}>
                   <rect className="nt-focus-ring" x={-3} y={-3} width={BOX_W + 6} height={STUB_H + 6} rx={17} fill="none" stroke="oklch(var(--nt-focus))" strokeWidth={2} />
                   <rect width={BOX_W} height={STUB_H} rx={14} fill="oklch(var(--nt-bg))" stroke={d.kind === 'more' ? 'oklch(var(--nt-accent))' : 'oklch(var(--nt-line-strong))'} strokeDasharray="4 3" />
@@ -263,7 +263,7 @@ export function StateTreeCanvas({ tree, sim, graph, watch, selectedKey, onSelect
             const a11y = `${label(d.nodeId)}. ${lines.map((l) => l.text).join(' ')}${status ? `. ${status}` : ''}. Select to pin all values`;
 
             return (
-              <g key={d.key} transform={`translate(${x},${y})`} data-state-key={d.key} data-morph={d.key} data-at={`translate(${x},${y})`}>
+              <g key={d.key} transform={`translate(${x},${y})`} data-state-key={d.key} data-morph={d.key} data-from={n.parent?.data.key} data-at={`translate(${x},${y})`}>
                 <g {...itemProps(a11y, () => onSelect(d.key))} onMouseMove={(e) => show(e, card(d))} onMouseLeave={hide}>
                   <rect className="nt-focus-ring" x={-3} y={-3} width={BOX_W + 6} height={h + 6} rx={10} fill="none" stroke="oklch(var(--nt-focus))" strokeWidth={2} />
                   <rect width={BOX_W} height={h} rx={8} fill="oklch(var(--nt-surface))"

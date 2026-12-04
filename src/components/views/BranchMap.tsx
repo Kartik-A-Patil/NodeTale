@@ -30,7 +30,7 @@ const AUTO_COLLAPSE_DEPTH = 6;
 
 // The story from Start, each scene once. A scene sits after everything that
 // leads to it, so paths that meet again run forward to the same box.
-function buildTree(graph: StoryGraph): { root: TreeDatum; extras: Extra[] } | null {
+function buildTree(graph: StoryGraph): { root: TreeDatum; extras: Extra[]; parent: Map<string, GraphLink> } | null {
   if (!graph.startId) return null;
   const forward = (id: string) => (graph.out.get(id) ?? []).filter((l) => !graph.backEdges.has(l));
   const waiting = new Map<string, number>();
@@ -69,7 +69,7 @@ function buildTree(graph: StoryGraph): { root: TreeDatum; extras: Extra[] } | nu
   }
   const count = (d: TreeDatum): number => (d.descendants = d.children.reduce((n, c) => n + 1 + count(c), 0));
   count(root);
-  return { root, extras };
+  return { root, extras, parent };
 }
 
 export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; onFocusNode: FocusNode }) {
@@ -78,12 +78,13 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
   const frameRef = useRef<HTMLDivElement>(null);
   const { fit, zoomBy } = useZoomPan(svgRef, contentRef);
   // Assembles once, when first shown; later edits don't replay it.
-  const assembled = useRef(false);
+  const finishAssembling = useRef<(() => void) | null>(null);
   useEffect(() => {
-    if (assembled.current || !contentRef.current?.childElementCount) return;
-    assembled.current = true;
-    return assemble(contentRef.current);
+    if (finishAssembling.current || !contentRef.current?.childElementCount) return;
+    finishAssembling.current = assemble(contentRef.current);
   });
+  // Only leaving ends it early, not the next redraw.
+  useEffect(() => () => { finishAssembling.current?.(); finishAssembling.current = null; }, []);
   // Start (tree root) sits at (0, 0) in layout coords; anchor there when the map is too big to fit readably.
   const fitReadable = useCallback(() => fit({ minScale: 0.8, anchor: [-BOX_W / 2, 0] }), [fit]);
   const { tooltip, show, hide } = useTooltip(frameRef);
@@ -195,9 +196,16 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
 
   const nodes = layout.descendants();
   const placed = new Map(nodes.map((n) => [n.data.nodeId, n]));
-  const lineLook = (source: string, target: string) => {
+  /** Where a scene is drawn: itself, or the folded scene it is inside. */
+  const shownAt = (id: string) => {
+    let at: string | undefined = id;
+    while (at && !placed.has(at)) at = built?.parent.get(at)?.source;
+    return at ? placed.get(at) : undefined;
+  };
+  const drawnPairs = new Set<string>();
+  const lineLook = (source: string, target: string, branch = target) => {
     const on = hot === source || hot === target;
-    return { fill: 'none', stroke: on ? 'oklch(var(--nt-accent))' : branchColor(graph.branchOf.get(target)), strokeWidth: on ? 2.25 : 1.5, strokeOpacity: on ? 1 : hot ? 0.2 : 0.7 };
+    return { className: 'transition-[stroke,stroke-opacity,stroke-width] duration-200', fill: 'none', stroke: on ? 'oklch(var(--nt-accent))' : branchColor(graph.branchOf.get(branch)), strokeWidth: on ? 2.25 : 1.5, strokeOpacity: on ? 1 : hot ? 0.2 : 0.7 };
   };
 
   return (
@@ -212,22 +220,31 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
           {layout.links().map((link) => {
             const t = link.target.data;
             const d = linkPath({ source: [link.source.y + BOX_W / 2, link.source.x], target: [link.target.y - BOX_W / 2, link.target.x] }) ?? '';
-            return <path key={`${link.source.data.key}->${t.key}`} data-morph={`${link.source.data.key}->${t.key}`} data-at={d} d={d} {...lineLook(link.source.data.nodeId, t.nodeId)} />;
+            return <path key={`${link.source.data.key}->${t.key}`} data-morph={`${link.source.data.key}->${t.key}`} data-from={link.source.data.key} data-at={d} d={d} {...lineLook(link.source.data.nodeId, t.nodeId)} />;
           })}
           {(built?.extras ?? []).map((x) => {
-            const from = placed.get(x.source), to = placed.get(x.target);
-            if (!from || !to) return null;
+            const from = shownAt(x.source), to = shownAt(x.target);
+            // Folded away together, or already joined by a line.
+            if (!from || !to || from === to || (!x.loop && to.parent === from)) return null;
+            const pair = `${from.data.key}${x.loop ? '~>' : '=>'}${to.data.key}`;
+            if (drawnPairs.has(pair)) return null;
+            drawnPairs.add(pair);
+            const inside = to.data.nodeId !== x.target && `Leads to ${graph.nodes.get(x.target)?.label}, folded here`;
+            const step = to.depth - from.depth;
             // Loops go round underneath, and a path that skips ahead goes over the
             // scenes between; only a step to the next column runs straight there.
             const side = x.loop ? 1 : -1;
             const bend = (x.loop ? Math.max(from.x, to.x) : Math.min(from.x, to.x)) + side * (BOX_H / 2 + 40);
-            const d = x.loop || to.depth - from.depth > 1
+            const edge = from.y - BOX_W / 2;
+            const d = !x.loop && step === 0
+              ? `M${edge},${from.x}C${edge - 46},${from.x},${edge - 46},${to.x},${edge - 3},${to.x}`
+              : x.loop || step !== 1
               ? `M${from.y},${from.x + (side * BOX_H) / 2}C${from.y},${bend},${to.y},${bend},${to.y},${to.x + side * (BOX_H / 2 + 5)}`
               : linkPath({ source: [from.y + BOX_W / 2, from.x], target: [to.y - BOX_W / 2, to.x] }) ?? '';
             const key = `${x.source}${x.loop ? '~>' : '=>'}${x.target}`;
             return (
-              <path key={key} data-extra={x.loop ? 'loop' : 'join'} data-morph={key} data-at={d} d={d} {...lineLook(x.source, x.target)} strokeDasharray={x.loop ? '5 4' : undefined} markerEnd="url(#nt-branch-arrow)">
-                {x.label && <title>{x.label}</title>}
+              <path key={key} data-extra={x.loop ? 'loop' : 'join'} data-morph={key} data-from={from.data.key} data-to={to.data.key} data-at={d} d={d} {...lineLook(from.data.nodeId, to.data.nodeId, x.target)} strokeDasharray={x.loop ? '5 4' : undefined} markerEnd="url(#nt-branch-arrow)">
+                {(inside || x.label) && <title>{inside || x.label}</title>}
               </path>
             );
           })}
@@ -246,7 +263,7 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
             const isCollapsed = collapsed.has(d.key);
             const color = branchColor(tag);
             return (
-              <g key={d.key} transform={`translate(${x},${y})`} data-morph={d.key} data-at={`translate(${x},${y})`}>
+              <g key={d.key} transform={`translate(${x},${y})`} data-morph={d.key} data-from={n.parent?.data.key} data-at={`translate(${x},${y})`}>
                 {caption}
                 <g {...itemProps(`${node.label}, ${branchName(tag, graph.branchRoots)}${isEnding ? ', ending' : ''}${dead ? ', dead end' : ''}. Open on canvas`, () => onFocusNode(d.nodeId))}
                   onMouseEnter={() => setHot(d.nodeId)} onFocus={() => setHot(d.nodeId)} onBlur={() => setHot(null)}

@@ -18,6 +18,8 @@ export async function run({ base, shots, check }) {
         p.boards[0].edges.push({ id: 'to-' + id, source: from, target: id });
       };
       for (const side of ['Left', 'Right']) { add(side, start.id); for (const n of [1, 2, 3]) add(side + n, side); }
+      // Right2 hangs from the other tree, and Right leads there too.
+      p.boards[0].edges.push({ id: 'cross', source: 'Left1', target: 'Right2' });
       await s.saveProject(p);
       for (let i = 0; i < 20; i++) await s.saveProject({ ...p, id: 'extra' + i, name: 'Story ' + i });
       localStorage.removeItem('nodetale:motion');
@@ -45,6 +47,17 @@ export async function run({ base, shots, check }) {
     for (const type of ['keyDown', 'keyUp']) await b.send('Input.dispatchKeyEvent', { type, key: '2', code: 'Digit2', windowsVirtualKeyCode: 50, modifiers: 1 });
     await sleep(1800);
     const folds = `[...document.querySelectorAll('[aria-label="Branch map"] [aria-label^="Collapse "]')]`;
+    const cross = `document.querySelector('[data-extra][data-from="Right"]')`;
+    check('a line to another tree is drawn', await b.ev(`${cross}?.dataset.to === 'Right2'`));
+    await b.shot('branches-cross');
+    const fold = () => b.ev(`document.querySelector('[aria-label="Branch map"] [aria-label$="after Left"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+    await fold();
+    await sleep(900);
+    check('folding that tree keeps the line, to the folded scene', await b.ev(`${cross}?.dataset.to === 'Left'`));
+    await b.shot('branches-cross-folded');
+    await fold();
+    const path = await b.ev(`new Promise((resolve) => { const el = document.querySelector('[data-morph="Left1"]'); const xs = []; const t0 = performance.now(); const tick = () => { xs.push(Number(/-?[0-9.]+/.exec(el.getAttribute('transform'))[0])); if (performance.now() - t0 < 900) setTimeout(tick, 8); else resolve({ first: xs[0], most: Math.max(...xs), last: xs.at(-1) }); }; tick(); })`);
+    check('what unfolds springs out past its place and settles', path.first < path.last - 20 && path.most > path.last + 3, JSON.stringify(path));
     check('the branch map can fold', await b.ev(`${folds}.length > 1`));
     const watch = () => b.ev(`new Promise((resolve) => { let ghosts = 0, faded = 0; const seen = new Map(); const t0 = performance.now();
       const shown = (el) => (el.getAttribute(el.tagName === 'path' ? 'd' : 'transform') || '');

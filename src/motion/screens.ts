@@ -19,7 +19,7 @@ export function interruptible(tween: gsap.core.Animation, done?: () => void) {
 
 /**
  * The story builds from Start: each part of a left-to-right diagram appears in
- * order of how far along it is, and solid lines draw themselves.
+ * order of how far along it is: boxes spring into place, solid lines draw themselves.
  */
 export function assemble(root: Element): () => void {
   const level = currentMotion();
@@ -31,18 +31,22 @@ export function assemble(root: Element): () => void {
     interruptible(fade);
     return () => { fade.progress(1); };
   }
-  const x = new Map(parts.map((el) => [el, el.getBBox().x]));
+  // Both a box's transform and a line's path start with how far along it is.
+  const x = new Map(parts.map((el) => [el, Number(/-?[\d.]+/.exec(el.getAttribute('data-at') ?? '')?.[0] ?? 0)]));
   const xs = [...x.values()];
   const left = Math.min(...xs), span = Math.max(1, Math.max(...xs) - left);
   const timeline = gsap.timeline();
   for (const el of parts) {
-    const at = ((x.get(el)! - left) / span) * 0.55;
-    timeline.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.25, clearProps: 'opacity' }, at);
-    const path = el.querySelector<SVGPathElement>(':scope > path:not([stroke-dasharray])');
-    if (path && el.childElementCount === 1) {
-      const length = path.getTotalLength();
-      timeline.fromTo(path, { strokeDasharray: length, strokeDashoffset: length },
-        { strokeDashoffset: 0, duration: 0.3, ease: 'power2.inOut', clearProps: 'strokeDasharray,strokeDashoffset' }, at);
+    const at = ((x.get(el)! - left) / span) * 0.7;
+    timeline.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.2, clearProps: 'opacity' }, at);
+    const place = /^translate\(([^,]+),(.+)\)$/.exec(el.getAttribute('data-at') ?? '');
+    if (place) {
+      timeline.fromTo(el, { attr: { transform: `translate(${Number(place[1]) - 56},${place[2]})` } },
+        { attr: { transform: place[0] }, duration: 0.55, ease: 'back.out(1.8)' }, at);
+    } else if (el instanceof SVGPathElement && !el.hasAttribute('stroke-dasharray')) {
+      const length = el.getTotalLength();
+      timeline.fromTo(el, { strokeDasharray: length, strokeDashoffset: length },
+        { strokeDashoffset: 0, duration: 0.35, ease: 'power2.inOut', clearProps: 'strokeDasharray,strokeDashoffset' }, at);
     }
   }
   interruptible(timeline);

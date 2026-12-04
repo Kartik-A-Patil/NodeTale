@@ -58,9 +58,16 @@ export async function run({ base, shots, check }) {
     await click(q('button[aria-haspopup="menu"]'));
     await b.ev(`[...document.querySelectorAll('[role="menuitemradio"]')][0].click()`);
     await sleep(1200);
+    const opening = b.ev(`new Promise((resolve) => { const xs = []; const t0 = performance.now(); const tick = () => {
+      const box = document.querySelectorAll('svg[aria-label="Branch map"] > g > g[data-at]')[1];
+      if (box) xs.push(Number(/-?[0-9.]+/.exec(box.getAttribute('transform'))[0]));
+      if (performance.now() - t0 < 3500) setTimeout(tick, 8); else resolve({ places: new Set(xs).size, least: Math.min(...xs), most: Math.max(...xs), last: xs.at(-1) }); }; tick(); })`);
+    await sleep(100);
     await key('2');
     await b.until(`!!document.querySelector('svg[aria-label="Branch map"] g g')`);
     await sleep(1500);
+    const sprung = await opening;
+    check('its boxes spring into place', sprung.places > 5 && sprung.least < sprung.last - 20 && sprung.most > sprung.last + 2, JSON.stringify(sprung));
     check('the branch map assembles and ends fully shown', await b.ev(`[...document.querySelectorAll('svg[aria-label="Branch map"] > g > g')].every((g) => !g.style.opacity)`));
     await key('1');
 
