@@ -11,6 +11,13 @@ export async function run({ base, shots, check }) {
       const m = await import('/src/services/projectImport.ts');
       const s = await import('/src/services/storageService.ts');
       const p = await m.createExampleProject();
+      // A side story whose branches branch again: folding one moves its neighbours.
+      const start = p.boards[0].nodes.find((n) => n.data.label === 'Start') ?? p.boards[0].nodes[0];
+      const add = (id, from) => {
+        p.boards[0].nodes.push({ id, type: 'elementNode', position: { x: 0, y: 2000 }, data: { label: id, content: '' } });
+        p.boards[0].edges.push({ id: 'to-' + id, source: from, target: id });
+      };
+      for (const side of ['Left', 'Right']) { add(side, start.id); for (const n of [1, 2, 3]) add(side + n, side); }
       await s.saveProject(p);
       for (let i = 0; i < 20; i++) await s.saveProject({ ...p, id: 'extra' + i, name: 'Story ' + i });
       localStorage.removeItem('nodetale:motion');
@@ -68,7 +75,8 @@ export async function run({ base, shots, check }) {
     for (let i = 0; i < total && moved.most < 3; i++) {
       result = watch();
       await sleep(100);
-      await b.click(`${folds}[${i}]`);
+      // Some are off to the side of a long story.
+      await b.ev(`${folds}[${i}].dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
       moved = await result;
       if (await b.ev(`!!${expandAll}`)) { await b.click(expandAll); await sleep(600); }
     }

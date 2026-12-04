@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { assemble } from '../../motion/screens';
 import { FoldButton, linkPath, useFoldToggle } from './folding';
 import { hierarchy, tree } from 'd3-hierarchy';
-import { StoryGraph } from '../../core/graph/storyGraph';
+import { GraphLink, StoryGraph } from '../../core/graph/storyGraph';
 import {
   EmptyView, FocusNode, itemProps, LegendItem, NodeTooltip, Tooltip, ViewFrame,
   branchColor, branchMark, branchName, truncate, useTooltip, useZoomPan,
@@ -12,12 +12,13 @@ import { focusOutline } from '../ui/styles';
 interface TreeDatum {
   key: string;
   nodeId: string;
-  /** node: first time the story reaches it; join: reached again from elsewhere; loop: leads back to an earlier node. */
-  kind: 'node' | 'join' | 'loop';
   linkLabel?: string;
   children: TreeDatum[];
   descendants: number;
 }
+
+/** A way into a scene that already has its place: paths meeting again, or a loop back. */
+interface Extra { source: string; target: string; loop: boolean; label?: string }
 
 const ROW = 52;
 const COL = 270;
@@ -27,39 +28,48 @@ const BOX_H = 34;
 const AUTO_COLLAPSE_SIZE = 250;
 const AUTO_COLLAPSE_DEPTH = 6;
 
-// The story as a tree from Start. Each node appears once, where the story
-// first reaches it; later arrivals become "joins"/"loops" stubs so shared
-// paths and cycles stay visible without duplicating whole subtrees.
-function buildTree(graph: StoryGraph): TreeDatum | null {
+// The story from Start, each scene once. A scene sits after everything that
+// leads to it, so paths that meet again run forward to the same box.
+function buildTree(graph: StoryGraph): { root: TreeDatum; extras: Extra[] } | null {
   if (!graph.startId) return null;
-  const placed = new Set<string>([graph.startId]);
-  const make = (nodeId: string, key: string, linkLabel?: string): TreeDatum => ({ key, nodeId, kind: 'node', linkLabel, children: [], descendants: 0 });
-  const root = make(graph.startId, graph.startId);
-  const stack: TreeDatum[] = [root];
+  const forward = (id: string) => (graph.out.get(id) ?? []).filter((l) => !graph.backEdges.has(l));
+  const waiting = new Map<string, number>();
+  for (const id of graph.reachable) for (const l of forward(id)) waiting.set(l.target, (waiting.get(l.target) ?? 0) + 1);
+
+  const depth = new Map([[graph.startId, 0]]);
+  const parent = new Map<string, GraphLink>();
+  const ready = [graph.startId];
+  for (let id = ready.pop(); id !== undefined; id = ready.pop()) {
+    for (const l of forward(id)) {
+      const d = depth.get(id)! + 1;
+      if (d > (depth.get(l.target) ?? -1)) { depth.set(l.target, d); parent.set(l.target, l); }
+      const left = waiting.get(l.target)! - 1;
+      waiting.set(l.target, left);
+      if (left === 0) ready.push(l.target);
+    }
+  }
+
+  const extras: Extra[] = [];
+  const root: TreeDatum = { key: graph.startId, nodeId: graph.startId, children: [], descendants: 0 };
+  const stack = [root];
   while (stack.length) {
     const datum = stack.pop()!;
-    const links = graph.out.get(datum.nodeId) || [];
-    for (const link of links) {
-      if (placed.has(link.target)) {
-        datum.children.push({
-          key: `${datum.key}>${link.target}`,
-          nodeId: link.target,
-          kind: graph.backEdges.has(link) ? 'loop' : 'join',
-          linkLabel: link.label,
-          children: [],
-          descendants: 0,
-        });
-      } else {
-        placed.add(link.target);
-        const child = make(link.target, link.target, link.label);
+    const drawn = new Set<string>();
+    const links = graph.out.get(datum.nodeId) ?? [];
+    // Two choices to the same scene are one line.
+    for (const l of [...links].sort((a, b) => Number(parent.get(b.target) === b) - Number(parent.get(a.target) === a))) {
+      if (drawn.has(l.target)) continue;
+      drawn.add(l.target);
+      if (parent.get(l.target) === l) {
+        const child: TreeDatum = { key: l.target, nodeId: l.target, linkLabel: l.label, children: [], descendants: 0 };
         datum.children.push(child);
         stack.push(child);
-      }
+      } else extras.push({ source: datum.nodeId, target: l.target, loop: graph.backEdges.has(l), label: l.label });
     }
   }
   const count = (d: TreeDatum): number => (d.descendants = d.children.reduce((n, c) => n + 1 + count(c), 0));
   count(root);
-  return root;
+  return { root, extras };
 }
 
 export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; onFocusNode: FocusNode }) {
@@ -77,7 +87,10 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
   // Start (tree root) sits at (0, 0) in layout coords; anchor there when the map is too big to fit readably.
   const fitReadable = useCallback(() => fit({ minScale: 0.8, anchor: [-BOX_W / 2, 0] }), [fit]);
   const { tooltip, show, hide } = useTooltip(frameRef);
-  const data = useMemo(() => buildTree(graph), [graph]);
+  const built = useMemo(() => buildTree(graph), [graph]);
+  const data = built?.root;
+  /** The scene pointed at: its connections stand out. */
+  const [hot, setHot] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => {
     const folded = new Set<string>();
     if (!data || data.descendants < AUTO_COLLAPSE_SIZE) return folded;
@@ -122,7 +135,7 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
           {truncate(root.label, 18)}
         </LegendItem>
       ))}
-      <LegendItem swatch={<rect x="2" y="3" width="10" height="8" rx="4" fill="none" stroke="oklch(var(--nt-ink-3))" strokeDasharray="2 2" />}>joins / loops back</LegendItem>
+      {graph.backEdges.size > 0 && <LegendItem swatch={<path d="M1 4 C1 12 13 12 13 4" fill="none" stroke="oklch(var(--nt-ink-2))" strokeDasharray="3 2" />}>loops back</LegendItem>}
       <LegendItem swatch={<rect x="1" y="3" width="12" height="8" rx="2" fill="none" stroke="oklch(var(--nt-danger))" strokeDasharray="3 2" />}>dead end</LegendItem>
       {collapsed.size > 0 && (
         <button type="button" onClick={() => { morph(); setCollapsed(new Set()); }} className={`rounded-md border border-nt-line px-2 py-1 text-nt-ink-2 hover:bg-nt-raised hover:text-nt-ink ${focusOutline}`}>
@@ -181,22 +194,41 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
   }
 
   const nodes = layout.descendants();
+  const placed = new Map(nodes.map((n) => [n.data.nodeId, n]));
+  const lineLook = (source: string, target: string) => {
+    const on = hot === source || hot === target;
+    return { fill: 'none', stroke: on ? 'oklch(var(--nt-accent))' : branchColor(graph.branchOf.get(target)), strokeWidth: on ? 2.25 : 1.5, strokeOpacity: on ? 1 : hot ? 0.2 : 0.7 };
+  };
 
   return (
     <ViewFrame title="Branches" summary={summary} legend={legend} onFit={fitReadable} onZoom={zoomBy} aside={aside} frameRef={frameRef}>
       <svg ref={svgRef} className="h-full w-full cursor-grab active:cursor-grabbing" role="group" aria-label="Branch map">
+        <defs>
+          <marker id="nt-branch-arrow" viewBox="0 0 8 8" refX="5" refY="4" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+            <path d="M0 0 L8 4 L0 8 Z" fill="oklch(var(--nt-ink-2))" />
+          </marker>
+        </defs>
         <g ref={contentRef}>
           {layout.links().map((link) => {
             const t = link.target.data;
-            const start: [number, number] = [link.source.y + BOX_W / 2, link.source.x];
-            const end: [number, number] = [link.target.y - BOX_W / 2, link.target.x];
-            const stub = t.kind !== 'node';
+            const d = linkPath({ source: [link.source.y + BOX_W / 2, link.source.x], target: [link.target.y - BOX_W / 2, link.target.x] }) ?? '';
+            return <path key={`${link.source.data.key}->${t.key}`} data-morph={`${link.source.data.key}->${t.key}`} data-at={d} d={d} {...lineLook(link.source.data.nodeId, t.nodeId)} />;
+          })}
+          {(built?.extras ?? []).map((x) => {
+            const from = placed.get(x.source), to = placed.get(x.target);
+            if (!from || !to) return null;
+            // Loops go round underneath, and a path that skips ahead goes over the
+            // scenes between; only a step to the next column runs straight there.
+            const side = x.loop ? 1 : -1;
+            const bend = (x.loop ? Math.max(from.x, to.x) : Math.min(from.x, to.x)) + side * (BOX_H / 2 + 40);
+            const d = x.loop || to.depth - from.depth > 1
+              ? `M${from.y},${from.x + (side * BOX_H) / 2}C${from.y},${bend},${to.y},${bend},${to.y},${to.x + side * (BOX_H / 2 + 5)}`
+              : linkPath({ source: [from.y + BOX_W / 2, from.x], target: [to.y - BOX_W / 2, to.x] }) ?? '';
+            const key = `${x.source}${x.loop ? '~>' : '=>'}${x.target}`;
             return (
-              <g key={`${link.source.data.key}->${t.key}`}>
-                <path data-morph={`${link.source.data.key}->${t.key}`} data-at={linkPath({ source: start, target: end }) ?? ''}
-                  d={linkPath({ source: start, target: end }) ?? undefined} fill="none" stroke={stub ? 'oklch(var(--nt-line-strong))' : branchColor(graph.branchOf.get(t.nodeId))} strokeOpacity={stub ? 1 : 0.7} strokeWidth={1.5} strokeDasharray={stub ? '4 4' : undefined} />
-
-              </g>
+              <path key={key} data-extra={x.loop ? 'loop' : 'join'} data-morph={key} data-at={d} d={d} {...lineLook(x.source, x.target)} strokeDasharray={x.loop ? '5 4' : undefined} markerEnd="url(#nt-branch-arrow)">
+                {x.label && <title>{x.label}</title>}
+              </path>
             );
           })}
           {nodes.map((n) => {
@@ -204,19 +236,6 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
             const node = graph.nodes.get(d.nodeId)!;
             const x = n.y - BOX_W / 2;
             const y = n.x - BOX_H / 2;
-            if (d.kind !== 'node') {
-              const text = `${d.kind === 'loop' ? '⟲ loops to' : '↩ joins'} ${node.label}`;
-              return (
-                <g key={d.key} transform={`translate(${x},${y + 4})`} data-morph={d.key} data-at={`translate(${x},${y + 4})`} {...itemProps(`${text}. Open on canvas`, () => onFocusNode(d.nodeId))}
-                  onMouseMove={(e) => show(e, <NodeTooltip node={node} extra={d.kind === 'loop' ? 'This choice returns to an earlier scene.' : 'This path merges into a scene reached earlier.'} />)}
-                  onMouseLeave={hide}>
-                  <rect className="nt-focus-ring" x={-3} y={-3} width={BOX_W + 6} height={BOX_H - 2} rx={16} fill="none" stroke="oklch(var(--nt-focus))" strokeWidth={2} />
-                  <rect width={BOX_W} height={BOX_H - 8} rx={13} fill="oklch(var(--nt-bg))" stroke="oklch(var(--nt-line-strong))" strokeDasharray="4 3" />
-                  <text x={12} y={17} fontSize="11.5" fill="oklch(var(--nt-ink-2))">{truncate(text, 28)}</text>
-                  {d.linkLabel && <text x={2} y={-5} fontSize="10.5" fill="oklch(var(--nt-ink-3))">{truncate(d.linkLabel, 34)}</text>}
-                </g>
-              );
-            }
             const tag = graph.branchOf.get(d.nodeId);
             const dead = deadEndsByNode.get(d.nodeId);
             // Condition branch that leads here, as a caption above the box (the link gap is too short for it).
@@ -230,8 +249,9 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
               <g key={d.key} transform={`translate(${x},${y})`} data-morph={d.key} data-at={`translate(${x},${y})`}>
                 {caption}
                 <g {...itemProps(`${node.label}, ${branchName(tag, graph.branchRoots)}${isEnding ? ', ending' : ''}${dead ? ', dead end' : ''}. Open on canvas`, () => onFocusNode(d.nodeId))}
+                  onMouseEnter={() => setHot(d.nodeId)} onFocus={() => setHot(d.nodeId)} onBlur={() => setHot(null)}
                   onMouseMove={(e) => show(e, <NodeTooltip node={node} extra={<span>{branchName(tag, graph.branchRoots)}{isEnding ? ' · Ending' : ''}{dead ? ` · Dead end (${dead.join(', ')})` : ''}</span>} />)}
-                  onMouseLeave={hide}>
+                  onMouseLeave={() => { hide(); setHot(null); }}>
                   <rect className="nt-focus-ring" x={-3} y={-3} width={BOX_W + 6} height={BOX_H + 6} rx={9} fill="none" stroke="oklch(var(--nt-focus))" strokeWidth={2} />
                   <rect width={BOX_W} height={BOX_H} rx={7} fill="oklch(var(--nt-surface))"
                     stroke={dead ? 'oklch(var(--nt-danger))' : isStart ? 'oklch(var(--nt-accent))' : 'oklch(var(--nt-line))'}
