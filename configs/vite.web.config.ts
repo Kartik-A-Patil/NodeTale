@@ -23,6 +23,8 @@ export default defineConfig(({ mode }) => ({
     }
   },
   build: {
+    // The Rust core is awaited at the top of src/index.tsx.
+    target: 'es2022',
     outDir: 'dist',
     emptyOutDir: true,
     rollupOptions: {
