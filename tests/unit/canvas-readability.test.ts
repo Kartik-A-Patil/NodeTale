@@ -63,8 +63,8 @@ describe('what is in focus', () => {
     expect(ids(f.edges)).toEqual(['bc']);
   });
 
-  it('is nothing while a node is being dragged', () => {
-    expect(focusSet(board(['b'], { b: { dragging: true } }), edges)).toBeNull();
+  it('holds steady while the selection is dragged, so nothing blinks', () => {
+    expect(focusSet(board(['b'], { b: { dragging: true } }), edges)).toEqual(focusSet(board(['b']), edges));
   });
 
   it('includes what a selected section holds, and keeps the sections around focused nodes bright', () => {

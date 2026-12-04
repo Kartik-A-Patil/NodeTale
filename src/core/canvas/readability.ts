@@ -27,10 +27,9 @@ export function inverseZoom(zoom: number): number {
 interface FocusNode { id: string; selected?: boolean; dragging?: boolean; parentNode?: string }
 interface FocusEdge { id: string; source: string; target: string; selected?: boolean }
 
-/** The selection and its direct connections; null when nothing should dim
- *  (nothing selected, or a drag under way). */
+/** The selection and its direct connections; null when nothing is selected.
+ *  A drag keeps it: switching it off and on around a drag made the board blink. */
 export function focusSet(nodes: FocusNode[], edges: FocusEdge[]) {
-  if (nodes.some((n) => n.dragging)) return null;
   const chosen = new Set(nodes.filter((n) => n.selected).map((n) => n.id));
   if (!chosen.size && !edges.some((e) => e.selected)) return null;
   const parents = new Map(nodes.map((n) => [n.id, n.parentNode]));

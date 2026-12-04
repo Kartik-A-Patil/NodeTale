@@ -44,7 +44,7 @@ export async function run({ base, shots, check }) {
     };
 
     check('a node still starts with its card, which is what effects animate', await b.ev(`[...document.querySelectorAll('.react-flow__node')].every((n) => !n.firstElementChild.classList.contains('nt-resize'))`));
-    check('a scene with a time shows it', /14 Mar 2026 · \d\d:\d\d/.test(await b.ev(`${q(node('a') + ' [data-scene-time]')}?.textContent ?? ''`)));
+    check('a scene with a time shows it on its date icon', /14 Mar 2026 · \d\d:\d\d/.test(await b.ev(`${q(node('a') + ' [data-scene-time]')}?.getAttribute('data-scene-time') ?? ''`)));
     check('and one without shows nothing', await b.ev(`!${q(node('c') + ' [data-scene-time]')}`));
 
     // The grip comes with the pointer, and drags without selecting first.

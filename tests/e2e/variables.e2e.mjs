@@ -169,6 +169,15 @@ export async function run({ base, shots, check }) {
     await click(row('bag', '[data-entry="1"] [data-remove]'));
     check('and removed', await saved(`${items('bag')}.includes('["map"]')`));
     await click(row('bag', '[data-open-window]'));
+    // A modal covers the page, so a dropdown opened in one must be drawn inside it.
+    await click('dialog[open] button[aria-haspopup="menu"]');
+    check('a dropdown in a dialog opens on top of it', await b.ev(`(() => {
+      const item = document.querySelector('[role="menuitem"]'); if (!item) return false;
+      const r = item.getBoundingClientRect();
+      return item.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    })()`));
+    await press('Escape');
+    check('Escape closes the dropdown, not the dialog', await b.ev(`!document.querySelector('[role="menuitem"]') && ${has('dialog[open]')}`));
     check('the larger editor opens', await b.ev(has('dialog[open] [data-collection="list"]')));
     await b.shot('variables-window');
     await click('dialog[open] [data-add-entry]');

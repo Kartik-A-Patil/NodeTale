@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { nodeIconButton } from './nodes/nodeChrome';
+import { Hint } from './editor/Hint';
+import { sceneTime } from '../utils/sceneTime';
 import { useReactFlow } from 'reactflow';
 import { ElementNodeData } from '../models/story';
 import type { EdgeData, NodeData } from '../models/story';
@@ -194,15 +196,18 @@ export const DatePicker = ({ date, onChange, nodeId }: DatePickerProps) => {
   return (
     <>
       {/* Trigger */}
-      <button
-        type="button"
-        onClick={() => setIsOpen(true)}
-        className={clsx(nodeIconButton, date && "text-nt-accent hover:text-nt-accent")}
-        title={date ? `${formatDate(new Date(date))} ${formatTime(new Date(date))}` : "Set a date"}
-        aria-label={date ? `Date: ${formatDate(new Date(date))}` : "Set a date"}
-      >
-        <CalendarIcon size={14} />
-      </button>
+      {/* A set time lives on the icon: accented, and shown on hover. */}
+      <Hint label={date ? sceneTime(date) : "Set a date"} side="top">
+        <button
+          type="button"
+          data-scene-time={date ? sceneTime(date) : undefined}
+          onClick={() => setIsOpen(true)}
+          className={clsx(nodeIconButton, date && "text-nt-accent hover:text-nt-accent")}
+          aria-label={date ? `Date: ${sceneTime(date)}` : "Set a date"}
+        >
+          <CalendarIcon size={14} />
+        </button>
+      </Hint>
 
       {/* Modal */}
       {isOpen && createPortal(

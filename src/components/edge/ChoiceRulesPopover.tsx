@@ -19,7 +19,8 @@ export function ChoiceRulesPopover({ rules, onChange, children }: ChoiceRulesPop
         className="nodrag nopan w-72 space-y-4 border-nt-line bg-nt-surface p-3 text-xs text-nt-ink-2"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <TextField label="Only when, e.g. gold >= 50" className="font-mono"
+        <p className="text-nt-ink-3">Both optional. Leave If empty and Then runs every time.</p>
+        <TextField label="If, e.g. gold >= 50" className="font-mono"
           value={rules.condition ?? ''} onChange={(e) => onChange({ condition: e.target.value })} />
         {rules.condition?.trim() && (
           <>
@@ -31,7 +32,7 @@ export function ChoiceRulesPopover({ rules, onChange, children }: ChoiceRulesPop
             </label>
           </>
         )}
-        <TextAreaField label="When chosen, run, e.g. gold -= 10" className="font-mono"
+        <TextAreaField label="Then, e.g. gold -= 10" className="font-mono"
           value={rules.effect ?? ''} onChange={(e) => onChange({ effect: e.target.value })} />
         <TextField type="number" min={0} label="Take it by itself after (seconds)"
           aria-label="Seconds before this choice is taken automatically"

@@ -98,14 +98,12 @@ export function ScenarioPanel({
                 <p className="mb-1 text-nt-ink-3">Start sets this in its script, so the story overwrites the value below right away.</p>
               )}
               {v.type === VariableType.BOOLEAN ? (
-                <select id={id} value={String(value)} onChange={(e) => setValue(v.name, e.target.value === 'true')} className={field}>
-                  <option value="true">true</option>
-                  <option value="false">false</option>
-                </select>
+                <Select label={v.name} size="sm" value={String(value === true)} onChange={(t) => setValue(v.name, t === 'true')}
+                  options={[{ value: 'true', label: 'true' }, { value: 'false', label: 'false' }]} />
               ) : v.type === VariableType.NUMBER ? (
                 <NumberField id={id} value={Number(value)} onChange={(n) => setValue(v.name, n)} />
               ) : v.type === VariableType.STRING ? (
-                <input id={id} type="text" value={String(value)} className={field} onChange={(e) => setValue(v.name, e.target.value)} />
+                <input id={id} type="text" value={typeof value === 'string' ? value : formatValue(value)} className={field} onChange={(e) => setValue(v.name, e.target.value)} />
               ) : (
                 <p id={id} className="truncate rounded-md border border-nt-line px-2 py-1.5 font-mono text-nt-ink-3" title="Lists and objects are edited in the Variables sidebar">
                   {formatValue(value, 34)}

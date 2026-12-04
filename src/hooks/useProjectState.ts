@@ -11,7 +11,15 @@ import { toCanvasEdge, toCanvasNode, toStoryEdge, toStoryNode } from '../adapter
 
 const isDev = import.meta.env.DEV;
 
+// Logic nodes have no resize grip: they always fit their rows, so a size they
+// carry is a stale measurement (which left edges pointing inside the node).
+const FITS_CONTENT = new Set(['conditionNode', 'setNode', 'jumpNode']);
+
 const normalizeNodeDimensions = (node: CanvasNode): CanvasNode => {
+  if (FITS_CONTENT.has(node.type ?? '')) {
+    const { width: _w, height: _h, ...style } = node.style ?? {};
+    return { ...node, width: undefined, height: undefined, style };
+  }
   const style: Record<string, unknown> = { ...node.style };
   const hasWidth = typeof node.width === 'number';
   const hasHeight = typeof node.height === 'number';

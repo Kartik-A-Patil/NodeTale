@@ -1,4 +1,5 @@
-import { ReactNode, useEffect, useId, useRef } from 'react';
+import { ReactNode, useEffect, useRef } from 'react';
+import { Select } from '../../ui/select';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { ArrayValue, ObjectValue, VariableType, isArrayValue } from '../../../models/story';
 import { ItemType, keyProblem, moveEntry, moveItem, newKey, renameKey, retypeItems, retypeKey, defaultValue } from '../../../core/variables/collections';
@@ -9,23 +10,14 @@ import { iconButton, textButton } from './styles';
 const ITEM_TYPES: ItemType[] = [VariableType.STRING, VariableType.NUMBER, VariableType.BOOLEAN];
 const KEY_PROBLEMS = { empty: 'A key needs a name.', duplicate: 'There is already a key with that name.', reserved: 'That name can’t be used as a key.' };
 
-/** Item type as a row of radios: no popup, so it also works inside a dialog. */
-function ItemTypeRadios({ value, onChange, label, readOnly }: { value: ItemType; onChange: (type: ItemType) => void; label: string; readOnly: boolean }) {
-  const name = useId();
+/** Item type, as the app's dropdown (it also works inside a dialog). */
+function ItemTypeSelect({ value, onChange, label, readOnly }: { value: ItemType; onChange: (type: ItemType) => void; label: string; readOnly: boolean }) {
   return (
-    <span role="radiogroup" aria-label={label} className="inline-flex shrink-0 rounded-md border border-nt-line">
-      {ITEM_TYPES.map((type) => {
+    <Select label={label} size="sm" className="!w-28 shrink-0" value={value} disabled={readOnly} onChange={(t) => onChange(t as ItemType)}
+      options={ITEM_TYPES.map((type) => {
         const { icon: Icon, label: typeLabel, color } = variableTypeInfo(type);
-        return (
-          <label key={type} title={typeLabel}
-            className="flex h-6 w-7 cursor-pointer items-center justify-center rounded-md text-nt-ink-3 hover:text-nt-ink has-[:checked]:bg-nt-raised has-[:disabled]:cursor-default has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-nt-focus">
-            <input type="radio" name={name} value={type} data-item-type={type} className="sr-only" aria-label={typeLabel}
-              checked={value === type} disabled={readOnly} onChange={() => onChange(type)} />
-            <Icon size={12} aria-hidden="true" style={value === type ? { color } : undefined} />
-          </label>
-        );
-      })}
-    </span>
+        return { value: type, label: <span className="inline-flex items-center gap-1.5"><Icon size={12} aria-hidden style={{ color }} />{typeLabel}</span> };
+      })} />
   );
 }
 
@@ -99,7 +91,7 @@ export function CollectionEditor({ name, value, onChange, readOnly, extra }: Col
       {list && (
         <div className="flex items-center gap-2 text-xs text-nt-ink-3">
           <span>Items are</span>
-          <ItemTypeRadios value={list.elementType} readOnly={readOnly} label={`Type of ${name}’s items`}
+          <ItemTypeSelect value={list.elementType} readOnly={readOnly} label={`Type of ${name}’s items`}
             onChange={(type) => onChange(retypeItems(list, type))} />
           <span className="text-nt-ink-2">{variableTypeInfo(list.elementType).label}</span>
         </div>
@@ -125,7 +117,7 @@ export function CollectionEditor({ name, value, onChange, readOnly, extra }: Col
                   onChange(renameKey(object!, key, next));
                   return null;
                 }} />
-              <ItemTypeRadios value={entry.type} readOnly={readOnly} label={`Type of ${key}`} onChange={(type) => onChange(retypeKey(object!, key, type))} />
+              <ItemTypeSelect value={entry.type} readOnly={readOnly} label={`Type of ${key}`} onChange={(type) => onChange(retypeKey(object!, key, type))} />
             </div>
             <div className="flex items-center gap-1">
               <ValueInput type={entry.type} value={entry.value} readOnly={readOnly} label={`${name}.${key}`} className="flex-1"

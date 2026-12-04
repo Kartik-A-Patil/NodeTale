@@ -2,6 +2,10 @@ import { InputHTMLAttributes, useId, useState } from 'react';
 import { VariableType } from '../../../models/story';
 import type { ItemType, Primitive } from '../../../core/variables/collections';
 import { field, focusOutline } from './styles';
+import { formatValue } from '../../../core/sim/simulate';
+
+/** A value as text to edit; a list or object (a value of the wrong type) reads as itself, never [object Object]. */
+const asText = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : formatValue(v, 60));
 
 type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'>;
 
@@ -30,7 +34,7 @@ export function ValueInput({ type, value, onChange, readOnly, label, className =
   return (
     <input data-value type="text" inputMode={numeric ? 'decimal' : undefined} aria-label={label} readOnly={readOnly}
       className={`${field} font-mono text-ellipsis ${className}`}
-      value={draft ?? String(value)} title={String(value)} placeholder={numeric ? '0' : 'text'}
+      value={draft ?? asText(value)} title={asText(value)} placeholder={numeric ? '0' : 'text'}
       onChange={(e) => {
         const text = e.target.value;
         setDraft(text);

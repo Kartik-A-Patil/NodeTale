@@ -178,7 +178,7 @@ const Paths = () => (
 const VARIABLE_TYPES = [
   ['Text', 'name = "Alex"'],
   ['Number', 'gold = 10'],
-  ['True / false', 'hasKey = true'],
+  ['Boolean', 'hasKey = true'],
   ['List', 'inventory = push(inventory, "rope")'],
   ['Object', 'player = objectSpread(player, { hp: 50 })'],
 ];
@@ -214,7 +214,7 @@ const LogicBlocks = () => (
     <Heading>Decide inside a block</Heading>
     <Code>{'roll = random(1, 6)\nif (roll >= 5) {\n  gold += 20\n} else if (roll == 1) {\n  hp -= 10\n} else {\n  gold += 1\n}\nmood = hp > 50 ? "calm" : "shaken"'}</Code>
     <Heading>Choice rules</Heading>
-    <Text>Hover a connection out of a scene and click its sliders button. <strong className="text-nt-ink">Only when</strong> locks the choice until a condition holds (shown greyed out with a reason, or hidden). <strong className="text-nt-ink">When chosen, run</strong> is a logic block that runs as the player picks it, e.g. <Inline>gold -= 10</Inline>.</Text>
+    <Text>Hover a connection out of a scene and click its sliders button. Both are optional. <strong className="text-nt-ink">If</strong> locks the choice until a condition holds (shown greyed out with a reason, or hidden). <strong className="text-nt-ink">Then</strong> is a logic block that runs as the player picks it, e.g. <Inline>gold -= 10</Inline>.</Text>
     <Heading>Functions</Heading>
     <div className="overflow-hidden rounded-xl border border-nt-line">
       {SCRIPT_FUNCTIONS.map((fn) => (

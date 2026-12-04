@@ -137,7 +137,7 @@ export async function run({ base, shots, check }) {
     await b.mouse('mousePressed', from.x, from.y, 1);
     for (let i = 1; i <= 4; i++) await b.mouse('mouseMoved', from.x, from.y + i * 6, 1);
     await sleep(300);
-    check('nothing dims while dragging', (await opacity(node('x'))) === 1);
+    check('the dimming holds steady while dragging (no blink)', (await opacity(node('x'))) === dimmed);
     await b.mouse('mouseReleased', from.x, from.y + 24);
     await sleep(400);
     check('it comes back after the drag', (await opacity(node('x'))) < 1);
