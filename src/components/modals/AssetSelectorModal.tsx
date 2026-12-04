@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Modal } from '../ui/NativeDialog';
 import { Check, Film, Image as ImageIcon, Music, Search, Upload, X } from 'lucide-react';
 import { uploadAssets } from '../../services/uploadAssets';
 import { Asset, Project } from '../../models/story';
 import { AssetPreview } from '../AssetPreview';
 import { isVisualAsset } from '../../utils/nodeAssets';
 import { toolButton } from '../editor/editorStyles';
-import { buttonSecondary, segmented, segment } from '../ui/styles';
+import { buttonSecondary, segmented, segment, focusOutline } from '../ui/styles';
 
 interface AssetSelectorModalProps {
   project: Project;
@@ -27,7 +28,6 @@ const TYPE_ICON = { image: ImageIcon, video: Film, audio: Music } as const;
 
 // Pick an asset to attach to a scene: searchable, filterable, with thumbnails.
 export const AssetSelectorModal = ({ project, currentAssets, onSelect, onClose, onUpload }: AssetSelectorModalProps) => {
-  const ref = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [uploading, setUploading] = useState(false);
@@ -39,10 +39,6 @@ export const AssetSelectorModal = ({ project, currentAssets, onSelect, onClose, 
     if (added.length) { onUpload(added); setFilter('all'); setQuery(''); }
   };
 
-  useEffect(() => {
-    const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
 
   const folderName = useMemo(() => new Map((project.folders || []).map((f) => [f.id, f.name])), [project.folders]);
   const hasVisual = currentAssets.some((id) => {
@@ -55,18 +51,7 @@ export const AssetSelectorModal = ({ project, currentAssets, onSelect, onClose, 
     (filter === 'all' || asset.type === filter) && (!q || asset.name.toLowerCase().includes(q)));
 
   return (
-    <dialog
-      ref={ref}
-      aria-label="Attach an asset"
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onClick={(event) => {
-        if (event.target === ref.current) onClose();
-      }}
-      className="nt-dialog w-[min(44rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-nt-line bg-nt-surface p-0 text-nt-ink shadow-2xl"
-    >
+    <Modal onClose={onClose} label="Attach an asset" className="w-[min(44rem,calc(100vw-2rem))] overflow-hidden">
       <header className="flex items-center justify-between border-b border-nt-line py-2 pl-5 pr-2">
         <h2 className="text-sm font-semibold">Attach an asset</h2>
         <button type="button" onClick={onClose} className={toolButton} aria-label="Close"><X size={16} /></button>
@@ -123,7 +108,7 @@ export const AssetSelectorModal = ({ project, currentAssets, onSelect, onClose, 
                     type="button"
                     disabled={attached}
                     onClick={() => onSelect(asset)}
-                    className="group flex w-full flex-col overflow-hidden rounded-lg border border-nt-line bg-nt-bg text-left transition-colors hover:border-nt-accent/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus disabled:cursor-default disabled:hover:border-nt-line"
+                    className={`group flex w-full flex-col overflow-hidden rounded-lg border border-nt-line bg-nt-bg text-left transition-colors hover:border-nt-accent/60 ${focusOutline} disabled:cursor-default disabled:hover:border-nt-line`}
                   >
                     <span className="relative flex aspect-video w-full items-center justify-center overflow-hidden bg-nt-raised/60">
                       {asset.type === 'audio'
@@ -149,6 +134,6 @@ export const AssetSelectorModal = ({ project, currentAssets, onSelect, onClose, 
           </ul>
         )}
       </div>
-    </dialog>
+    </Modal>
   );
 };

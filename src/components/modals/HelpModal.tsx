@@ -1,4 +1,5 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useState } from 'react';
+import { Modal } from '../ui/NativeDialog';
 import type { ReactNode } from 'react';
 import {
   BookOpen, Boxes, Braces, Clapperboard, CornerDownRight, GitFork, Info, LayoutTemplate, MessageSquare, Play, Split, Variable, X,
@@ -29,24 +30,10 @@ const SECTIONS: { id: SectionId; label: string; icon: typeof BookOpen }[] = [
 // How NodeTale works, shown with pictures of the board itself. Shortcuts live
 // in the command palette (Ctrl+K), which lists every command with its keys.
 export const HelpModal = memo(function HelpModal({ isOpen, onClose }: HelpModalProps) {
-  const ref = useRef<HTMLDialogElement>(null);
   const [section, setSection] = useState<SectionId>('start');
 
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (isOpen && !dialog.open) dialog.showModal();
-    if (!isOpen && dialog.open) dialog.close();
-  }, [isOpen]);
-
   return (
-    <dialog
-      ref={ref}
-      aria-label="Help"
-      onCancel={(e) => { e.preventDefault(); onClose(); }}
-      onClick={(e) => { if (e.target === ref.current) onClose(); }}
-      className="nt-dialog h-[min(88vh,48rem)] w-[min(64rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-nt-line bg-nt-surface p-0 text-nt-ink shadow-2xl [&:not([open])]:hidden"
-    >
+    <Modal open={isOpen} onClose={onClose} label="Help" className="h-[min(88vh,48rem)] w-[min(64rem,calc(100vw-2rem))] overflow-hidden">
       <div className="flex h-full">
         <nav aria-label="Help topics" className="flex w-56 shrink-0 flex-col border-r border-nt-line p-3">
           <h2 className="px-2 pb-3 pt-1 text-base font-semibold">Help</h2>
@@ -72,7 +59,7 @@ export const HelpModal = memo(function HelpModal({ isOpen, onClose }: HelpModalP
           </div>
         </div>
       </div>
-    </dialog>
+    </Modal>
   );
 });
 

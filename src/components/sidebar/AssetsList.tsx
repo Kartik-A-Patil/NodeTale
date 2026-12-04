@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { withAssets } from '../../utils/nodeAssets';
 import { getStorageAdapter } from '../../services/storage';
 import { uploadAssets } from '../../services/uploadAssets';
 import { Project, Folder } from '../../models/story';
@@ -84,16 +85,9 @@ export const AssetsList: React.FC<AssetsListProps> = ({ project, setProject }) =
       const newAssets = await uploadAssets(Array.from(files));
 
       if (newAssets.length > 0) {
-          setProject(prev => ({
-              ...prev,
-              assets: [...prev.assets, ...newAssets]
-          }));
-          
+          setProject(prev => withAssets(prev, newAssets));
           // Trigger save project to persist the new asset metadata
-          await adapter.saveProject({
-              ...project,
-              assets: [...project.assets, ...newAssets]
-          });
+          await adapter.saveProject(withAssets(project, newAssets));
       }
       
       // Reset input

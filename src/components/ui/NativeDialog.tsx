@@ -19,16 +19,32 @@ interface DialogProps {
 // Native <dialog> with showModal(): focus is trapped, Escape closes, the rest
 // of the page is inert, and the backdrop comes from ::backdrop. No portal or
 // focus-trap library needed.
-export function Dialog({ open, onClose, title, description, children, actions, onSubmit, status, wide }: DialogProps) {
+/**
+ * The bare modal: a native <dialog> opened with showModal(), so focus is
+ * trapped, Escape closes and the page behind is inert. A click on the
+ * backdrop closes too. Every dialog in the app is built on this.
+ */
+export function Modal({ open = true, onClose, label, className = '', children, onClick, ...rest }:
+  { open?: boolean; onClose: () => void; label: string; className?: string; children: React.ReactNode } & Omit<React.DialogHTMLAttributes<HTMLDialogElement>, 'open'>) {
   const ref = useRef<HTMLDialogElement>(null);
-
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
   }, [open]);
+  return (
+    <dialog ref={ref} aria-label={label} {...rest}
+      onClose={onClose}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClick={(e) => { onClick?.(e); if (e.target === ref.current) onClose(); }}
+      className={`nt-dialog rounded-xl border border-nt-line bg-nt-surface p-0 text-nt-ink shadow-2xl [&:not([open])]:hidden ${className}`}>
+      {children}
+    </dialog>
+  );
+}
 
+export function Dialog({ open, onClose, title, description, children, actions, onSubmit, status, wide }: DialogProps) {
   const body = (
     <>
       <h2 className="text-base font-semibold text-nt-ink">{title}</h2>
@@ -39,26 +55,9 @@ export function Dialog({ open, onClose, title, description, children, actions, o
   );
 
   return (
-    <dialog
-      ref={ref}
-      data-status={status}
-      onClose={onClose}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
-      // Click on the backdrop (the dialog element itself, outside the panel) closes.
-      onClick={(e) => {
-        if (e.target === ref.current) onClose();
-      }}
-      aria-label={title}
-      className={`nt-dialog ${wide ? 'w-[min(40rem,calc(100vw-2rem))]' : 'w-[min(28rem,calc(100vw-2rem))]'} rounded-xl border border-nt-line bg-nt-surface p-0 text-nt-ink shadow-2xl`}
-    >
-      {onSubmit ? (
-        <form onSubmit={onSubmit} className="p-6">{body}</form>
-      ) : (
-        <div className="p-6">{body}</div>
-      )}
-    </dialog>
+    <Modal open={open} onClose={onClose} label={title} data-status={status}
+      className={wide ? 'w-[min(40rem,calc(100vw-2rem))]' : 'w-[min(28rem,calc(100vw-2rem))]'}>
+      {onSubmit ? <form onSubmit={onSubmit} className="p-6">{body}</form> : <div className="p-6">{body}</div>}
+    </Modal>
   );
 }

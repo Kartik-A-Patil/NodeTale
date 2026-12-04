@@ -1,4 +1,7 @@
-import { Asset } from '../models/story';
+import { Asset, Project } from '../models/story';
+
+/** The story with newly uploaded assets added. */
+export const withAssets = <P extends Pick<Project, 'assets'>>(p: P, added: Asset[]): P => ({ ...p, assets: [...p.assets, ...added] });
 
 export const isVisualAsset = (asset: Pick<Asset, 'type'>) => asset.type === 'image' || asset.type === 'video';
 

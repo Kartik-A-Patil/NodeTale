@@ -5,6 +5,9 @@ import nodetaleLogo from '../../assets/logo.png';
 import { buttonPrimary, buttonSecondary, focusRing, input } from '../ui/styles';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 
+// A menu entry with a line of explanation under its name.
+const startItem = 'flex-col items-start whitespace-normal px-3 py-2 focus:bg-nt-raised';
+
 export type SortKey = 'opened' | 'modified' | 'name';
 export type ViewKey = 'grid' | 'list';
 
@@ -98,15 +101,15 @@ export const Toolbar = forwardRef<HTMLInputElement, ToolbarProps>(function Toolb
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60 border-nt-line bg-nt-surface text-nt-ink shadow-2xl">
-              <DropdownMenuItem className="flex-col items-start whitespace-normal px-3 py-2 focus:bg-nt-raised" onSelect={onNewBlank}>
+              <DropdownMenuItem className={startItem} onSelect={onNewBlank}>
                 <span className="block text-sm text-nt-ink">Blank story</span>
                 <span className="block text-xs text-nt-ink-3">A Start scene on an empty board</span>
               </DropdownMenuItem>
-              <DropdownMenuItem className="flex-col items-start whitespace-normal px-3 py-2 focus:bg-nt-raised" disabled={exampleBusy} onSelect={onNewExample}>
+              <DropdownMenuItem className={startItem} disabled={exampleBusy} onSelect={onNewExample}>
                 <span className="block text-sm text-nt-ink">{exampleBusy ? 'Adding example…' : 'Example story'}</span>
                 <span className="block text-xs text-nt-ink-3">A short mystery with branches and media</span>
               </DropdownMenuItem>
-              <DropdownMenuItem className="flex-col items-start whitespace-normal px-3 py-2 focus:bg-nt-raised" onSelect={onOpenLink}>
+              <DropdownMenuItem className={startItem} onSelect={onOpenLink}>
                 <span className="block text-sm text-nt-ink">Open a share link…</span>
                 <span className="block text-xs text-nt-ink-3">Receive a story someone is sharing</span>
               </DropdownMenuItem>

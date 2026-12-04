@@ -11,7 +11,7 @@ import { useEditor } from "../../editor/EditorContext";
 import { useNodeStatus } from "../../editor/nodeStatusStore";
 import { ZoomedOut } from "./ZoomedOut";
 import { nodePropsEqual } from "./nodePropsEqual";
-import { EditableTitle, NodeFrame, NodeHeader, StatusBadge } from "./nodeChrome";
+import { EditableTitle, NodeFrame, NodeHeader, StatusBadge, sourceHandle } from "./nodeChrome";
 
 // Quiet controls that read as part of a sentence: "gold · add · 10".
 const pill = "nodrag h-7 rounded-md bg-nt-bg/60 px-1.5 text-xs text-nt-ink-2 outline-none transition-colors hover:bg-nt-raised focus-visible:bg-nt-raised focus-visible:ring-1 focus-visible:ring-nt-focus";
@@ -237,7 +237,7 @@ const SetNode = ({ id, data, selected }: NodeProps<SetNodeData>) => {
         type="source"
         position={Position.Right}
         id="out"
-        className="!-right-[7px] !h-3 !w-3 !border-nt-line-strong !bg-nt-bg transition-colors hover:!border-nt-accent"
+        className={`${sourceHandle} !bg-nt-bg`}
       />
       <ZoomedOut title={data.label || "Set values"} status={badge ?? `${changes.length} ${changes.length === 1 ? "change" : "changes"}`} />
     </NodeFrame>

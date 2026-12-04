@@ -4,6 +4,7 @@ import { Eye, EyeOff, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { SimulationPreset, Variable } from '../../../models/story';
 import { Values, formatValue, valuesEqual } from '../../../core/sim/simulate';
 import { focusRing } from '../../ui/styles';
+import { iconButton } from '../../sidebar/variables/styles';
 
 interface ScenarioPanelProps {
   variables: Variable[];
@@ -21,7 +22,6 @@ interface ScenarioPanelProps {
 }
 
 const field = `h-8 w-full rounded-md border border-nt-line-strong bg-nt-bg px-2 font-mono text-xs text-nt-ink hover:border-nt-ink-3 ${focusRing} focus-visible:outline-offset-0`;
-const iconButton = `inline-flex h-7 w-7 items-center justify-center rounded-md text-nt-ink-3 hover:bg-nt-raised hover:text-nt-ink ${focusRing}`;
 
 // Starting values the simulation runs with. Presets are saved on the project,
 // so they travel with exports.

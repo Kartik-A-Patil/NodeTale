@@ -8,6 +8,8 @@ export const buttonDanger = `inline-flex h-9 items-center gap-2 rounded-md bg-nt
 export const buttonGhostIcon = `inline-flex h-8 w-8 items-center justify-center rounded-md text-nt-ink-3 transition-colors duration-150 hover:bg-nt-raised hover:text-nt-ink ${focus}`;
 export const input = `h-9 w-full rounded-md border border-nt-line-strong bg-nt-bg px-3 text-sm text-nt-ink placeholder:text-nt-ink-3 transition-colors duration-150 hover:border-nt-ink-3 ${focus} focus-visible:outline-offset-0`;
 export const focusRing = focus;
+/** The focus outline flush with the element (no offset), for tight spots like chips and canvas controls. */
+export const focusOutline = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus';
 
 /** A bordered choice among several (export formats, cards); add `optionOn` to the chosen one. */
 export const option = 'rounded-lg border border-nt-line transition-colors duration-150 hover:border-nt-line-strong';

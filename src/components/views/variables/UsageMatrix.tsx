@@ -3,6 +3,7 @@ import { StoryGraph, VariableUse } from '../../../core/graph/storyGraph';
 import { Variable } from '../../../models/story';
 import { EmptyView, FocusNode, LegendItem, truncate } from '../shared';
 import { StateAnalysis, summarizeValues } from '../../../core/sim/simulate';
+import { focusOutline } from '../../ui/styles';
 
 type Issue = 'undeclared' | 'unused' | 'never-read' | 'initial-only' | null;
 
@@ -111,7 +112,7 @@ export function UsageMatrix({ graph, variables, analysis, onFocusNode }: { graph
                 return (
                   <th key={id} scope="col" className="sticky top-0 z-10 h-36 w-11 min-w-[44px] border-b border-nt-line bg-nt-bg px-1 pb-2 align-bottom font-medium">
                     <button type="button" onClick={() => onFocusNode(id)} title={`${node.label}${unreachable ? ' (not reachable from Start)' : ''} · ${node.boardName}`}
-                      className={`mx-auto block max-h-32 overflow-hidden text-ellipsis whitespace-nowrap rounded px-0.5 py-1 [writing-mode:vertical-rl] rotate-180 hover:bg-nt-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus ${unreachable ? 'text-nt-ink-3 italic' : 'text-nt-ink-2'}`}>
+                      className={`mx-auto block max-h-32 overflow-hidden text-ellipsis whitespace-nowrap rounded px-0.5 py-1 [writing-mode:vertical-rl] rotate-180 hover:bg-nt-raised ${focusOutline} ${unreachable ? 'text-nt-ink-3 italic' : 'text-nt-ink-2'}`}>
                       {truncate(node.label, 22)}
                     </button>
                   </th>

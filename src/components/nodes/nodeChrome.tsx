@@ -7,6 +7,7 @@ import { AlertCircle, EyeOff, Flag, FlagTriangleRight, OctagonX } from 'lucide-r
 import type { NodeStatus } from '../../core/graph/nodeStatus';
 import { useEditor } from '../../editor/EditorContext';
 import { editingNode } from '../../editor/editingNode';
+import { focusOutline } from '../ui/styles';
 
 // Shared pieces every canvas node is built from, so the node types differ only
 // in their body. Colours come from the theme tokens; a node's own colour is
@@ -14,7 +15,10 @@ import { editingNode } from '../../editor/editingNode';
 
 /** Borderless icon button for node headers. */
 export const nodeIconButton =
-  'nodrag inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-nt-ink-3 transition-colors hover:bg-nt-raised hover:text-nt-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus';
+  `nodrag inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-nt-ink-3 transition-colors hover:bg-nt-raised hover:text-nt-ink ${focusOutline}`;
+
+/** The dot on a node's right edge that connections leave from. */
+export const sourceHandle = '!-right-[7px] !h-3 !w-3 !border-nt-line-strong transition-colors hover:!border-nt-accent';
 
 // '#18181b' was the old "no colour" swatch; treat it as unset so it doesn't
 // become a near-black accent.

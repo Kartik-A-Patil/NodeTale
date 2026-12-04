@@ -11,6 +11,9 @@ import { ChoiceRulesPopover } from './ChoiceRulesPopover';
 import { Branch } from '../../models/story';
 import { useEditor } from '../../editor/EditorContext';
 
+/** The small round buttons that appear on a label's corners on hover. */
+const cornerButton = 'nodrag absolute -top-2 p-0.5 rounded-full border border-nt-line bg-nt-raised text-nt-ink-2 hover:text-nt-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity';
+
 type EndpointGeometry = NodeGeometry & { type?: string; branches?: Branch[]; label?: string; dots?: string };
 
 const toGeometry = (node: Node | undefined): EndpointGeometry | null =>
@@ -195,7 +198,7 @@ function FloatingEdge({ id, source, target, sourceHandleId, style, selected, dat
           <button
             title={isManual ? 'Use the automatic label' : 'Use a custom label'}
             onClick={(e) => { e.stopPropagation(); toggleMode(); }}
-            className="nodrag absolute -top-2 -right-2 p-0.5 rounded-full border border-nt-line bg-nt-raised text-nt-ink-2 hover:text-nt-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+            className={`${cornerButton} -right-2`}
           >
             {isManual ? <Sparkles size={10} /> : <Pencil size={10} />}
           </button>
@@ -204,7 +207,7 @@ function FloatingEdge({ id, source, target, sourceHandleId, style, selected, dat
               <button
                 title="Choice rules: when it can be taken, what it does"
                 onClick={(e) => e.stopPropagation()}
-                className="nodrag absolute -top-2 -left-2 p-0.5 rounded-full border border-nt-line bg-nt-raised text-nt-ink-2 hover:text-nt-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 transition-opacity"
+                className={`${cornerButton} -left-2 data-[state=open]:opacity-100`}
               >
                 <SlidersHorizontal size={10} />
               </button>

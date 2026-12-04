@@ -7,6 +7,7 @@ import {
   EmptyView, FocusNode, itemProps, LegendItem, NodeTooltip, Tooltip, ViewFrame,
   branchColor, branchMark, branchName, truncate, useTooltip, useZoomPan,
 } from './shared';
+import { focusOutline } from '../ui/styles';
 
 interface TreeDatum {
   key: string;
@@ -124,7 +125,7 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
       <LegendItem swatch={<rect x="2" y="3" width="10" height="8" rx="4" fill="none" stroke="oklch(var(--nt-ink-3))" strokeDasharray="2 2" />}>joins / loops back</LegendItem>
       <LegendItem swatch={<rect x="1" y="3" width="12" height="8" rx="2" fill="none" stroke="oklch(var(--nt-danger))" strokeDasharray="3 2" />}>dead end</LegendItem>
       {collapsed.size > 0 && (
-        <button type="button" onClick={() => { morph(); setCollapsed(new Set()); }} className="rounded-md border border-nt-line px-2 py-1 text-nt-ink-2 hover:bg-nt-raised hover:text-nt-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus">
+        <button type="button" onClick={() => { morph(); setCollapsed(new Set()); }} className={`rounded-md border border-nt-line px-2 py-1 text-nt-ink-2 hover:bg-nt-raised hover:text-nt-ink ${focusOutline}`}>
           Expand all ({collapsed.size} folded)
         </button>
       )}
@@ -139,7 +140,7 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
           <ul className="space-y-1">
             {graph.deadEnds.map((d) => (
               <li key={`${d.nodeId}:${d.what}`}>
-                <button type="button" onClick={() => onFocusNode(d.nodeId)} className="w-full rounded px-2 py-1 text-left text-nt-ink-2 hover:bg-nt-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus">
+                <button type="button" onClick={() => onFocusNode(d.nodeId)} className={`w-full rounded px-2 py-1 text-left text-nt-ink-2 hover:bg-nt-raised ${focusOutline}`}>
                   {graph.nodes.get(d.nodeId)?.label} <span className="text-nt-ink-3">· {d.what === 'jump' ? 'jump has no target' : `“${d.what}” goes nowhere`}</span>
                 </button>
               </li>
@@ -157,7 +158,7 @@ export default function BranchMap({ graph, onFocusNode }: { graph: StoryGraph; o
               const node = graph.nodes.get(id)!;
               return (
                 <li key={id}>
-                  <button type="button" onClick={() => onFocusNode(id)} className="w-full rounded px-2 py-1 text-left text-nt-ink-2 hover:bg-nt-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus">
+                  <button type="button" onClick={() => onFocusNode(id)} className={`w-full rounded px-2 py-1 text-left text-nt-ink-2 hover:bg-nt-raised ${focusOutline}`}>
                     {node.label} <span className="text-nt-ink-3">· {node.boardName}</span>
                   </button>
                 </li>

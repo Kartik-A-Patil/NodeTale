@@ -7,6 +7,7 @@ import { Item } from '../../core/layout/types';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { dropdownPanel } from '../editor/editorStyles';
 import { FocusNode } from './shared';
+import { focusOutline } from '../ui/styles';
 
 const CARD = { width: 220, height: 88 };
 const PAD = 40;
@@ -94,7 +95,7 @@ export default function BoardMap({ project, onFocusNode, onOpenBoard }: Props) {
           const bad = broken.get(board.id) ?? 0;
           return (
             <button key={board.id} type="button" data-map-board={board.id} onClick={() => onOpenBoard(board.id)}
-              className={`absolute flex flex-col justify-center gap-1 rounded-xl border bg-nt-surface px-3.5 text-left shadow-lg shadow-black/40 hover:bg-nt-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus ${board.id === project.activeBoardId ? 'border-nt-accent' : 'border-nt-line'}`}
+              className={`absolute flex flex-col justify-center gap-1 rounded-xl border bg-nt-surface px-3.5 text-left shadow-lg shadow-black/40 hover:bg-nt-raised ${focusOutline} ${board.id === project.activeBoardId ? 'border-nt-accent' : 'border-nt-line'}`}
               style={{ left: card.x, top: card.y, width: card.width, height: card.height }}>
               <span className="flex items-center gap-2 text-sm font-semibold text-nt-ink"><Layout size={14} className="shrink-0" aria-hidden /><span className="truncate">{board.name}</span></span>
               <span className="text-xs text-nt-ink-3">{scenes(board)}{board.id === project.activeBoardId ? ' · open' : ''}</span>
@@ -106,7 +107,7 @@ export default function BoardMap({ project, onFocusNode, onOpenBoard }: Props) {
           <Popover key={a.key} open={open === a.key} onOpenChange={(o) => setOpen(o ? a.key : null)}>
             <PopoverTrigger asChild>
               <button type="button" data-map-link={a.key} aria-label={`${a.items.length} links from ${nameOf(a.from)} to ${nameOf(a.to)}`}
-                className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border border-nt-line bg-nt-surface px-2 py-0.5 text-xs text-nt-ink-2 hover:bg-nt-raised hover:text-nt-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus"
+                className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border border-nt-line bg-nt-surface px-2 py-0.5 text-xs text-nt-ink-2 hover:bg-nt-raised hover:text-nt-ink ${focusOutline}`}
                 style={{ left: a.x1 + (a.x2 - a.x1) / 2, top: a.y1 + (a.y2 - a.y1) / 2 }}>
                 {a.items.length}
               </button>

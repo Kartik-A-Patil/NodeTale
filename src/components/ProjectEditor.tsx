@@ -61,7 +61,7 @@ import { useGlide } from '../motion/useGlide';
 import { fadeToView, throughPortal, travel } from '../motion/travel';
 import { useMotionLevel } from '../motion/useMotionLevel';
 import { useExit } from '../motion/useExit';
-import { withAttachedAsset } from '../utils/nodeAssets';
+import { withAttachedAsset, withAssets } from '../utils/nodeAssets';
 import { CanvasNode, toStoryEdge, toStoryNode, withoutMissingParents } from '../adapters/reactFlow';
 
 // Loaded on demand: play mode isn't needed until the author presses Play, and
@@ -817,7 +817,7 @@ function ProjectEditor() {
       {showAssetSelectorModal && selectedNodeForAsset && (
           <AssetSelectorModal
               project={project}
-              onUpload={(added) => setProject((p) => ({ ...p, assets: [...p.assets, ...added] }))}
+              onUpload={(added) => setProject((p) => withAssets(p, added))}
               currentAssets={nodes.find(n => n.id === selectedNodeForAsset)?.data.assets || []}
               onSelect={(asset) => {
                   const node = nodes.find(n => n.id === selectedNodeForAsset);

@@ -7,6 +7,7 @@ import {
   Bold, Check, ChevronDown, Code, Italic, Link2, Strikethrough, Underline, Unlink,
 } from 'lucide-react';
 import { editorPopup } from './editorStyles';
+import { focusOutline } from '../ui/styles';
 
 const BLOCK_TYPES = [
   { label: 'Text', isActive: (e: Editor) => e.isActive('paragraph'), run: (e: Editor) => e.chain().focus().setParagraph().run() },
@@ -42,7 +43,7 @@ const ToolButton = ({ label, active, onClick, children }: { label: string; activ
     aria-label={label}
     aria-pressed={active}
     onClick={onClick}
-    className={`inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-md px-1.5 text-xs transition-colors hover:bg-nt-raised hover:text-nt-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus ${active ? 'bg-nt-raised text-nt-accent' : 'text-nt-ink-2'}`}
+    className={`inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-md px-1.5 text-xs transition-colors hover:bg-nt-raised hover:text-nt-ink ${focusOutline} ${active ? 'bg-nt-raised text-nt-accent' : 'text-nt-ink-2'}`}
   >
     {children}
   </button>

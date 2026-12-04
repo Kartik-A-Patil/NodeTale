@@ -4,6 +4,7 @@ import { island, toolButton } from './editorStyles';
 import { DIRECTIONS, SPACINGS } from './layoutOptions';
 import { useBarTop } from './useBarTop';
 import { settleLayoutButton } from '../../motion/animate';
+import { Divider } from '../ui/panel';
 
 function Choice<T extends string>({ name, options, value, onChange }: { name: string; options: [T, string][]; value: T; onChange: (v: T) => void }) {
   return (
@@ -19,7 +20,6 @@ function Choice<T extends string>({ name, options, value, onChange }: { name: st
   );
 }
 
-const divider = <span aria-hidden className="mx-1 hidden h-5 w-px shrink-0 bg-nt-line sm:block" />;
 const action = 'inline-flex h-8 items-center rounded-md px-3 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-nt-focus disabled:cursor-not-allowed disabled:opacity-50';
 
 /** Takes the dock's place while a Tidy up preview is on the board. */
@@ -64,9 +64,9 @@ export function LayoutPreviewBar({ preview, minimapOffset }: { preview: LayoutPr
       <p role="status" className="px-2 text-xs text-nt-ink-3">{note || 'Preview: nothing has changed yet.'}</p>
       <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-0.5">
         <Choice name="Direction" options={DIRECTIONS} value={preview.direction} onChange={preview.setDirection} />
-        {divider}
+        <Divider className="hidden sm:block" />
         <Choice name="Spacing" options={SPACINGS} value={preview.spacing} onChange={preview.setSpacing} />
-        {divider}
+        <Divider className="hidden sm:block" />
         <button ref={cancelRef} type="button" data-action="layout-cancel" onClick={preview.cancel} className={`${action} text-nt-ink-2 hover:bg-nt-raised hover:text-nt-ink`}>Cancel</button>
         <button ref={applyRef} type="button" data-action="layout-apply" onClick={apply} disabled={!preview.ready || !preview.changed} className={`${action} bg-nt-accent text-nt-accent-ink hover:brightness-110`}>Apply</button>
       </div>

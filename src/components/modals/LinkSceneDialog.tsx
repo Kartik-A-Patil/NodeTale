@@ -3,6 +3,7 @@ import { Select } from '../ui/select';
 import { Project } from '../../models/story';
 import { DEFAULT_BRANCHES, branchLabel } from '../../core/branch';
 import { Dialog } from '../ui/NativeDialog';
+import { input } from '../ui/styles';
 
 const TARGETS: Record<string, string> = { elementNode: 'Scene', conditionNode: 'Branch', setNode: 'Set values' };
 const LIMIT = 60;
@@ -57,7 +58,7 @@ export function LinkSceneDialog({ request, project, onPick, onClose }: Props) {
           if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
           if (e.key === 'Enter' && results[active]) { e.preventDefault(); pick(results[active].id); }
         }}
-        className="h-9 w-full rounded-md border border-nt-line-strong bg-nt-bg px-3 text-sm text-nt-ink placeholder:text-nt-ink-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus" />
+        className={input} />
       <ul role="listbox" aria-label="Scenes" className="mt-2 max-h-64 overflow-y-auto">
         {results.map((t, i) => (
           <li key={t.id} role="option" aria-selected={i === active}>

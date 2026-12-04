@@ -7,6 +7,7 @@ import { Dialog } from '../ui/NativeDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { dropdownDanger, dropdownItem, dropdownPanel, toolButton } from '../editor/editorStyles';
 import { PanelBar } from '../ui/panel';
+import { focusOutline } from '../ui/styles';
 
 interface BoardsListProps {
   project: Project;
@@ -85,7 +86,7 @@ export const BoardsList: React.FC<BoardsListProps> = ({ project, setProject, get
           </div>
         ) : (
           <button type="button" onClick={() => setProject((p) => ({ ...p, activeBoardId: board.id }))} onDoubleClick={() => { if (!readOnly) setEditing({ id: board.id, field: 'name' }); }}
-            aria-current={active || undefined} className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus">
+            aria-current={active || undefined} className={`flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left ${focusOutline}`}>
             <Layout size={14} className={active ? 'shrink-0 text-nt-accent' : 'shrink-0 text-nt-ink-3'} aria-hidden />
             <span className="truncate">{board.name}</span>
           </button>

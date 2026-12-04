@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { Modal } from '../ui/NativeDialog';
 import { createPortal } from 'react-dom';
 import { Minimize2 } from 'lucide-react';
 import { LazyRichTextEditor } from './LazyRichTextEditor';
@@ -14,31 +14,14 @@ interface ExpandedEditorProps {
 // A roomier writing surface for long passages. Native modal <dialog>: focus is
 // trapped, Escape closes, and it sits above the canvas without z-index games.
 export function ExpandedEditor({ title, initialValue, onChange, onClose }: ExpandedEditorProps) {
-  const ref = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
-  }, []);
-
   return createPortal(
-    <dialog
-      ref={ref}
-      aria-label={`Edit ${title}`}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      // Portaled out of the canvas node in the DOM, but React still bubbles
-      // events to it: keep clicks from selecting or opening menus on the node.
-      onClick={(event) => {
-        event.stopPropagation();
-        if (event.target === ref.current) onClose();
-      }}
+    // Portaled out of the canvas node in the DOM, but React still bubbles
+    // events to it: keep clicks from selecting or opening menus on the node.
+    <Modal onClose={onClose} label={`Edit ${title}`}
+      onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
       onContextMenu={(event) => event.stopPropagation()}
-      className="nt-dialog flex h-[min(85vh,52rem)] w-[min(52rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-nt-line bg-nt-surface p-0 text-nt-ink shadow-2xl [&:not([open])]:hidden"
-    >
+      className="flex h-[min(85vh,52rem)] w-[min(52rem,calc(100vw-2rem))] flex-col overflow-hidden">
       <header className="flex items-center gap-3 border-b border-nt-line py-2 pl-6 pr-2">
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-nt-ink">{title || 'Untitled scene'}</h2>
         <span className="hidden text-xs text-nt-ink-3 sm:inline">
@@ -51,7 +34,7 @@ export function ExpandedEditor({ title, initialValue, onChange, onClose }: Expan
       <div className="min-h-0 flex-1 overflow-hidden px-6 py-5 text-[15px] leading-relaxed text-nt-ink-2 sm:px-10">
         <LazyRichTextEditor initialValue={initialValue} onChange={onChange} onEscape={onClose} />
       </div>
-    </dialog>,
+    </Modal>,
     document.body,
   );
 }

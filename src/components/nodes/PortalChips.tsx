@@ -7,8 +7,11 @@ import { choiceRulesOf, ChoiceRules } from '../../utils/edgeLabel';
 import { ChoiceRulesPopover } from '../edge/ChoiceRulesPopover';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import { dropdownDanger, dropdownItem, dropdownPanel } from '../editor/editorStyles';
+import { focusOutline } from '../ui/styles';
 
-const small = 'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-nt-ink-3 hover:bg-nt-raised hover:text-nt-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus';
+/** The pill every chip under a node is drawn on. */
+const pill = 'h-[26px] rounded-full border bg-nt-surface text-[11px] shadow-md shadow-black/40';
+const small = `inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-nt-ink-3 hover:bg-nt-raised hover:text-nt-ink ${focusOutline}`;
 
 function Chip({ chip }: { chip: PortalChip }) {
   const { actions } = usePortalContext()!;
@@ -38,9 +41,9 @@ function Chip({ chip }: { chip: PortalChip }) {
   }
   return (
     <div data-portal={chip.out ? 'out' : 'in'} data-broken={chip.broken || undefined} data-to={chip.otherId}
-      className={`flex h-[26px] max-w-full items-center gap-0.5 rounded-full border bg-nt-surface pl-1 pr-0.5 text-[11px] shadow-md shadow-black/40 ${chip.out ? 'self-end' : 'self-start'} ${chip.broken ? 'border-nt-danger text-nt-danger' : 'border-dashed border-nt-line-strong text-nt-ink-2'}`}>
+      className={`flex max-w-full items-center gap-0.5 pl-1 pr-0.5 ${pill} ${chip.out ? 'self-end' : 'self-start'} ${chip.broken ? 'border-nt-danger text-nt-danger' : 'border-dashed border-nt-line-strong text-nt-ink-2'}`}>
       <button type="button" data-action="portal-go" disabled={chip.broken} onClick={() => actions.go(chip.otherId)} title={name} aria-label={name}
-        className="flex min-w-0 items-center gap-1 rounded-full px-1 py-0.5 hover:text-nt-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus disabled:cursor-default">
+        className={`flex min-w-0 items-center gap-1 rounded-full px-1 py-0.5 hover:text-nt-ink ${focusOutline} disabled:cursor-default`}>
         <Icon size={12} className="shrink-0" aria-hidden />
         <span className="truncate">{chip.out && chip.branch ? `${chip.branch}: ` : ''}{text}</span>
       </button>

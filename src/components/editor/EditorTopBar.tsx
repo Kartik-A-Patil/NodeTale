@@ -19,6 +19,8 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
   DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
+import { focusOutline } from '../ui/styles';
+import { Divider } from '../ui/panel';
 
 export type PanelId = 'boards' | 'variables' | 'assets' | 'problems';
 
@@ -46,7 +48,6 @@ interface EditorTopBarProps {
   onPlay: () => void;
 }
 
-const divider = <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-nt-line" />;
 /** Below this, "Saved …" and the word Share give up their room. */
 const ROOMY = 960;
 /** Below this, the board switcher is its icon alone. */
@@ -103,12 +104,12 @@ export const EditorTopBar = memo((props: EditorTopBarProps) => {
         </Hint>
         <Hint side="bottom" keys={KEYS.save} label={lastSaved ? `Saved ${lastSaved.toLocaleTimeString()} · save now` : 'Save'}>
           <button type="button" data-action="save" onClick={props.onSave}
-            className="flex h-8 min-w-14 items-center gap-2 rounded-md px-2 text-left hover:bg-nt-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus">
+            className={`flex h-8 min-w-14 items-center gap-2 rounded-md px-2 text-left hover:bg-nt-raised ${focusOutline}`}>
             <span className="max-w-44 truncate text-sm font-semibold text-nt-ink">{projectName}</span>
             {roomy && <span className="whitespace-nowrap text-xs text-nt-ink-3">{lastSaved ? `Saved ${formatRelativeTime(lastSaved.getTime())}` : 'Not saved yet'}</span>}
           </button>
         </Hint>
-        {divider}
+        <Divider />
 
         {/* Board switcher */}
         <DropdownMenu>
@@ -150,7 +151,7 @@ export const EditorTopBar = memo((props: EditorTopBarProps) => {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className={`w-80 ${dropdownPanel}`}>{viewItems}</DropdownMenuContent>
           </DropdownMenu>
-          {divider}
+          <Divider />
           {PANELS.map(({ id, label, icon: Icon, keys }) => (
             <Hint key={id} label={label} keys={keys} side="bottom">
               <button type="button" data-action={`panel-${id}`} onClick={() => props.onPanel(panel === id ? null : id)} aria-pressed={panel === id}

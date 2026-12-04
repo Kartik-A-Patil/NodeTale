@@ -5,6 +5,7 @@ import { zoom, zoomIdentity, zoomTransform, ZoomBehavior, ZoomTransform } from '
 import { ZoomIn, ZoomOut, Scan } from 'lucide-react';
 import { BranchTag, branchLetter, GraphNode } from '../../core/graph/storyGraph';
 import { htmlToText } from '../../utils/html';
+import { focusOutline } from '../ui/styles';
 
 export type FocusNode = (nodeId: string) => void;
 
@@ -173,7 +174,7 @@ interface ViewFrameProps {
 }
 
 const iconButton =
-  'flex h-8 w-8 items-center justify-center rounded-md border border-nt-line bg-nt-surface text-nt-ink-2 transition-colors duration-150 hover:bg-nt-raised hover:text-nt-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus';
+  `flex h-8 w-8 items-center justify-center rounded-md border border-nt-line bg-nt-surface text-nt-ink-2 transition-colors duration-150 hover:bg-nt-raised hover:text-nt-ink ${focusOutline}`;
 
 export const ViewFrame = ({ title, tabs, summary, legend, onFit, onZoom, aside, asideClassName = 'w-64', frameRef, children }: ViewFrameProps) => (
   <section aria-label={title} className="absolute inset-0 flex flex-col bg-nt-bg text-nt-ink">

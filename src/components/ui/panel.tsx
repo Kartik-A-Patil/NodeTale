@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react';
 
+/** A thin vertical line between groups of toolbar buttons. */
+export const Divider = ({ className = '' }: { className?: string }) => <span aria-hidden className={`mx-1 h-5 w-px shrink-0 bg-nt-line ${className}`} />;
+
 // The header and sections every side panel shares.
 const bar = 'flex shrink-0 items-center gap-2 border-b border-nt-line py-2 pl-4 pr-2';
 

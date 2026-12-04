@@ -3,6 +3,7 @@ import { usePortalContext } from '../../editor/portalStore';
 import { AlertCircle, AlertTriangle } from 'lucide-react';
 import { Diagnostic } from '../../core/validation/types';
 import { PanelBar, PanelEmpty } from '../ui/panel';
+import { focusOutline } from '../ui/styles';
 
 interface ProblemsListProps {
   // Computed once by the parent (SidebarLeft, already scoped to the active
@@ -29,7 +30,7 @@ export const ProblemsList: React.FC<ProblemsListProps> = ({ diagnostics }) => {
             data-problem={d.code}
             data-node={d.nodeId}
             onClick={() => focusNode(d.nodeId)}
-            className="flex w-full items-start gap-2 rounded-md p-2 text-left text-sm text-nt-ink-2 transition-colors hover:bg-nt-raised hover:text-nt-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus"
+            className={`flex w-full items-start gap-2 rounded-md p-2 text-left text-sm text-nt-ink-2 transition-colors hover:bg-nt-raised hover:text-nt-ink ${focusOutline}`}
           >
             {d.severity === 'error' ? (
               <AlertCircle size={16} className="mt-0.5 shrink-0 text-nt-danger" aria-label="Error" />

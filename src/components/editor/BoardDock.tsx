@@ -27,6 +27,8 @@ import type { ShortcutKeys } from '../../editor/shortcuts/types';
 import { Hint } from './Hint';
 import { useBarTop } from './useBarTop';
 import { MotionLevel } from '../../core/motion/motion';
+import { input } from '../ui/styles';
+import { Divider } from '../ui/panel';
 
 export interface FindableNode {
   id: string;
@@ -114,7 +116,6 @@ const ALIGN: [AlignMode, string, typeof AlignStartVertical][] = [
   ['left', 'Left edges', AlignStartVertical], ['center', 'Centres (vertical line)', AlignCenterVertical], ['right', 'Right edges', AlignEndVertical],
   ['top', 'Top edges', AlignStartHorizontal], ['middle', 'Middles (horizontal line)', AlignCenterHorizontal], ['bottom', 'Bottom edges', AlignEndHorizontal],
 ];
-const divider = <span aria-hidden className="mx-1 h-5 w-px shrink-0 bg-nt-line" />;
 
 function FindPopover({ findable, onFocusNode, onClose, startId }: { findable: FindableNode[]; onFocusNode: (id: string) => void; onClose: () => void; startId: string | null }) {
   const [query, setQuery] = useState('');
@@ -144,7 +145,7 @@ function FindPopover({ findable, onFocusNode, onClose, startId }: { findable: Fi
           if (e.key === 'Enter' && results[active]) { e.preventDefault(); go(results[active].id); }
           if (e.key === 'Escape') onClose();
         }}
-        className="h-9 w-full rounded-md border border-nt-line-strong bg-nt-bg px-3 text-sm text-nt-ink placeholder:text-nt-ink-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-nt-focus" />
+        className={input} />
       {query.trim() && (
         <ul role="listbox" aria-label="Matching scenes" className="mt-1 max-h-72 overflow-y-auto">
           {results.length === 0 && <li className="px-2 py-3 text-sm text-nt-ink-3">No scene matches “{query.trim()}”.</li>}
@@ -417,7 +418,7 @@ export const BoardDock = memo((p: BoardDockProps) => {
               <Hand size={16} />
             </button>
           </Hint>
-          {divider}
+          <Divider />
         </>}
         <Hint label="Undo" keys={KEYS.undo}>
           <button type="button" data-action="undo" className={toolButton} onClick={p.onUndo} disabled={!p.canUndo} aria-label="Undo"><Undo2 size={16} /></button>
@@ -443,7 +444,7 @@ export const BoardDock = memo((p: BoardDockProps) => {
               <Waypoints size={16} /><Label size={size}>Portal</Label>
             </button>
           </Hint>
-          {divider}
+          <Divider />
         </>}
         <LayoutMenu {...p} size={size} />
         {find}
@@ -466,7 +467,7 @@ export const BoardDock = memo((p: BoardDockProps) => {
             <button type="button" data-action="zoom-in" className={toolButton} onClick={() => zoomIn({ duration: 200 })} aria-label="Zoom in"><Plus size={16} /></button>
           </Hint>
           {fit}
-          {divider}
+          <Divider />
           <ViewMenu {...p} size={size} />
         </>}
       </Group>
