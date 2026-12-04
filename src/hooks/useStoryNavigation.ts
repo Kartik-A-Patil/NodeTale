@@ -3,6 +3,7 @@ import type { ReactFlowInstance } from 'reactflow';
 import type { EdgeData, NodeData, Project } from '../models/story';
 import type { ViewMode } from '../components/views/viewModes';
 import { type CanvasEdge, type CanvasNode, toStoryEdge, toStoryNode } from '../adapters/reactFlow';
+import { isCollapsed } from '../core/canvas/foldSections';
 import { throughPortal } from '../motion/travel';
 import { requestFlash } from '../motion/CanvasMotion';
 
@@ -80,7 +81,15 @@ export function useStoryNavigation({ project, nodes, edges, setNodes, setProject
     const id = pendingFocus;
     if (!id || viewMode !== 'flow' || !reactFlowInstance || !nodes.some((n) => n.id === id)) return;
     setPendingFocus(null);
-    setNodes((nds) => nds.map((n) => (n.selected || n.id === id ? { ...n, selected: n.id === id } : n)));
+    setNodes((nds) => {
+      // Collapsed sections around it open, or there'd be nothing to see.
+      const around = new Set<string>();
+      for (let at = nds.find((n) => n.id === id)?.parentNode; at && !around.has(at); at = nds.find((n) => n.id === at)?.parentNode) around.add(at);
+      return nds.map((n) => {
+        const node = around.has(n.id) && isCollapsed(n) ? { ...n, data: { ...n.data, collapsed: false } } : n;
+        return n.selected || n.id === id ? { ...node, selected: n.id === id } : node;
+      });
+    });
     // Give ReactFlow a frame to measure the freshly mounted nodes. A node
     // outside the viewport was never rendered (culling), so it has no size and
     // fitView would ignore it: centre on its stored position instead.

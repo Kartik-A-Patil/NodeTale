@@ -151,6 +151,12 @@
   border-color: color-mix(in oklch, var(--node-accent) 80%, transparent);
   box-shadow: 0 0 0 3px color-mix(in oklch, var(--node-accent) 18%, transparent);
 }
+/* The inside of a section isn't in the way: clicks reach what's behind it. */
+.react-flow__node.react-flow__node-sectionNode { pointer-events: none !important; }
+.react-flow__node-sectionNode :is(.nt-section-grab, .nt-resize) { pointer-events: all; }
+.react-flow__node-sectionNode .nt-section-grab { cursor: grab; }
+/* Closed, it fits its name; its frame's size is kept for opening it again. */
+.react-flow__node-sectionNode:has([data-collapsed]) { width: auto !important; height: auto !important; }
 .nt-section .nt-section-icon { color: oklch(var(--nt-ink-3)); }
 .nt-section[data-accent="true"] .nt-section-icon { color: var(--node-accent); }
 

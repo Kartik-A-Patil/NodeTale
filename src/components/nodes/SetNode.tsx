@@ -1,12 +1,12 @@
 import { memo } from "react";
-import type { ReactNode } from "react";
 import { Handle, NodeProps, Position } from "reactflow";
-import { ChevronDown, MessageCircleQuestion, Plus, Variable as VariableIcon, X } from "lucide-react";
+import { MessageCircleQuestion, Plus, Variable as VariableIcon, X } from "lucide-react";
 import { SetNodeData, ValueChange, Variable, VariableType } from "../../models/story";
 import { OPS_BY_TYPE, keysOf, opInfo, opsFor, valueTypeOf } from "../../core/valueChanges";
 import { variableTypeInfo } from "../variableTypes";
 import { createId } from "../../utils/id";
 import { cn } from "../../lib/utils";
+import { Select } from "../ui/select";
 import { useEditor } from "../../editor/EditorContext";
 import { useNodeStatus } from "../../editor/nodeStatusStore";
 import { ZoomedOut } from "./ZoomedOut";
@@ -15,28 +15,6 @@ import { EditableTitle, NodeFrame, NodeHeader, StatusBadge, sourceHandle } from 
 
 // Quiet controls that read as part of a sentence: "gold · add · 10".
 const pill = "nodrag h-7 rounded-md bg-nt-bg/60 px-1.5 text-xs text-nt-ink-2 outline-none transition-colors hover:bg-nt-raised focus-visible:bg-nt-raised focus-visible:ring-1 focus-visible:ring-nt-focus";
-
-function PillSelect({ value, onChange, label, children, invalid }: {
-  value: string;
-  onChange: (value: string) => void;
-  label: string;
-  children: ReactNode;
-  invalid?: boolean;
-}) {
-  return (
-    <span className="relative inline-flex">
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-label={label}
-        className={cn(pill, "cursor-pointer appearance-none pr-5", invalid && "text-nt-danger")}
-      >
-        {children}
-      </select>
-      <ChevronDown size={11} className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-nt-ink-3" aria-hidden />
-    </span>
-  );
-}
 
 /** The ? that turns a value into a question for the player. Sits inside the
  *  value pill, so it never takes room of its own; shown on hover, or while asking. */
@@ -85,19 +63,10 @@ function ValueSlot({ variable, change, onPatch }: {
 
   if (type === VariableType.BOOLEAN) {
     return (
-      <span className="relative inline-flex h-7 rounded-md bg-nt-bg/60 p-0.5 group-hover:pr-7 group-focus-within:pr-7" role="radiogroup" aria-label={`${variable.name} value`}>
-        {[true, false].map((b) => (
-          <button
-            key={String(b)}
-            type="button"
-            role="radio"
-            aria-checked={change.value === b}
-            onClick={() => onPatch({ value: b })}
-            className={`nodrag rounded px-2 font-mono text-xs transition-colors ${change.value === b ? "bg-nt-raised text-nt-ink" : "text-nt-ink-3 hover:text-nt-ink-2"}`}
-          >
-            {String(b)}
-          </button>
-        ))}
+      <span className="relative inline-flex">
+        <Select size="pill" label={`${variable.name} value`} className="font-mono group-hover:pr-7 group-focus-within:pr-7" placeholder="true / false"
+          value={change.value === undefined ? "" : String(change.value)} onChange={(b) => onPatch({ value: b === "true" })}
+          options={[{ value: "true", label: "true" }, { value: "false", label: "false" }]} />
         <AskToggle asking={false} onToggle={toggle} />
       </span>
     );
@@ -144,37 +113,26 @@ function ChangeRow({ change, variables, onPatch, onRemove }: {
         <X size={12} className="absolute opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" aria-hidden />
       </button>
 
-      <PillSelect
-        label="Variable"
-        value={variable ? variable.name : ""}
-        invalid={!variable}
-        onChange={(name) => {
-          const next = variables.find((v) => v.name === name);
-          // A different type has different actions and values: start that row over.
-          onPatch({ variable: name, op: opsFor(next)[0]?.op ?? "set", key: keysOf(next)[0], value: undefined, ask: undefined });
-        }}
-      >
-        {!variable && <option value="">{change.variable ? `${change.variable} (missing)` : "variable…"}</option>}
-        {variables.map((v) => <option key={v.id} value={v.name}>{v.name}</option>)}
-      </PillSelect>
+      <span data-uses={variable?.name} className="inline-flex">
+        <Select size="pill" label="Variable" className={variable ? "" : "text-nt-danger"} value={variable?.name ?? ""}
+          placeholder={change.variable ? `${change.variable} (missing)` : "variable…"}
+          onChange={(name) => {
+            const next = variables.find((v) => v.name === name);
+            // A different type has different actions and values: start that row over.
+            onPatch({ variable: name, op: opsFor(next)[0]?.op ?? "set", key: keysOf(next)[0], value: undefined, ask: undefined });
+          }}
+          options={variables.map((v) => ({ value: v.name, label: v.name }))} />
+      </span>
 
       {variable && (
-        <PillSelect label="Action" value={change.op} onChange={(op) => onPatch({ op: op as ValueChange["op"] })}>
-          {opsFor(variable).map((o) => <option key={o.op} value={o.op}>{o.label}</option>)}
-        </PillSelect>
+        <Select size="pill" label="Action" value={change.op} onChange={(op) => onPatch({ op: op as ValueChange["op"] })}
+          options={opsFor(variable).map((o) => ({ value: o.op, label: o.label }))} />
       )}
 
       {variable && needsKey && (keys.length ? (
-        <PillSelect
-          label="Key"
-          value={keys.includes(change.key ?? "") ? change.key! : ""}
-          invalid={!keys.includes(change.key ?? "")}
-          // Keys can differ in type: the value starts over.
-          onChange={(key) => onPatch({ key, value: undefined })}
-        >
-          {!keys.includes(change.key ?? "") && <option value="">key…</option>}
-          {keys.map((k) => <option key={k} value={k}>{k}</option>)}
-        </PillSelect>
+        // Keys can differ in type: the value starts over.
+        <Select size="pill" label="Key" placeholder="key…" className={keys.includes(change.key ?? "") ? "" : "text-nt-danger"} value={change.key ?? ""}
+          onChange={(key) => onPatch({ key, value: undefined })} options={keys.map((k) => ({ value: k, label: k }))} />
       ) : (
         <span className="px-1 text-xs text-nt-ink-3">no keys yet</span>
       ))}

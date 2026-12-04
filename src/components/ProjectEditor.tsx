@@ -25,6 +25,8 @@ import { HelpModal } from './modals/HelpModal';
 import { EditorTopBar, PanelId } from './editor/EditorTopBar';
 import { SidePanel } from './editor/SidePanel';
 import { FlowCanvas } from './editor/FlowCanvas';
+import { VariableCard } from './editor/VariableCard';
+import { foldSections } from '../core/canvas/foldSections';
 import { BoardDock } from './editor/BoardDock';
 import { useFlowLogic } from '../hooks/useFlowLogic';
 import { useNarrow } from './ui/useWindowWidth';
@@ -305,9 +307,10 @@ function ProjectEditor() {
   const flowing = useGlide(layoutPreview.displayNodes, previewing, motion);
   const canvas = useMemo(() => {
     const drawn = withoutMissingParents(flowing);
-    if (!highlighted || !path) return { nodes: drawn, edges: portals.lines };
-    return withPathHighlight(drawn, portals.lines, highlighted, path);
-  }, [flowing, portals.lines, highlighted, path]);
+    const lit = highlighted && path ? withPathHighlight(drawn, portals.lines, highlighted, path) : { nodes: drawn, edges: portals.lines };
+    // A layout preview arranges everything, so it shows everything.
+    return previewing ? lit : foldSections(lit.nodes, lit.edges);
+  }, [flowing, portals.lines, highlighted, path, previewing]);
 
   const editorActions = useEditorActions({
     undo, redo, canUndo, canRedo, selectedNodes, ctx, executeCommand, saveNow, copySelected, cutSelected, pasteClipboard, selectAll, deselectAll, canPlay, onToolbarExport, onToolbarShare, setViewMode, viewMode, boardLocked, locked, minimap, snap, setMinimap, setSnap, tidyBoard, addAtCenter, duplicateNodes, startPlayFromNode, reactFlowInstance, transfer, project, setPanel, setLinking, setPlayStartNodeId, setIsPlaying, setLocked, setFindOpen, setShowCommandPalette, setHelpOpen, setIsPanMode,
@@ -456,6 +459,8 @@ function ProjectEditor() {
           actions={showCommandPalette ? shortcutActions : NO_ACTIONS}
       />
 
+      <VariableCard variables={project.variables} readOnly={readOnly}
+        onChange={(id, value) => setProject((p) => ({ ...p, variables: p.variables.map((v) => (v.id === id ? { ...v, value } : v)) }))} />
       {assetNode && (
         <SceneAssetPicker project={project} node={assetNode} setProject={setProject} updateNode={updateNode} onClose={() => setSelectedNodeForAsset(null)} />
       )}

@@ -86,7 +86,7 @@ const ConditionInput = ({
   };
 
   return (
-    <div className="relative h-full flex items-center group min-w-[100px]">
+    <div data-uses={value} className="relative h-full flex items-center group min-w-[100px]">
       {/* Ghost element for width */}
       <div className="opacity-0 whitespace-pre font-mono text-xs pointer-events-none px-1 h-0 overflow-hidden">
         {value || placeholder}

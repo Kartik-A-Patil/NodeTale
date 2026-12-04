@@ -124,7 +124,10 @@ export interface CommentNodeData extends BaseNodeData {
   text?: string;
 }
 
-export type SectionNodeData = BaseNodeData;
+export interface SectionNodeData extends BaseNodeData {
+  /** Drawn as one small card, with what it holds hidden. */
+  collapsed?: boolean;
+}
 
 export interface AnnotationNodeData extends BaseNodeData {
   content?: string;
