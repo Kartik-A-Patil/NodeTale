@@ -86,8 +86,10 @@ const compactEdge = (edge: StoryEdge, sourceType: string | undefined): StoryEdge
 /** Single storage shape for a project, used by every save and every export. */
 export const compactProject = (project: Project): Project => {
   const assetIds = new Set(project.assets.map((a) => a.id));
+  // The removed Notebook kept its entries here.
+  const { collections: _notebook, ...kept } = project as Project & { collections?: unknown };
   return {
-    ...project,
+    ...kept,
     // Blob URLs die with the page; assets are read from storage by id.
     assets: project.assets.map((a) => (a.url.startsWith('blob:') ? { ...a, url: '' } : a)),
     boards: project.boards.map((board) => {

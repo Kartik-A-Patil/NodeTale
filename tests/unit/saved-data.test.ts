@@ -70,3 +70,8 @@ it('does not pin an unresized scene to an old measured height', () => {
   expect(scene.style?.height).toBeUndefined();
   expect(section.height).toBe(400);         // other nodes keep their size
 });
+
+it('entries of the removed Notebook are dropped on save', () => {
+  const old = { id: 'p', name: 'S', activeBoardId: 'b', variables: [], assets: [], folders: [], boards: [], collections: [{ id: 'c' }] };
+  expect(compactProject(old)).not.toHaveProperty('collections');
+});
